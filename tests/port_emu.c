@@ -97,6 +97,10 @@ static bool on_unmapped(uc_engine *u, uc_mem_type type, uint64_t addr, int size,
             if (!uc_mem_map_ptr(u, at, 4096, (uint32_t)prot, (void *)at)) return true;
         }
     }
+    if (type == UC_MEM_FETCH_UNMAPPED) {        /* a real iPhone ends the whole app here (handle_user_abort in Apple's kernel) */
+        printf("the program ran code at %#lx, where there is none: iOS would have closed the app\n", addr);
+        exit(9);
+    }
     if (getenv("HB_TRACE")) fprintf(stderr, "bad access %d at %#lx pc %#lx\n", type, addr, get(u, UC_ARM64_REG_PC));
     return false;
 }

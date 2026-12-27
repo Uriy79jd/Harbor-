@@ -56,9 +56,12 @@ static void on_crash(int sig, siginfo_t *info, void *ctx)
     if (t && !t->in_host && t->saved_sp) {
         t->in_host = true;
         ucontext_t *uc = ctx;
-        uint64_t pc = (uint64_t)arm_thread_state64_get_pc(uc->uc_mcontext->__ss), image = (uint64_t)t->proc->mem->image;
-        if (pc >= image && pc < image + t->proc->mem->program->span)
-            hb_say("[harbor] at %#llx in %s, address %p\n", (unsigned long long)(pc - image), t->proc->mem->program->guest_path, info->si_addr);
+        const hb_program *p = t->proc->mem->program;
+        uint64_t image = (uint64_t)t->proc->mem->image, pc = (uint64_t)arm_thread_state64_get_pc(uc->uc_mcontext->__ss) - image;
+        uint64_t lr = (uint64_t)arm_thread_state64_get_lr(uc->uc_mcontext->__ss) - image;
+        /* In our own checked jump, the interesting place is where the jump came from. */
+        if (pc < p->seg[0].len) hb_say("[harbor] bad jump to %p, last call from %#llx in %s\n", info->si_addr, (unsigned long long)lr, p->guest_path);
+        else if (pc < p->span) hb_say("[harbor] at %#llx in %s, address %p\n", (unsigned long long)pc, p->guest_path, info->si_addr);
         hb_crash(sig == SIGBUS ? 7 : sig);
         leave_from_signal(uc, t);
         return;

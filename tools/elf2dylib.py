@@ -7,6 +7,8 @@ talk to the kernel are replaced with branches to small stubs:
 
   svc #0                -> Harbor's stand-in kernel (runtime/harbor_syscall.c)
   mrs/msr tpidr_el0     -> a per-thread slot Harbor owns (iOS overwrites the real register)
+  blr xN / br xN        -> the same jump, after reading a word at its target. An iPhone kills the whole app for running
+                           code at an address that has none; a failed read is an ordinary crash, which Harbor can contain
 
 Layout:  __TEXT (header + stubs) | the program's segments | __HSLOTS (manifest) | __LINKEDIT
 """
@@ -98,7 +100,7 @@ def convert(elf, name, platform):
         segs.append([lo, hi, bytearray(blob), flags])
         last = hi
 
-    sites = []
+    sites, jumps = [], []
     for lo, hi, blob, flags in segs:
         if not flags & 1:
             continue
@@ -111,6 +113,13 @@ def convert(elf, name, platform):
                     sites.append((va, "get", w & 31))
                 elif w & ~31 == 0xD51BD040:
                     sites.append((va, "set", w & 31))
+                elif w & 0xFFFFFC1F == 0xD63F0000 and w >> 5 & 31 != 30:
+                    jumps.append((va, "blr", w >> 5 & 31))
+                elif w & 0xFFFFFC1F == 0xD61F0000:
+                    # A switch computes its target with an add just before; those are always good, and often hot.
+                    prev = struct.unpack_from("<I", blob, va - lo - 4)[0] if va - 4 >= lo else 0
+                    if not (prev & 0x7F000000 in (0x0B000000, 0x11000000) and prev & 31 == w >> 5 & 31):
+                        jumps.append((va, "br", w >> 5 & 31))
                 elif w & 0xFFFF0000 == 0xD5380000:
                     die(f"reads a protected system register at {va:#x} ({w:#010x})")
                 elif w & ~31 == 0xD53B0020:
@@ -118,7 +127,7 @@ def convert(elf, name, platform):
 
     # __TEXT: Mach-O header, then trampoline, then one stub per site.
     stubs_at = 0x1000
-    text_size = up(stubs_at + 4 * len(TRAMPOLINE) + sum(16 if k == "svc" else 32 for _, k, _ in sites))
+    text_size = up(stubs_at + 4 * len(TRAMPOLINE) + sum(16 if k == "svc" else 32 for _, k, _ in sites) + 8 * 31)
     base = text_size                    # where the program's address 0 lands
     slots = base + last
     linkedit = slots + PAGE
@@ -148,6 +157,15 @@ def convert(elf, name, platform):
             emit((0xF8606800 if kind == "get" else 0xF8206800) | a << 16 | b << 5 | reg)
             emit(0xA8C103E0 | b << 10 | a)                       # ldp xA, xB, [sp], #16
             emit(branch(pc, site + 4))
+    checked = {}                        # one check-and-jump per register: ldr wzr, [xN]; br xN
+    for va, kind, reg in jumps:
+        if reg not in checked:
+            checked[reg] = pc
+            emit(0xB940001F | reg << 5, 0xD61F0000 | reg << 5)
+        for lo, hi, blob, _ in segs:
+            if lo <= va < hi:           # bl leaves the same return address behind as blr did
+                struct.pack_into("<I", blob, va - lo, branch(base + va, checked[reg], link=kind == "blr"))
+    counts["jump"] = len(jumps)
     text = bytearray(text_size)
     struct.pack_into(f"<{len(code)}I", text, stubs_at, *code)
 
@@ -243,7 +261,8 @@ def main():
     data, counts = convert(Elf(open(a.elf, "rb").read()), a.name, a.platform)
     with open(a.out, "wb") as f:
         f.write(data)
-    print(f"{a.out}: {len(data)} bytes, {counts['svc']} system calls and {counts['get'] + counts['set']} thread-register uses redirected")
+    print(f"{a.out}: {len(data)} bytes, {counts['svc']} system calls and {counts['get'] + counts['set']} thread-register uses redirected, "
+          f"{counts['jump']} jumps checked")
 
 
 if __name__ == "__main__":

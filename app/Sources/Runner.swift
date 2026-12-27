@@ -16,9 +16,9 @@ struct ProofTask: Identifiable {
         ProofTask(id: "basics", title: "Run a program", detail: "Memory, files, clock, speed"),
         ProofTask(id: "threads", title: "Threads", detail: "Several jobs inside one program"),
         ProofTask(id: "programs", title: "Programs together", detail: "Nine HarmonyOS programs at once"),
-        ProofTask(id: "crash", title: "Survive a crash", detail: "A crashing program can't close the app"),
         ProofTask(id: "network", title: "Internet", detail: "Connections on this phone and online"),
         ProofTask(id: "graphics", title: "Graphics", detail: "An animation drawn by HarmonyOS code"),
+        ProofTask(id: "crash", title: "Survive a crash", detail: "A crashing program can't close the app"),
     ]
 }
 

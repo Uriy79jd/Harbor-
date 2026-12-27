@@ -20,8 +20,12 @@ int main(void)
     int s = run("bad-memory");
     check("writing to bad memory", s == SIGSEGV || s == SIGBUS);
     check("giving up with abort()", run("abort") == SIGABRT);
-    s = run("jump");
-    check("jumping to nowhere", s == SIGSEGV || s == SIGBUS || s == SIGILL);
+    static const char *const jumps[] = { "jump", "far-jump", "last-jump" }, *const names[] = {
+        "calling a function that is not there", "calling a random address", "ending with a bad call" };
+    for (int i = 0; i < 3; i++) {
+        s = run(jumps[i]);
+        check(names[i], s == SIGSEGV || s == SIGBUS);
+    }
     check("this program is still running", 1);
     return finish();
 }

@@ -5,7 +5,7 @@ struct ContentView: View {
     @EnvironmentObject private var runner: Runner
     @State private var copied = false
 
-    private var showsScreen: Bool { runner.tasks.last?.state != .waiting }
+    private var showsScreen: Bool { runner.tasks.first { $0.id == "graphics" }?.state != .waiting }
 
     var body: some View {
         NavigationStack {

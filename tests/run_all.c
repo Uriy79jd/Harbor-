@@ -11,7 +11,7 @@ static void nothing(int s) { (void)s; }
 
 int main(int argc, char **argv)
 {
-    static const char *const all[] = { "basics", "threads", "programs", "crash", "network", "graphics" };
+    static const char *const all[] = { "basics", "threads", "programs", "network", "graphics", "crash" };
     if (argc < 3) return 2;
     signal(SIGUSR2, nothing);               /* the Apple port installs its own */
     struct sigaction sa = { .sa_handler = nothing };
@@ -24,7 +24,7 @@ int main(int argc, char **argv)
     char err[512], path[1024];
     int bad = 0;
     hb_init(argv[2], out, NULL);
-    static const char *const files[] = { "basics", "threads", "programs", "crash", "network", "graphics", "worker" };
+    static const char *const files[] = { "basics", "threads", "programs", "network", "graphics", "crash", "worker" };
     for (int i = 0; i < 7; i++) {
         char guest[64];
         snprintf(guest, sizeof guest, "/system/bin/%s", files[i]);

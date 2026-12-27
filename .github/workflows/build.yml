@@ -2,6 +2,7 @@ name: Build Harbor
 
 on:
   push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -12,7 +13,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  program:
+  programs:
     name: Build the HarmonyOS programs
     runs-on: ubuntu-latest
     steps:
@@ -34,9 +35,48 @@ jobs:
           name: programs
           path: build/programs
 
-  app:
-    name: Test on Apple hardware and build the IPA
-    needs: program
+  ipa:
+    name: Build the IPA
+    needs: programs
+    runs-on: macos-26
+    timeout-minutes: 20
+    permissions:
+      contents: write           # puts Harbor.ipa on the builds branch
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: programs
+          path: build/programs
+      - name: Build the app
+        run: |
+          brew install xcodegen
+          (cd app && xcodegen generate)
+          xcodebuild build -project app/Harbor.xcodeproj -scheme Harbor -configuration Release -sdk iphoneos \
+            -destination 'generic/platform=iOS' -derivedDataPath build/dd CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO -quiet
+          app=build/dd/Build/Products/Release-iphoneos/Harbor.app
+          tools/package_programs.sh build/programs "$app" ios
+          mkdir Payload && cp -R "$app" Payload/ && zip -qry Harbor.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Harbor-IPA
+          path: Harbor.ipa
+      - name: Put it on the builds branch
+        run: |
+          git fetch --depth 1 origin builds
+          git worktree add -B builds ../builds FETCH_HEAD
+          cp Harbor.ipa ../builds/ && cd ../builds
+          echo "Harbor.ipa is build ${{ github.run_number }}, from ${{ github.sha }}. The source is on the main branch." > README.md
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Harbor.ipa README.md
+          git commit -m "Build ${{ github.run_number }}"
+          git push origin builds
+
+  test:
+    name: Test on Apple hardware
+    needs: programs
     runs-on: macos-26
     timeout-minutes: 30
     steps:
@@ -61,28 +101,13 @@ jobs:
           for i in $(seq 20); do build/run_all build/mac build/root threads programs crash > build/again.log || { cat build/again.log; exit 1; }; done
           echo "and 20 more times"
 
-      - name: Generate the Xcode project
-        run: |
-          brew install xcodegen
-          cd app && xcodegen generate
-
       - name: Build the app
         run: |
-          set -o pipefail
-          for sdk in iphoneos iphonesimulator; do
-            xcodebuild build -project app/Harbor.xcodeproj -scheme Harbor -configuration Release -sdk $sdk \
-              -derivedDataPath build/dd CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO -quiet
-          done
-
-      - name: Package the IPA
-        run: |
-          app=build/dd/Build/Products/Release-iphoneos/Harbor.app
-          tools/package_programs.sh build/programs "$app" ios
-          mkdir Payload && cp -R "$app" Payload/ && zip -qry Harbor.ipa Payload
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Harbor-IPA
-          path: Harbor.ipa
+          brew install xcodegen
+          (cd app && xcodegen generate)
+          xcodebuild build -project app/Harbor.xcodeproj -scheme Harbor -configuration Release -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build/dd CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO -quiet
 
       - name: Run the app in the iPhone simulator
         run: |

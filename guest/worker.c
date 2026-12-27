@@ -26,6 +26,8 @@ int main(int argc, char **argv)
     if (!strcmp(what, "bad-memory")) { *(volatile int *)(long)(id + 8) = 1; return 0; }
     if (!strcmp(what, "abort")) abort();
     if (!strcmp(what, "jump")) { ((void (*)(void))(long)0x40)(); return 0; }
+    if (!strcmp(what, "far-jump")) { ((void (*)(void))0x5123456780)(); return 0; }
+    if (!strcmp(what, "last-jump")) return ((int (*)(int))(long)(argc == 77 ? 1 : 0))(id);
     if (!strcmp(what, "hang")) for (volatile long n = 0;; n++) { }
     if (!strcmp(what, "sleep")) { sleep(1000); return 0; }
     return id;
