@@ -448,10 +448,10 @@ static void *thread_main(void *arg)
         if (!t->exec_mem) break;
         /* execve: go on as another program, in memory of its own. */
         pthread_mutex_lock(&hb_lock);
+        close_files(p, true);
         memory_unref(p->mem);
         p->mem = t->exec_mem;
         t->exec_mem = NULL;
-        close_files(p, true);
         for (int i = 1; i <= 64; i++) if (p->actions[i].handler != 1) p->actions[i] = (hb_action){ 0 };
         p->borrows = false;
         pthread_cond_broadcast(&hb_changed);
@@ -544,6 +544,7 @@ static hb_process *process_new(const hb_process *parent)
     if (parent) {
         p->ppid = parent->pid;
         p->booted = parent->booted;
+        p->uid = parent->uid, p->gid = parent->gid, p->token = parent->token, p->first_token = parent->first_token;
         p->pgid = parent->pgid;
         p->umask = parent->umask;
         strcpy(p->cwd, parent->cwd);

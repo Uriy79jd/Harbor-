@@ -136,6 +136,11 @@ static bool on_unmapped(uc_engine *u, uc_mem_type type, uint64_t addr, int size,
                 len = hi - lo;
             }
     pthread_mutex_unlock(&hb_lock);
+    if (type == UC_MEM_FETCH_PROT) {            /* a library now lies where there was data before */
+        if (prot != 5) return false;
+        uc_mem_unmap(u, page, 4096);
+        return !uc_mem_map_ptr(u, page, 4096, 5, (void *)page);
+    }
     uint64_t sc = (uint64_t)hb_screen;
     if (!len && sc && addr >= sc && addr < sc + 2ull * HB_SCREEN_W * HB_SCREEN_H * 4) { lo = page; len = 4096; }
     if (len) {
@@ -246,7 +251,7 @@ void hb_port_enter(hb_thread *t, const hb_ctx *c)
     set_all(u, c);
     uc_hook h1, h2, h3;
     CHECK(uc_hook_add(u, &h1, UC_HOOK_CODE, on_trap, t, TRAP, TRAP + 16));
-    CHECK(uc_hook_add(u, &h2, UC_HOOK_MEM_UNMAPPED, on_unmapped, t, 1, 0));
+    CHECK(uc_hook_add(u, &h2, UC_HOOK_MEM_UNMAPPED | UC_HOOK_MEM_FETCH_PROT, on_unmapped, t, 1, 0));
     CHECK(uc_hook_add(u, &h3, UC_HOOK_INTR, on_exception, t, 1, 0));
     uc_hook h4;
     if (getenv("HB_BLOCKS")) { if (!blocks) blocks = fopen(getenv("HB_BLOCKS"), "w"); CHECK(uc_hook_add(u, &h4, UC_HOOK_BLOCK, on_block, t, 1, 0)); }

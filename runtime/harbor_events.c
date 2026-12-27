@@ -86,6 +86,7 @@ static short ready_now(hb_file *f, short want)
     case HB_TIMER: r = timer_fired(f->event, false) ? 1 : 0; break;
     case HB_SIGNALS: r = signals_for(f->event) ? 1 : 0; break;
     case HB_EPOLL: case HB_EMPTY: r = f->kind == HB_EMPTY; break;
+    case HB_BINDER: r = hb_binder_ready(f) ? 1 : 0; break;
     case HB_OUTPUT: case HB_LOG: r = 4; break;
     default: r = 5;
     }
@@ -107,7 +108,7 @@ int hb_poll_files(hb_file **f, const short *want, short *got, int n, int64_t lef
             if (!f[i] || f[i]->kind == HB_HOST) continue;
             got[i] = ready_now(f[i], want[i]);
             ready += !!got[i];
-            if (f[i]->kind == HB_EVENT || f[i]->kind == HB_SIGNALS) longest = 4;
+            if (f[i]->kind == HB_EVENT || f[i]->kind == HB_SIGNALS || f[i]->kind == HB_BINDER) longest = 4;
             if (f[i]->kind == HB_TIMER) {
                 pthread_mutex_lock(&f[i]->event->lock);
                 int64_t ms = f[i]->event->next ? (f[i]->event->next - now_ns(f[i]->event->clock)) / 1000000 + 1 : 50;

@@ -81,6 +81,11 @@ static int64_t sys_mmap(uint64_t addr, uint64_t len, uint64_t prot, uint64_t fla
         if (!fixed && !off && len <= HB_UP(2ull * HB_SCREEN_W * HB_SCREEN_H * 4)) r = (int64_t)(uintptr_t)hb_screen;
         goto out;
     }
+    if (f && f->kind == HB_BINDER) {
+        r = hb_binder_map(f, len);
+        if (r > 0) { pthread_mutex_lock(&hb_lock); hb_region_add(m, (uint64_t)r, len > 4u << 20 ? 4u << 20 : len); m->regions[m->nregions - 1].shared = true; pthread_mutex_unlock(&hb_lock); }
+        goto out;
+    }
     pthread_mutex_lock(&hb_lock);
     bool owned = !fixed || (!(addr & (HB_PAGE - 1)) && hb_region_owned(m, addr, len));
     const hb_module *in = fixed ? hb_module_at(m, addr) : NULL;
@@ -392,7 +397,7 @@ static int64_t local_bind(int h, const uint8_t *g, uint64_t len)
         named *o = *q;
         struct pollfd p = { o->end, POLLOUT, 0 };
         if (o->len == n->len && !memcmp(o->name, n->name, n->len)) {
-            if (poll(&p, 1, 0) >= 0 && !(p.revents & (POLLHUP | POLLERR | POLLNVAL))) { pthread_mutex_unlock(&names_lock); free(n); return -L_EADDRINUSE; }
+            if (o->owner && poll(&p, 1, 0) >= 0 && !(p.revents & (POLLHUP | POLLERR | POLLNVAL))) { pthread_mutex_unlock(&names_lock); free(n); return -L_EADDRINUSE; }
             *q = o->next;       /* whoever had it is gone */
             close(o->end);
             free(o);
@@ -851,7 +856,11 @@ int64_t hb_dispatch(hb_frame *f)
     case 139: return hb_sigreturn();
     case 140: return 0;                                              /* setpriority */
     case 141: return 20;                                             /* getpriority */
-    case 144: case 145: case 146: case 147: case 149: return 0;      /* setgid and relatives */
+    case 143: case 144: case 149: { uint64_t g = nr == 144 ? a[0] : a[1]; if ((uint32_t)g != ~0u) me->gid = (uint32_t)g; return 0; }    /* setregid, setgid, setresgid */
+    case 145: case 146: case 147: { uint64_t u = nr == 146 ? a[0] : a[1]; if ((uint32_t)u != ~0u) me->uid = (uint32_t)u; return 0; }    /* setreuid, setuid, setresuid */
+    case 148: case 150: for (int i = 0; i < 3; i++) *(uint32_t *)P(i) = nr == 148 ? me->uid : me->gid; return 0;    /* getresuid, getresgid */
+    case 151: case 152: return 0;                                    /* setfsuid, setfsgid */
+    case 159: return 0;                                              /* setgroups */
     case 153: return (int64_t)(clock() / (CLOCKS_PER_SEC / 100));    /* times */
     case 154: return 0;                                              /* setpgid */
     case 155: case 156: return me->pgid;                             /* getpgid, getsid */
@@ -880,7 +889,8 @@ int64_t hb_dispatch(hb_frame *f)
     }
     case 172: return me->pid;
     case 173: return me->ppid;
-    case 174: case 175: case 176: case 177: return 0;                /* user and group: this is the only one there is */
+    case 174: case 175: return me->uid;
+    case 176: case 177: return me->gid;
     case 178: return hb_self->tid;
     case 179: {                                                      /* sysinfo */
         uint64_t *o = P(0);

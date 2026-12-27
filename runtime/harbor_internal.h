@@ -17,7 +17,7 @@ static inline bool hb_random(void *p, size_t n) { return getrandom(p, n, 0) == (
 
 /* Linux's error numbers, which differ from Apple's from 11 upwards. */
 enum { L_EPERM = 1, L_ENOENT = 2, L_ESRCH = 3, L_EINTR = 4, L_EIO = 5, L_ENOEXEC = 8, L_EBADF = 9, L_ECHILD = 10, L_EAGAIN = 11,
-       L_ENOMEM = 12, L_EACCES = 13, L_EFAULT = 14, L_EEXIST = 17, L_EXDEV = 18, L_ENOTDIR = 20, L_EISDIR = 21, L_EINVAL = 22,
+       L_ENOMEM = 12, L_EACCES = 13, L_EFAULT = 14, L_EBUSY = 16, L_EEXIST = 17, L_EXDEV = 18, L_ENOTDIR = 20, L_EISDIR = 21, L_EINVAL = 22,
        L_EMFILE = 24, L_ENOTTY = 25, L_EFBIG = 27, L_ENOSPC = 28, L_ESPIPE = 29, L_EROFS = 30, L_EPIPE = 32, L_ERANGE = 34,
        L_ENAMETOOLONG = 36, L_ENOSYS = 38, L_ENOTEMPTY = 39, L_ELOOP = 40, L_EDESTADDRREQ = 89, L_EMSGSIZE = 90, L_ENOTSOCK = 88,
        L_ENOPROTOOPT = 92, L_EOPNOTSUPP = 95, L_EAFNOSUPPORT = 97, L_EADDRINUSE = 98, L_EADDRNOTAVAIL = 99, L_ENETDOWN = 100,
@@ -76,7 +76,8 @@ typedef struct {
 } hb_memory;
 
 /* An open file, shared by every number that was duplicated from it. */
-typedef enum { HB_HOST, HB_OUTPUT, HB_EMPTY, HB_SCREEN, HB_PROGRAM, HB_DIR, HB_TEXT, HB_LOG, HB_EVENT, HB_TIMER, HB_SIGNALS, HB_EPOLL } hb_kind;
+typedef enum { HB_HOST, HB_OUTPUT, HB_EMPTY, HB_SCREEN, HB_PROGRAM, HB_DIR, HB_TEXT, HB_LOG, HB_EVENT, HB_TIMER, HB_SIGNALS, HB_EPOLL, HB_BINDER, HB_TOKEN } hb_kind;
+typedef struct hb_binder hb_binder;
 typedef struct hb_event hb_event;
 typedef struct {
     int refs;
@@ -89,6 +90,7 @@ typedef struct {
     char *path;                             /* as the program would name it */
     bool stream;                            /* reading can wait: a pipe or a socket */
     bool nonblock;                          /* for the kinds below, which have no host file */
+    hb_binder *binder;                      /* HB_BINDER (harbor_binder.c) */
     hb_event *event;                        /* HB_EVENT, HB_TIMER, HB_SIGNALS, HB_EPOLL (harbor_events.c) */
 } hb_file;
 
@@ -103,6 +105,8 @@ typedef struct hb_process {
     char *cmdline;                          /* the arguments, each ended by a zero */
     size_t cmdline_len;
     unsigned umask;
+    uint32_t uid, gid;                      /* what it was told to be; every program can do the same here */
+    uint64_t token, first_token;            /* HarmonyOS's name for who is calling */
     hb_action actions[65];
     uint64_t pending;
     int nthreads;
@@ -139,6 +143,12 @@ extern _Thread_local hb_thread *hb_self;
 extern hb_process *hb_processes;
 
 /* harbor_files.c */
+hb_file *hb_binder_open(void);                                  /* harbor_binder.c */
+int64_t hb_binder_map(hb_file *f, uint64_t len);
+int64_t hb_binder_ioctl(hb_file *f, uint64_t cmd, void *arg);
+bool hb_binder_ready(hb_file *f);
+void hb_binder_close(hb_file *f);
+int64_t hb_fd_give(hb_process *from, uint32_t fd, hb_process *to);  /* the same open file, as a number of the other program */
 int64_t hb_events_call(uint64_t nr, const uint64_t *a);         /* harbor_events.c; or HB_NOT_MINE */
 int64_t hb_event_read(hb_file *f, void *to, uint64_t len);
 int64_t hb_event_write(hb_file *f, const void *from, uint64_t len);

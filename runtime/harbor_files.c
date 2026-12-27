@@ -194,12 +194,12 @@ static bool read_only(const char *c) { return !strncmp(c, "/system/", 8) || !str
 
 static bool is_device(const char *c)
 {
-    return !strcmp(c, "/dev/null") || !strcmp(c, "/dev/zero") || !strcmp(c, "/dev/random") || !strcmp(c, "/dev/urandom");
+    return !strcmp(c, "/dev/binder") || !strcmp(c, "/dev/access_token_id") || !strcmp(c, "/dev/null") || !strcmp(c, "/dev/zero") || !strcmp(c, "/dev/random") || !strcmp(c, "/dev/urandom");
 }
 
 static bool host_name(const char *c, char *out, size_t cap)
 {
-    if (is_device(c)) return snprintf(out, cap, "%s", c) < (int)cap;
+    if (is_device(c) && strncmp(c, "/dev/binder", 11) && strncmp(c, "/dev/access", 11)) return snprintf(out, cap, "%s", c) < (int)cap;
     return snprintf(out, cap, "%s%s", read_only(c) ? hb_system : hb_root, !strcmp(c, "/") ? "" : c) < (int)cap;
 }
 
@@ -265,6 +265,7 @@ void hb_file_put(hb_file *f)
     pthread_mutex_unlock(&files_lock);
     if (!last) return;
     hb_event_forget(f);
+    if (f->binder) hb_binder_close(f);
     if (f->host >= 0 && f->kind == HB_HOST) close(f->host);
     free(f->text);
     free(f->path);
@@ -295,6 +296,17 @@ int64_t hb_fd_new(hb_file *f, bool cloexec, int from)
     pthread_mutex_unlock(&hb_lock);
     hb_file_put(f);
     return -L_EMFILE;
+}
+
+int64_t hb_fd_give(hb_process *from, uint32_t fd, hb_process *to)
+{
+    if (fd >= 256 || !from || !to) return -L_EBADF;
+    pthread_mutex_lock(&hb_lock);
+    int64_t r = from->fds[fd] && !to->zombie ? -L_EMFILE : -L_EBADF;
+    for (int i = 0; r == -L_EMFILE && i < 256; i++)
+        if (!to->fds[i]) { to->fds[i] = hb_file_hold(from->fds[fd]); to->cloexec[i] = 1; r = i; }
+    pthread_mutex_unlock(&hb_lock);
+    return r;
 }
 
 int hb_fd_host(uint64_t fd)
@@ -538,6 +550,9 @@ static int64_t sys_openat(uint64_t dirfd, const char *path, uint64_t lf, uint64_
     entry *e = lookup(c);
     if (!strcmp(c, "/dev/graphics/fb0")) f = hb_screen_ready() ? hb_file_new(HB_SCREEN, -1) : NULL;
     else if (!strcmp(c, "/dev/tty")) return -6;
+    else if (!strcmp(c, "/dev/binder")) f = hb_binder_open();
+    else if (writes && !strncmp(c, "/proc/", 6) && strlen(c) > 14 && !strcmp(c + strlen(c) - 14, "/oom_score_adj")) f = hb_file_new(HB_HOST, open("/dev/null", O_RDWR | O_CLOEXEC));
+    else if (!strcmp(c, "/dev/access_token_id")) f = hb_file_new(HB_TOKEN, -1);
     else if (!strcmp(c, "/dev/kmsg") || !strcmp(c, "/dev/console")) f = hb_file_new(HB_LOG, -1);
     else if (e && e->type == 'P') {
         if (writes) return -L_EROFS;
@@ -748,8 +763,10 @@ static void made_up(struct l_stat *o, uint32_t mode, int64_t size, const char *n
                           .atime = 1766361600, .mtime = 1766361600, .ctime = 1766361600 };
 }
 
+static int64_t stat_fd(uint64_t fd, struct l_stat *o);
 static int64_t stat_name(const char *c, bool follow, struct l_stat *o)
 {
+    if (follow && !strncmp(c, "/proc/self/fd/", 14)) return stat_fd((uint64_t)atoi(c + 14), o);
     char h[2048];
     struct stat s;
     entry *e = lookup(c);
@@ -902,6 +919,20 @@ static int64_t sys_chdir(const char *path, uint64_t fd)
     return 0;
 }
 
+/* /dev/access_token_id: _IOR 1 get, _IOW 2 set, _IOR 3 get first caller, _IOW 4 set first caller; others need the real thing. */
+static int64_t token_ioctl(uint64_t cmd, uint64_t *v)
+{
+    hb_process *p = hb_self->proc;
+    if ((cmd >> 8 & 255) != 'A' || !v) return -L_EINVAL;
+    switch (cmd & 255) {
+    case 1: *v = p->token; return 0;
+    case 2: p->token = *v; return 0;
+    case 3: *v = p->first_token; return 0;
+    case 4: p->first_token = *v; return 0;
+    default: return 0;
+    }
+}
+
 int64_t hb_files_call(uint64_t nr, const uint64_t *a)
 {
     struct iovec one = { P(1), a[2] };
@@ -922,7 +953,7 @@ int64_t hb_files_call(uint64_t nr, const uint64_t *a)
     case 29: {                                                       /* ioctl */
         hb_file *f = hb_file_get(a[0]);
         if (!f) return -L_EBADF;
-        int64_t r = f->kind == HB_SCREEN ? hb_screen_ioctl(a[1], P(2)) : -L_ENOTTY;
+        int64_t r = f->kind == HB_SCREEN ? hb_screen_ioctl(a[1], P(2)) : f->kind == HB_BINDER ? hb_binder_ioctl(f, a[1], P(2)) : f->kind == HB_TOKEN ? token_ioctl(a[1], P(2)) : -L_ENOTTY;
         hb_file_put(f);
         return r;
     }

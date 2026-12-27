@@ -66,11 +66,22 @@ static bool readable(uint64_t at)
 static void write_note(int sig, const siginfo_t *info, const ucontext_t *uc, const hb_thread *t)
 {
     const _STRUCT_ARM_THREAD_STATE64 *r = &uc->uc_mcontext->__ss;
+    static volatile bool started;
+    if (started) for (;;) pause();          /* one is enough; the first thread's death ends the app */
+    started = true;
+    sigset_t these;                         /* if this goes wrong too, let it end rather than hang */
+    sigemptyset(&these);
+    for (size_t i = 0; i < sizeof fatal / sizeof *fatal; i++) { sigaddset(&these, fatal[i]); sigaction(fatal[i], &(struct sigaction){ .sa_handler = SIG_DFL }, NULL); }
+    pthread_sigmask(SIG_UNBLOCK, &these, NULL);
     put("\nHARBOR ITSELF CRASHED\n");
     put_hex("signal ", (uint64_t)sig), put_hex(" code ", (uint64_t)info->si_code), put_hex(" address ", (uint64_t)info->si_addr);
     put_hex(" esr ", uc->uc_mcontext->__es.__esr);
-    if (t) put_hex(" program ", (uint64_t)t->proc->pid), put_hex(" call ", (uint64_t)t->last_call), put_hex(" in_host ", t->in_host), put_hex(" saved_sp ", t->saved_sp);
-    put("\n");
+    put_hex(" thread ", (uint64_t)t), put("\n");
+    if (t && readable((uint64_t)t) && readable((uint64_t)&t->last_call)) {
+        put_hex("call ", t->last_call), put_hex(" in_host ", t->in_host), put_hex(" saved_sp ", t->saved_sp), put_hex(" program ", (uint64_t)t->proc);
+        if (readable((uint64_t)t->proc)) put_hex(" pid ", (uint64_t)t->proc->pid);
+        put("\n");
+    }
     put_place("pc ", (uint64_t)arm_thread_state64_get_pc(*r));
     put_place("lr ", (uint64_t)arm_thread_state64_get_lr(*r));
     put_hex("sp ", (uint64_t)arm_thread_state64_get_sp(*r)), put("\n");
