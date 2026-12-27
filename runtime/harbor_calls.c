@@ -125,6 +125,11 @@ static int64_t sys_mmap(uint64_t addr, uint64_t len, uint64_t prot, uint64_t fla
         goto out;
     }
 
+#ifdef __APPLE__
+    /* HarmonyOS's libraries keep a table over all 2^48 addresses, two bytes for every 256 KiB, in every program: 2 GiB set aside, of
+     * which only the start is ever looked at, since addresses here are below 2^40. iOS does not let an app set aside that much often. */
+    if (!f && !fixed && !hp && len == 1ull << 31) len = 16u << 20;
+#endif
     int first = f ? PROT_READ | PROT_WRITE : hp;
     pthread_mutex_lock(&hb_lock);
     if (!fixed) {
@@ -463,8 +468,21 @@ static int64_t local_connect(int h, const uint8_t *g, uint64_t len)
     int64_t r = -L_ENOENT;
     if (!local_name(g, len, name, &n)) return -L_EINVAL;
     pthread_mutex_lock(&names_lock);
-    static bool asked;
-    if (!asked && !strcmp(name, "/dev/unix/socket/hilogInput")) { asked = true; start_log(); }
+    if (!strcmp(name, "/dev/unix/socket/hilogInput")) {         /* nobody there, or not any more: we listen */
+        bool there = false;
+        for (named **q = &names; *q;) {
+            named *o = *q;
+            struct pollfd p = { o->end, POLLOUT, 0 };
+            if (o->len == n && !memcmp(o->name, name, n)) {
+                char c;
+                if (o->owner && (send(o->end, &c, 0, MSG_DONTWAIT) < 0 && errno != EAGAIN && errno != ENOBUFS)) { *q = o->next; close(o->end); free(o); continue; }
+                (void)p;
+                there = true;
+            }
+            q = &o->next;
+        }
+        if (!there) start_log();
+    }
     for (named *o = names; o; o = o->next)
         if (o->len == n && !memcmp(o->name, name, n)) {
             if (o->stream) {
@@ -529,7 +547,10 @@ static int64_t sys_sockopt(uint64_t fd, uint64_t level, uint64_t name, void *val
 {
     int h = hb_fd_host(fd), l = level == 1 ? SOL_SOCKET : level == 6 ? IPPROTO_TCP : -1, n = -1;
     if (h < 0) return -L_EBADF;
-    if (level == 1 && (name == 16 || name == 25 || name == 32 || name == 33)) return set ? 0 : -L_ENOPROTOOPT;    /* SO_PASSCRED and larger buffers */
+    if (level == 1 && (name == 16 || name == 25 || name == 32 || name == 33)) {
+        if (!set) { if (name != 16) return -L_ENOPROTOOPT; *(int32_t *)val = 1; *len = 4; }
+        return 0;
+    }    /* SO_PASSCRED and larger buffers */
     if (level == 1 && name == 17 && !set) {                 /* SO_PEERCRED: everybody here is the same user */
         int32_t who[3] = { 1, 0, 0 };
         memcpy(val, who, *len < 12 ? *len : 12);
@@ -568,6 +589,98 @@ static bool receive_limit(int h)
     return !getsockopt(h, SOL_SOCKET, SO_RCVTIMEO, &t, &n) && (t.tv_sec || t.tv_usec);
 }
 
+/* sendto with a name: to whoever has it. */
+static int64_t local_send(const char *name, size_t n, const void *data, size_t len)
+{
+    int64_t r = -L_ENOENT;
+    pthread_mutex_lock(&names_lock);
+    for (named *o = names; o; o = o->next)
+        if (!o->stream && o->len == n && !memcmp(o->name, name, n)) { r = send(o->end, data, len, MSG_DONTWAIT); if (r < 0) r = linux_errno(errno); break; }
+    pthread_mutex_unlock(&names_lock);
+    return r;
+}
+
+typedef struct { void *name; uint32_t name_len, pad; struct iovec *v; uint64_t n; uint8_t *control; uint64_t control_len; int32_t flags; } l_msghdr;
+typedef struct { uint64_t len; int32_t level, type; } l_cmsg;
+
+static int64_t sys_sendmsg(uint64_t fd, const l_msghdr *g, uint64_t flags)
+{
+    int h = hb_fd_host(fd), n = 0;
+    union { struct cmsghdr c; char b[CMSG_SPACE(16 * sizeof(int))]; } u;
+    struct msghdr m = { .msg_iov = g->v, .msg_iovlen = (int)g->n };
+    if (h < 0) return -L_EBADF;
+    if (g->n > 1024) return -L_EINVAL;
+    if (g->name && g->name_len) {
+        char name[108];
+        size_t len;
+        uint8_t all[8192];
+        size_t k = 0;
+        if (!local_name(g->name, g->name_len, name, &len)) return -L_EAFNOSUPPORT;
+        for (uint64_t i = 0; i < g->n; i++) {
+            if (k + g->v[i].iov_len > sizeof all) return -L_EMSGSIZE;
+            memcpy(all + k, g->v[i].iov_base, g->v[i].iov_len);
+            k += g->v[i].iov_len;
+        }
+        return local_send(name, len, all, k);
+    }
+    int *out = (int *)(void *)CMSG_DATA(&u.c);
+    for (uint64_t at = 0; g->control && at + sizeof(l_cmsg) <= g->control_len;) {       /* open files; who we are is known */
+        const l_cmsg *c = (const void *)(g->control + at);
+        if (c->len < sizeof *c) break;
+        if (c->level == 1 && c->type == 1)
+            for (const int32_t *q = (const void *)(c + 1); (const uint8_t *)(q + 1) <= (const uint8_t *)c + c->len && n < 16; q++) {
+                int one = hb_fd_host((uint64_t)*q);
+                if (one < 0) return -L_EBADF;
+                out[n++] = one;
+            }
+        at += (c->len + 7) & ~7ull;
+    }
+    if (n) {
+        u.c.cmsg_level = SOL_SOCKET, u.c.cmsg_type = SCM_RIGHTS, u.c.cmsg_len = CMSG_LEN((size_t)n * sizeof(int));
+        m.msg_control = &u, m.msg_controllen = CMSG_SPACE((size_t)n * sizeof(int));
+    }
+    return RETRY(sendmsg(h, &m, msg_flags(flags)));
+}
+
+static int64_t sys_recvmsg(uint64_t fd, l_msghdr *g, uint64_t flags)
+{
+    int h = hb_fd_host(fd);
+    union { struct cmsghdr c; char b[CMSG_SPACE(16 * sizeof(int))]; } u;
+    if (h < 0) return -L_EBADF;
+    if (g->n > 1024) return -L_EINVAL;
+    if (!(flags & 0x40) && !receive_limit(h) && !hb_wait_readable(h)) return -L_EINTR;
+    struct msghdr m = { .msg_iov = g->v, .msg_iovlen = (int)g->n, .msg_control = &u, .msg_controllen = sizeof u };
+    int64_t r = RETRY(recvmsg(h, &m, msg_flags(flags)));
+    if (r < 0) return r;
+    uint64_t room = g->control ? g->control_len : 0, used = 0;
+    if (room >= sizeof(l_cmsg) + 16 && is_local(h)) {       /* who sent it: root of this same phone, for want of better */
+        l_cmsg *c = (void *)g->control;
+        int32_t who[3] = { hb_self->proc->pid, 0, 0 };
+        *c = (l_cmsg){ sizeof *c + 12, 1, 2 };
+        memcpy(c + 1, who, 12);
+        used = sizeof *c + 16;
+    }
+    for (struct cmsghdr *c = CMSG_FIRSTHDR(&m); c; c = CMSG_NXTHDR(&m, c)) {
+        if (c->cmsg_level != SOL_SOCKET || c->cmsg_type != SCM_RIGHTS) continue;
+        size_t n = (c->cmsg_len - CMSG_LEN(0)) / sizeof(int);
+        const int *in = (const int *)(const void *)CMSG_DATA(c);
+        l_cmsg *o = (void *)(g->control + used);
+        int32_t *to = (int32_t *)(o + 1);
+        size_t k = 0;
+        for (size_t i = 0; i < n; i++) {
+            close_on_exec(in[i]);
+            if (used + sizeof *o + (k + 1) * 4 > room) { close(in[i]); continue; }
+            int64_t f = hb_fd_new(hb_file_new(HB_HOST, in[i]), flags & 0x40000000, 0);
+            if (f >= 0) to[k++] = (int32_t)f;
+        }
+        if (k) { *o = (l_cmsg){ sizeof *o + k * 4, 1, 1 }; used += (o->len + 7) & ~7ull; }
+    }
+    g->control_len = used;
+    g->flags = 0;
+    if (g->name) g->name_len = 0;
+    return r;
+}
+
 static int64_t net_call(uint64_t nr, const uint64_t *a)
 {
     struct sockaddr_storage s;
@@ -577,7 +690,16 @@ static int64_t net_call(uint64_t nr, const uint64_t *a)
     int64_t r;
     uint16_t family = 0;
     if ((nr == 200 || nr == 203) && P(1) && a[2] >= 2) memcpy(&family, P(1), 2);
-    if (family == 1) return nr == 200 ? local_bind(h, P(1), a[2]) : local_connect(h, P(1), a[2]);
+    if (family == 1) {
+        if (nr == 203) return local_connect(h, P(1), a[2]);
+        int64_t b = local_bind(h, P(1), a[2]);
+        if (!b && ((const char *)P(1))[2] == '/') {         /* getsockname is asked for it later */
+            hb_file *f = hb_file_get(a[0]);
+            if (f && !f->path) f->path = strndup((const char *)P(1) + 2, a[2] - 2 < 107 ? a[2] - 2 : 107);
+            hb_file_put(f);
+        }
+        return b;
+    }
     if (is_local(h)) {
         if (nr == 201) return 0;
         if (nr == 202 || nr == 242) {
@@ -614,11 +736,30 @@ static int64_t net_call(uint64_t nr, const uint64_t *a)
         getsockopt(h, SOL_SOCKET, SO_ERROR, &e, &el);
         return e ? linux_errno(e) : 0;
     }
-    case 204: r = RET(getsockname(h, (struct sockaddr *)&s, &n)); if (!r) addr_out(&s, n, P(1), P(2)); return r;
+    case 204: {
+        hb_file *f = hb_file_get(a[0]);                     /* the name it was given, not that of the pair behind it */
+        bool own = f && f->path && f->stream && f->path[0] == '/';
+        if (own) {
+            uint8_t u[110] = { 1, 0 };
+            uint32_t have = (uint32_t)strlen(f->path) + 3, room = *(uint32_t *)P(2);
+            memcpy(u + 2, f->path, have - 3);
+            memcpy(P(1), u, room < have ? room : have);
+            *(uint32_t *)P(2) = have;
+        }
+        hb_file_put(f);
+        if (own) return 0;
+        r = RET(getsockname(h, (struct sockaddr *)&s, &n));
+        if (!r) addr_out(&s, n, P(1), P(2));
+        return r;
+    }
     case 205: r = RET(getpeername(h, (struct sockaddr *)&s, &n)); if (!r) addr_out(&s, n, P(1), P(2)); return r;
     case 206:
         n = a[4] ? addr_in(P(4), a[5], &s) : 0;
-        if (a[4] && !n) return -L_EAFNOSUPPORT;
+        if (a[4] && !n) {
+            char name[108];
+            size_t len;
+            return local_name(P(4), a[5], name, &len) ? local_send(name, len, P(1), a[2]) : -L_EAFNOSUPPORT;
+        }
         return RETRY(sendto(h, P(1), a[2], msg_flags(a[3]), n ? (struct sockaddr *)&s : NULL, n));
     case 207:
         if (!(a[3] & 0x40) && !receive_limit(h) && !hb_wait_readable(h)) return -L_EINTR;
@@ -903,6 +1044,8 @@ int64_t hb_dispatch(hb_frame *f)
     case 198: return sys_socket(a[0], a[1], a[2]);
     case 199: return sys_socketpair(a[0], a[1], P(3));
     case 200: case 201: case 202: case 203: case 204: case 205: case 206: case 207: case 210: case 242: return net_call(nr, a);
+    case 211: return sys_sendmsg(a[0], P(1), a[2]);
+    case 212: return sys_recvmsg(a[0], P(1), a[2]);
     case 240: return hb_kill((int)a[0], (int)a[1], (int)a[2]);       /* rt_tgsigqueueinfo */
     case 208: return sys_sockopt(a[0], a[1], a[2], P(3), NULL, a[4], true);
     case 209: return sys_sockopt(a[0], a[1], a[2], P(3), P(4), 0, false);

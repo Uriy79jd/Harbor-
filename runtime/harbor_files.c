@@ -844,7 +844,8 @@ static int64_t sys_readlinkat(uint64_t dirfd, const char *path, char *out, uint6
         t = b;
     } else if (!e && host_name(c, h, sizeof h)) {
         ssize_t n = readlink(h, b, sizeof b - 1);
-        if (n < 0) return hb_errno(errno);
+        struct l_stat there;
+        if (n < 0) { int e2 = errno; return !stat_name(c, false, &there) ? -L_EINVAL : hb_errno(e2); }
         b[n] = 0;
         t = b;
     }

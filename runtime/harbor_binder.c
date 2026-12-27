@@ -40,6 +40,7 @@ typedef struct transaction {
     struct bthread *to_thread;
     struct transaction *below_from, *below_to;      /* what the two threads were doing before */
     bool one_way;
+    uint64_t token, first_token;            /* who asks, as HarmonyOS names it */
 } transaction;
 typedef struct work {
     struct work *next;
@@ -48,7 +49,7 @@ typedef struct work {
     tdata d;                                /* BR_TRANSACTION, BR_REPLY */
     transaction *t;
 } work;
-typedef struct bthread { int tid; struct hb_binder *proc; work *todo; transaction *top; bool looper, waiting, counted; struct bthread *next; } bthread;
+typedef struct bthread { int tid; struct hb_binder *proc; work *todo; transaction *top; bool looper, waiting, counted; uint64_t token, first_token; struct bthread *next; } bthread;
 typedef struct block { uint64_t at, len; node *n; struct block *next; } block;
 struct hb_binder {
     hb_process *process;
@@ -252,6 +253,8 @@ static void send(bthread *me, tdata d, bool reply, uint64_t extra)
     if (!t) abort();
     t->to = to;
     t->one_way = d.flags & ONE_WAY;
+    t->token = b->process->token;
+    t->first_token = b->process->first_token;
     to->users++;
     bthread *direct = NULL;
     if (!t->one_way) {
@@ -349,6 +352,7 @@ static int64_t give_work(bthread *me, write_read *wr, bool block)
         if (what == BR_TRANSACTION) {
             PUT(&w->d, 64);
             transaction *t = w->t;
+            me->token = t->token, me->first_token = t->first_token;
             if (t->one_way) settle(t);
             else { t->to_thread = me; t->below_to = me->top; me->top = t; }
             stop = true;
@@ -477,7 +481,15 @@ int64_t hb_binder_ioctl(hb_file *f, uint64_t cmd, void *arg)
         break;
     }
     case 0xc0046209: *(int *)arg = 8; break;            /* VERSION */
-    case 0xc020621f: memset(arg, 0, 32); break;         /* GET_ACCESS_TOKEN */
+    case 0xc008621e: *(uint64_t *)arg = 1; break;       /* FEATURE_SET: tokens */
+    case 0xc020621f: {                                  /* GET_ACCESS_TOKEN: of the call being answered */
+        uint64_t *o = arg;
+        memset(o, 0, 32);
+        o[0] = me->token, o[1] = me->first_token;
+        for (transaction *x = me->top; x; x = x->to_thread == me ? x->below_to : x->below_from)
+            if (x->to_thread == me) { o[0] = x->token, o[1] = x->first_token; break; }
+        break;
+    }
     default: r = -L_EINVAL;
     }
     pthread_mutex_unlock(&lock);

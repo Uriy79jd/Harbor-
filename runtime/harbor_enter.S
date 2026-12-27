@@ -82,11 +82,19 @@ _hb_leave_to:
     add sp, sp, #176
     ret
 
-/* void hb_return_to(uint64_t sp, uint64_t pc): the rest of the trampoline, for a frame that is not the newest. */
+/* void hb_return_to(uint64_t sp, uint64_t pc): the rest of the trampoline, for a frame that is not the newest. The trampoline counts on
+ * our C code to leave x19 to x29 alone, but the C code that ran for this frame never returned: they have to come from the frame. */
 .globl _hb_return_to
 _hb_return_to:
     mov sp, x0
-    br x1
+    mov x16, x1
+    ldr x19,      [sp, #152]
+    ldp x20, x21, [sp, #160]
+    ldp x22, x23, [sp, #176]
+    ldp x24, x25, [sp, #192]
+    ldp x26, x27, [sp, #208]
+    ldp x28, x29, [sp, #224]
+    br x16
 
 /* void hb_call_on(uint64_t sp, void (*fn)(void *), void *arg): call fn on another stack. Program stacks can be very small. */
 .globl _hb_call_on
