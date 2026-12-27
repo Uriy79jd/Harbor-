@@ -3,7 +3,7 @@ on:
   push:
     branches: [image-survey]
 permissions:
-  contents: read
+  contents: write
 jobs:
   survey:
     runs-on: ubuntu-latest
@@ -14,3 +14,6 @@ jobs:
           curl -fsSL -o img.zip https://github.com/eclipse-oniro4openharmony/device_board_oniro/releases/download/v7.0.7/oniro_emulator_arm64.zip || curl -fsSL -o img.zip https://github.com/eclipse-oniro4openharmony/device_board_oniro/releases/latest/download/oniro_emulator_arm64.zip
           sha256sum img.zip; mkdir x; unzip -q img.zip -d x; find x -type f -printf '%s %p\n'
           bash survey.sh
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -q --orphan openharmony-files; git rm -rq --cached .; echo "Files from the OpenHarmony 7.0 system image published by the Eclipse Oniro project (device_board_oniro v7.0.7), unmodified. Open source: see openharmony/LICENSE and openharmony/NOTICE.txt." > README.md
+          git add README.md openharmony; git commit -qm "Selected OpenHarmony 7.0 system files"; git push -f origin openharmony-files
