@@ -19,7 +19,7 @@ UNUSED(hb_region_add, void, hb_memory *m, uint64_t a, uint64_t l)
 UNUSED(hb_region_owned, bool, hb_memory *m, uint64_t a, uint64_t l)
 UNUSED(hb_region_unmap, int, hb_memory *m, uint64_t a, uint64_t l)
 UNUSED(hb_map_new, void *, uint64_t l, int p)
-UNUSED(hb_note_missing, void, int n)
+UNUSED(hb_note_missing, bool, int n)
 UNUSED(hb_port_leave, void, hb_thread *t)
 
 static int bad;

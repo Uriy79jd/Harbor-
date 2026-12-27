@@ -109,7 +109,7 @@ extern uint32_t *hb_screen;                     /* two frames; made on first use
 bool hb_screen_ready(void);
 void hb_screen_show(int which);
 extern _Atomic uint64_t hb_n_syscalls;
-void hb_note_missing(int nr);
+bool hb_note_missing(int nr);
 
 /* The port: how program code is actually entered, left and copied. */
 bool hb_port_load(const char *path, hb_program *p, char *err, size_t errlen);

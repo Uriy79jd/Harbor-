@@ -73,7 +73,12 @@ void hb_get_stats(hb_stats *s)
     pthread_mutex_unlock(&hb_lock);
 }
 
-void hb_note_missing(int nr) { if (nr >= 0 && nr < 512) missing[nr] = 1; }
+/* True the first time a call is found missing; saying it once is enough. */
+bool hb_note_missing(int nr)
+{
+    if (nr < 0 || nr >= 512 || missing[nr]) return false;
+    return missing[nr] = 1;
+}
 
 void hb_missing_calls(char *buf, size_t len)
 {

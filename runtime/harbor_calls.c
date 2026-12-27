@@ -773,6 +773,9 @@ int64_t hb_dispatch(hb_frame *f)
         hb_crash(sig);
         return end_thread();
     }
+    case 132:                                                        /* sigaltstack: accepted, as handlers are not called yet */
+        if (P(1)) { memset(P(1), 0, 24); ((int32_t *)P(1))[2] = 2; }
+        return 0;
     case 134:                                                        /* rt_sigaction: accepted; handlers are not called yet */
         if (P(2)) memset(P(2), 0, 32);
         return 0;
@@ -809,8 +812,7 @@ int64_t hb_dispatch(hb_frame *f)
     case 278: return sys_getrandom(P(0), a[1]);
     case 283: return a[0] ? -L_EINVAL : 0;                           /* membarrier: none on offer */
     default:
-        hb_note_missing((int)nr);
-        hb_say("[harbor] system call %d is not supported yet\n", (int)nr);
+        if (hb_note_missing((int)nr)) hb_say("[harbor] system call %d is not supported yet\n", (int)nr);
         return -L_ENOSYS;
     }
 }

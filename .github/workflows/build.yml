@@ -7,6 +7,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   program:
     name: Build the HarmonyOS programs
@@ -44,6 +48,7 @@ jobs:
 
       - name: Run all tasks natively on this Mac
         run: |
+          set -o pipefail
           mkdir -p build/mac build/root/data
           for elf in build/programs/*.elf; do
             p=$(basename "$elf" .elf)
@@ -51,7 +56,8 @@ jobs:
             codesign --force --sign - "build/mac/$p.dylib"
           done
           clang -O2 -g -Wall -Wextra -Werror runtime/*.c runtime/*.S tests/run_all.c -o build/run_all
-          build/run_all build/mac build/root
+          build/run_all build/mac build/root | tee build/first.log
+          grep -q "missing calls: none" build/first.log
           for i in $(seq 20); do build/run_all build/mac build/root threads programs crash > build/again.log || { cat build/again.log; exit 1; }; done
           echo "and 20 more times"
 
