@@ -5,7 +5,27 @@ echo "== sizes"; ls root root/vendor root/system 2>/dev/null | head -80; ls -la 
 for p in init ueventd sa_main appspawn foundation render_service bootanimation hdf_devmgr hdf_devhost accesstoken_service; do [ -e root/system/bin/$p ] && python3 pick.py root /tmp/size_$p $p 2>/dev/null | grep -v missing | head -1; done
 S="toybox sh openssl sqlite3 samgr param begetctl hilog hilogd uname tar libsqliteicu.z.so libsqlitecompressvfs.z.so"
 for p in init ueventd sa_main; do [ -e root/system/bin/$p ] && S="$S $p"; done
-python3 pick.py root openharmony $S
+python3 - > extra.txt <<'PY'
+import json,glob,os,subprocess,sys
+# Services whose own code is small enough: what each adds to the files that are already in.
+base="toybox sh openssl sqlite3 samgr param begetctl hilog hilogd uname tar libsqliteicu.z.so libsqlitecompressvfs.z.so init ueventd sa_main".split()
+def closure(seeds):
+    r=subprocess.run([sys.executable,'pick.py','root','/tmp/x_'+str(abs(hash(tuple(seeds)))),*seeds],capture_output=True,text=True)
+    if r.returncode: print(r.stderr[-300:],file=sys.stderr); return None
+    return float(r.stdout.split('all:')[1].split()[1])
+have=closure(base); out=[]
+for f in sorted(glob.glob('root/system/profile/*.json')):
+    try: libs=[s['libpath'] for s in json.load(open(f))['systemability']]
+    except Exception: continue
+    names=[os.path.basename(l) for l in libs]
+    if not names: continue
+    c=closure(base+names)
+    print('service',os.path.basename(f)[:-5],names[:4],len(names),None if c is None else round(c-have,1),file=sys.stderr)
+    if c is not None and c-have<6: out+=names
+print(' '.join(dict.fromkeys(out)))
+PY
+echo "extra: $(cat extra.txt)"
+python3 pick.py root openharmony $S $(cat extra.txt)
 mkdir -p openharmony/system/etc
 for d in etc/init etc/param etc/sandbox etc/syspara etc/selinux/targeted/contexts profile; do [ -d root/system/$d ] && { mkdir -p openharmony/system/$d; sudo cp -r root/system/$d/. openharmony/system/$d/; }; done
 sudo cp root/system/etc/*.cfg openharmony/system/etc/ 2>/dev/null || true
