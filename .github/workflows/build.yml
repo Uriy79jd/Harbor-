@@ -108,7 +108,7 @@ jobs:
             done
           fi
           sips -Z 700 -s format jpeg -s formatOptions 45 simulator.png --out small.jpg >/dev/null
-          echo "== screenshot"; base64 -i small.jpg -b 200; echo "== end"
+          echo "== screenshot"; base64 -i small.jpg | fold -w 200; echo "== end"
           cat "$log" || { cat "$(dirname "$log")/harbor-journal.txt"; exit 1; }
           grep -q "RESULT: 6 of 6" "$log"
       - uses: actions/upload-artifact@v4

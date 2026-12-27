@@ -1,4 +1,5 @@
 /* Runs the same tasks as the app, from a command line: on a real Apple Silicon Mac, or on the emulator port. */
+#include <pthread.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -15,6 +16,11 @@ int main(int argc, char **argv)
     signal(SIGUSR2, nothing);               /* the Apple port installs its own */
     struct sigaction sa = { .sa_handler = nothing };
     sigaction(SIGUSR2, &sa, NULL);
+    sigset_t all_signals;                   /* threads of a real app can start with everything blocked */
+    sigfillset(&all_signals);
+#ifdef __APPLE__
+    pthread_sigmask(SIG_BLOCK, &all_signals, NULL);
+#endif
     char err[512], path[1024];
     int bad = 0;
     hb_init(argv[2], out, NULL);

@@ -25,6 +25,7 @@ void hb_call_on(uint64_t sp, void (*fn)(void *), void *arg);
 static pthread_key_t tls_key;   /* where a program thread's own register lives; the stubs read it straight from the thread's data block */
 static bool tls_ok;
 static struct sigaction old_actions[32];
+static const int fatal[] = { SIGSEGV, SIGBUS, SIGILL, SIGTRAP, SIGFPE };
 
 static uint8_t *thread_block(void)
 {
@@ -79,7 +80,6 @@ static void setup(void)
     sigfillset(&sa.sa_mask);
     sigaction(SIGUSR2, &sa, NULL);
     sa.sa_sigaction = on_crash;
-    static const int fatal[] = { SIGSEGV, SIGBUS, SIGILL, SIGTRAP, SIGFPE };
     for (size_t i = 0; i < sizeof fatal / sizeof *fatal; i++) sigaction(fatal[i], &sa, &old_actions[fatal[i]]);
 }
 
@@ -149,6 +149,12 @@ bool hb_port_thread_begin(hb_thread *t)
     stack_t s = { .ss_size = 65536 };
     if (!(s.ss_sp = malloc(s.ss_size))) return false;
     t->port = s.ss_sp;
+    /* A thread starts with its creator's blocked signals, and an app's threads can have ours blocked. */
+    sigset_t ours;
+    sigemptyset(&ours);
+    sigaddset(&ours, SIGUSR2);
+    for (size_t i = 0; i < sizeof fatal / sizeof *fatal; i++) sigaddset(&ours, fatal[i]);
+    pthread_sigmask(SIG_UNBLOCK, &ours, NULL);
     return !sigaltstack(&s, NULL);
 }
 
