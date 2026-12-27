@@ -1,0 +1,16 @@
+name: Look inside the OpenHarmony 7.0 image
+on:
+  push:
+    branches: [image-survey]
+permissions:
+  contents: read
+jobs:
+  survey:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Survey
+        run: |
+          curl -fsSL -o img.zip https://github.com/eclipse-oniro4openharmony/device_board_oniro/releases/download/v7.0.7/oniro_emulator_arm64.zip || curl -fsSL -o img.zip https://github.com/eclipse-oniro4openharmony/device_board_oniro/releases/latest/download/oniro_emulator_arm64.zip
+          sha256sum img.zip; mkdir x; unzip -q img.zip -d x; find x -type f -printf '%s %p\n'
+          bash survey.sh
