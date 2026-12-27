@@ -334,7 +334,7 @@ static int64_t give_work(bthread *me, write_read *wr, bool block)
         while (!me->todo && !((for_all = me->looper && !me->top) && b->todo)) {
             struct timespec until;
             clock_gettime(CLOCK_REALTIME, &until);
-            until.tv_nsec += 50000000;
+            until.tv_nsec += 300000000;
             if (until.tv_nsec >= 1000000000) until.tv_sec++, until.tv_nsec -= 1000000000;
             pthread_cond_timedwait(&changed, &lock, &until);
             if (hb_interrupted()) { me->waiting = false; return -L_EINTR; }

@@ -29,7 +29,7 @@ jobs:
           OHOS_SDK_NATIVE: ${{ steps.sdk.outputs.ohos_sdk_native }}
         run: tools/build_guest.sh build/programs
       - name: Check the stand-in kernel's file rules
-        run: cc -O1 -Wall -Wno-unknown-pragmas tests/paths_test.c runtime/harbor_files.c runtime/harbor_events.c runtime/harbor_calls.c runtime/harbor_kernel.c tests/port_none.c -lpthread -o /tmp/paths_test && /tmp/paths_test
+        run: cc -O1 -Wall -Wno-unknown-pragmas tests/paths_test.c runtime/harbor_files.c runtime/harbor_events.c runtime/harbor_binder.c runtime/harbor_calls.c runtime/harbor_kernel.c tests/port_none.c -lpthread -o /tmp/paths_test && /tmp/paths_test
       - uses: actions/upload-artifact@v4
         with:
           name: programs

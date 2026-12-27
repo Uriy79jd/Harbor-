@@ -472,11 +472,8 @@ static int64_t local_connect(int h, const uint8_t *g, uint64_t len)
         bool there = false;
         for (named **q = &names; *q;) {
             named *o = *q;
-            struct pollfd p = { o->end, POLLOUT, 0 };
             if (o->len == n && !memcmp(o->name, name, n)) {
-                char c;
-                if (o->owner && (send(o->end, &c, 0, MSG_DONTWAIT) < 0 && errno != EAGAIN && errno != ENOBUFS)) { *q = o->next; close(o->end); free(o); continue; }
-                (void)p;
+                if (o->owner && (send(o->end, "", 0, MSG_DONTWAIT) < 0 && errno != EAGAIN && errno != ENOBUFS)) { *q = o->next; close(o->end); free(o); continue; }
                 there = true;
             }
             q = &o->next;
