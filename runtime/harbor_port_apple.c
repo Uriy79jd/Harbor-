@@ -9,6 +9,7 @@
 
 #include <dlfcn.h>
 #include <errno.h>
+#include <fcntl.h>
 #include <mach-o/loader.h>
 #include <mach/mach.h>
 #include <signal.h>
@@ -17,6 +18,7 @@
 #include <string.h>
 #include <sys/mman.h>
 #include <sys/ucontext.h>
+#include <unistd.h>
 
 void hb_enter(const hb_ctx *c, volatile uint64_t *saved_sp);
 void hb_leave_to(uint64_t saved_sp) __attribute__((noreturn));
@@ -29,6 +31,59 @@ static pthread_key_t tls_key;   /* where a program thread's own register lives; 
 static bool tls_ok;
 static struct sigaction old_actions[32];
 static const int fatal[] = { SIGSEGV, SIGBUS, SIGILL, SIGTRAP, SIGFPE };
+
+/* Where a crash of Harbor itself is written down, so that it can be read after the app has gone. Nothing here may allocate or lock. */
+static int note_fd = -1;
+void hb_set_crash_note(const char *path) { note_fd = open(path, O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC, 0600); }
+
+static void put(const char *s) { if (write(note_fd >= 0 ? note_fd : 2, s, strlen(s)) < 0) return; }
+static void put_hex(const char *name, uint64_t v)
+{
+    char b[24] = "0x0", *p = b + 23;
+    *p = 0;
+    do *--p = "0123456789abcdef"[v & 15]; while (v >>= 4);
+    put(name), put("0x"), put(p);
+}
+static void put_place(const char *name, uint64_t pc)
+{
+    Dl_info i;
+    put_hex(name, pc);
+    if (dladdr((void *)(uintptr_t)pc, &i) && i.dli_fname) {
+        const char *f = strrchr(i.dli_fname, '/');
+        put(" "), put(f ? f + 1 : i.dli_fname);
+        put_hex(" +", pc - (uint64_t)i.dli_fbase);
+        if (i.dli_sname) put(" "), put(i.dli_sname), put_hex(" +", pc - (uint64_t)i.dli_saddr);
+    }
+    put("\n");
+}
+static bool readable(uint64_t at)
+{
+    vm_size_t got = 0;
+    uint64_t two[2];
+    return !(at & 7) && !vm_read_overwrite(mach_task_self(), at, 16, (vm_address_t)two, &got) && got == 16;
+}
+
+static void write_note(int sig, const siginfo_t *info, const ucontext_t *uc, const hb_thread *t)
+{
+    const _STRUCT_ARM_THREAD_STATE64 *r = &uc->uc_mcontext->__ss;
+    put("\nHARBOR ITSELF CRASHED\n");
+    put_hex("signal ", (uint64_t)sig), put_hex(" code ", (uint64_t)info->si_code), put_hex(" address ", (uint64_t)info->si_addr);
+    put_hex(" esr ", uc->uc_mcontext->__es.__esr);
+    if (t) put_hex(" program ", (uint64_t)t->proc->pid), put_hex(" call ", (uint64_t)t->last_call), put_hex(" in_host ", t->in_host), put_hex(" saved_sp ", t->saved_sp);
+    put("\n");
+    put_place("pc ", (uint64_t)arm_thread_state64_get_pc(*r));
+    put_place("lr ", (uint64_t)arm_thread_state64_get_lr(*r));
+    put_hex("sp ", (uint64_t)arm_thread_state64_get_sp(*r)), put("\n");
+    for (int i = 0; i < 29; i++) put(i % 4 ? " " : i ? "\n" : ""), put_hex("", r->__x[i]);
+    put("\n");
+    uint64_t fp = (uint64_t)arm_thread_state64_get_fp(*r);
+    for (int i = 0; i < 24 && readable(fp); i++) {
+        const uint64_t *f = (const uint64_t *)fp;
+        put_place("  ", f[1] & 0x7fffffffffull);
+        if (f[0] <= fp && i) break;
+        fp = f[0];
+    }
+}
 
 static uint8_t *thread_block(void)
 {
@@ -69,6 +124,7 @@ static void on_crash(int sig, siginfo_t *info, void *ctx)
         return;
     }
     /* Ours, not a program's: let it be the real crash it is. */
+    write_note(sig, info, ctx, t);
     if (sig < 32) sigaction(sig, &old_actions[sig], NULL);
 }
 

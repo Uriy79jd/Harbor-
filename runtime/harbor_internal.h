@@ -113,6 +113,7 @@ typedef struct hb_thread {
     int tid;
     pthread_t host;
     hb_ctx start;
+    uint64_t last_call;                     /* the number of its last system call, for crash notes */
     uint64_t guest_sp;                      /* where the program's stack was at its last system call */
     uint64_t tls, clear_tid;
     uint64_t unmap_at, unmap_len;           /* a thread's own stack, given back only once nothing stands on it */

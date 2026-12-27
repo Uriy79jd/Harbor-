@@ -1,0 +1,20 @@
+name: Mac check
+on:
+  push:
+    branches: [mac-check]
+permissions:
+  contents: read
+concurrency:
+  group: mac-check
+  cancel-in-progress: true
+jobs:
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: openharmony-files
+          path: files
+      - run: bash tests/mac_check.sh

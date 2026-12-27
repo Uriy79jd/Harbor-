@@ -770,6 +770,7 @@ int64_t hb_dispatch(hb_frame *f)
 {
     const uint64_t nr = f->x[8], *a = f->x;
     hb_process *me = hb_self->proc;
+    hb_self->last_call = nr;
     hb_self->guest_sp = (uint64_t)(uintptr_t)(f + 1) + 16;
     int64_t done = hb_files_call(nr, a);
     if (done != HB_NOT_MINE) return done;

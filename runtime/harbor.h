@@ -49,6 +49,9 @@ void hb_missing_calls(char *buf, size_t len);
 #define HB_SCREEN_H 960
 bool hb_copy_frame(void *rgba, uint64_t *seen);
 
+/* If Harbor itself crashes, where and why is added to this file. */
+void hb_set_crash_note(const char *path);
+
 /* The checks the app runs, in order (harbor_tasks.c). */
 typedef struct {
     const char *id, *title, *detail;
