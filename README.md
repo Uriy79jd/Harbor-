@@ -2,7 +2,8 @@
 
 An experiment: run HarmonyOS programs natively inside an ordinary iPhone app. No emulator, no JIT, no jailbreak.
 
-**Now:** a terminal with the real shell and command-line tools of OpenHarmony 7.0 (the open-source base of HarmonyOS), unmodified, on the
+**Now:** OpenHarmony 7.0's own `init` boots: it reads the boot scripts and launches the system services, which then stop because the
+message system between them (binder) is not there yet. There is also a terminal with the real shell and command-line tools of OpenHarmony 7.0 (the open-source base of HarmonyOS), unmodified, on the
 phone's own processor: pipes and scripts, toybox, OpenSSL, SQLite and C++ programs, loaded by HarmonyOS's own dynamic linker. A second tab
 runs a set of checks and makes a report to copy.
 
@@ -25,7 +26,7 @@ Apple Silicon Mac and in the iPhone simulator.
 
 ## Not there yet
 
-Messages between programs (binder), epoll, shared memory between programs, name lookup, full-screen terminal programs, GPU graphics, and
+Messages between programs (binder), shared memory between programs, name lookup, full-screen terminal programs, GPU graphics, and
 HarmonyOS's own services. A system call that is missing is named in the report.
 
 ## Next

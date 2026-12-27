@@ -55,7 +55,7 @@ void hb_say(const char *fmt, ...)
     va_start(ap, fmt);
     int n = vsnprintf(line, sizeof line, fmt, ap);
     va_end(ap);
-    if (hb_out && n > 0) hb_out(hb_out_user, 2, line, (size_t)n < sizeof line ? (size_t)n : sizeof line - 1);
+    if (hb_out && n > 0) hb_out(hb_out_user, hb_self && hb_self->proc->booted ? HB_BOOT_LOG : 2, line, (size_t)n < sizeof line ? (size_t)n : sizeof line - 1);
 }
 
 /* ---- memory ---- */
@@ -109,7 +109,16 @@ static int64_t sys_mmap(uint64_t addr, uint64_t len, uint64_t prot, uint64_t fla
     if (prot & 4) { hb_say("[harbor] refused memory that is both new and executable\n"); r = -L_EACCES; goto out; }
     if (here.program && addr < here.at + here.program->code_size + HB_PAGE) { r = -L_EACCES; goto out; }     /* its code and our page */
     if (f && f->kind != HB_HOST && f->kind != HB_PROGRAM && f->kind != HB_TEXT) { r = -L_EACCES; goto out; }
-    if (f && (flags & 3) == 1 && prot & 2) goto out;                 /* writable shared file mappings: not yet */
+    if ((f && f->kind == HB_HOST && (flags & 3) == 1 && !(off & (HB_PAGE - 1))) || (!f && flags & 1)) {
+        /* Shared: what is written here has to be seen through every other view of it, also by a copy made by fork. */
+        pthread_mutex_lock(&hb_lock);
+        if (fixed) hb_region_unmap(m, addr, len);
+        void *q = mmap(fixed ? (void *)(uintptr_t)addr : NULL, len, hp, MAP_SHARED | (f ? 0 : MAP_ANON) | (fixed ? MAP_FIXED : 0), f ? f->host : -1, (off_t)off);
+        if (q != MAP_FAILED) { hb_region_add(m, (uint64_t)(uintptr_t)q, len); m->regions[m->nregions - 1].shared = true; r = (int64_t)(uintptr_t)q; }
+        else r = linux_errno(errno);
+        pthread_mutex_unlock(&hb_lock);
+        goto out;
+    }
 
     int first = f ? PROT_READ | PROT_WRITE : hp;
     pthread_mutex_lock(&hb_lock);
@@ -395,23 +404,32 @@ static int64_t local_bind(int h, const uint8_t *g, uint64_t len)
     int64_t r = n->end < 0 ? linux_errno(errno) : 0;
     if (!r) { n->next = names; names = n; } else free(n);
     pthread_mutex_unlock(&names_lock);
+    char host[1200];                /* a name in the file system can also be seen there */
+    if (!r && ((const char *)g)[2] == '/' && snprintf(host, sizeof host, "%s%.107s", hb_root, (const char *)g + 2) < (int)sizeof host) {
+        int d = open(host, O_CREAT | O_WRONLY | O_CLOEXEC, 0600);
+        if (d >= 0) close(d);
+    }
     return r;
 }
 
-/* HarmonyOS's log service. Until it runs itself, what programs log goes here, so that they find somebody listening. HB_LOG shows it. */
+/* HarmonyOS's log service. Until it runs itself, what programs log goes here, so that they find somebody listening. Errors go into the
+ * boot log; HB_LOG shows everything. A record is a header of 28 bytes, the tag, and the text. */
 static void *read_log(void *arg)
 {
     int fd = (int)(intptr_t)arg;
-    static char b[8192];
+    static char b[8192], line[1400];
     for (;;) {
         ssize_t n = recv(fd, b, sizeof b - 1, 0);
         if (n < 0 && errno == EINTR) continue;
         if (n <= 0) return NULL;
-        if (!getenv("HB_LOG") || n < 32) continue;
+        if (n < 32) continue;
         b[n] = 0;
-        int tag = 28;                                   /* the tag, then the text, after a header of numbers */
-        while (tag < n && (b[tag] < 32 || b[tag] > 126)) tag++;
-        fprintf(stderr, "[log] %s: %s\n", b + tag, tag + (int)strlen(b + tag) + 1 < n ? b + tag + strlen(b + tag) + 1 : "");
+        uint16_t bits;
+        memcpy(&bits, b + 2, 2);
+        unsigned level = bits >> 7 & 7, tag = bits >> 10;
+        if (28 + tag >= (size_t)n || (level < 6 && !getenv("HB_LOG")) || !hb_booted()) continue;
+        int k = snprintf(line, sizeof line, "[%c] %.*s: %.1200s\n", "???DIWEF"[level], (int)tag, b + 28, b + 28 + tag);
+        if (hb_out && k > 0) hb_out(hb_out_user, HB_BOOT_LOG, line, (size_t)k < sizeof line ? (size_t)k : sizeof line - 1);
     }
 }
 
@@ -607,31 +625,24 @@ static int64_t net_call(uint64_t nr, const uint64_t *a)
     return -L_ENOSYS;
 }
 
-static int64_t sys_ppoll(struct pollfd *g, uint64_t n, const struct timespec *t)
+static int64_t sys_ppoll(struct pollfd *g, uint64_t n, const struct timespec *t, const uint64_t *mask)
 {
-    struct pollfd p[256];                                       /* struct pollfd and the common event bits are the same on both */
+    hb_file *f[256];                                            /* struct pollfd and the common event bits are the same on both */
+    short want[256], got[256];
     if (n > 256) return -L_EINVAL;
-    int64_t left = t ? t->tv_sec * 1000 + (t->tv_nsec + 999999) / 1000000 : INT64_MAX;
-    int ready = 0;
+    int bad = 0;
     for (uint64_t i = 0; i < n; i++) {
-        hb_file *f = g[i].fd < 0 ? NULL : hb_file_get((uint64_t)g[i].fd);
-        p[i] = (struct pollfd){ f && f->kind == HB_HOST ? f->host : -1, g[i].events & 0x1f, 0 };
+        f[i] = g[i].fd < 0 ? NULL : hb_file_get((uint64_t)g[i].fd);
+        want[i] = g[i].events;
         g[i].revents = 0;
-        if (g[i].fd >= 0 && p[i].fd < 0) { g[i].revents = !f ? 0x20 : g[i].events & (f->kind == HB_OUTPUT ? 4 : 5); ready += !!g[i].revents; }
-        hb_file_put(f);
+        if (g[i].fd >= 0 && !f[i]) { g[i].revents = 0x20; bad++; }
     }
-    int64_t r;
-    for (;;) {                                                  /* in steps, for the reason given at hb_wait_readable */
-        int step = ready ? 0 : left < 50 ? (int)left : 50;
-        r = poll(p, (nfds_t)n, step);
-        if (r < 0 && errno != EINTR) return linux_errno(errno);
-        if (r > 0 || ready) break;
-        if (left != INT64_MAX && (left -= step) <= 0) break;
-        if (hb_interrupted()) return -L_EINTR;
-    }
-    if (r < 0) r = 0;
-    for (uint64_t i = 0; i < n; i++) if (p[i].fd >= 0) g[i].revents = p[i].revents & 0x3f;
-    return r + ready;
+    uint64_t was = hb_self->blocked;
+    if (mask) hb_self->blocked = *mask;
+    int r = hb_poll_files(f, want, got, (int)n, bad ? 0 : t ? t->tv_sec * 1000 + (t->tv_nsec + 999999) / 1000000 : -1);
+    if (mask) hb_self->blocked = was;
+    for (uint64_t i = 0; i < n; i++) { if (f[i] && r > 0) g[i].revents = got[i]; hb_file_put(f[i]); }
+    return r < 0 && !bad ? r : (r < 0 ? 0 : r) + bad;
 }
 
 /* ---- the screen: a Linux framebuffer ---- */
@@ -773,9 +784,10 @@ int64_t hb_dispatch(hb_frame *f)
     hb_self->last_call = nr;
     hb_self->guest_sp = (uint64_t)(uintptr_t)(f + 1) + 16;
     int64_t done = hb_files_call(nr, a);
+    if (done == HB_NOT_MINE) done = hb_events_call(nr, a);
     if (done != HB_NOT_MINE) return done;
     switch (nr) {
-    case 73: return sys_ppoll(P(0), a[1], P(2));
+    case 73: return sys_ppoll(P(0), a[1], P(2), P(3));
     case 90: {                                                       /* capget: none */
         if (P(1)) memset(P(1), 0, 24);
         return 0;
@@ -845,6 +857,16 @@ int64_t hb_dispatch(hb_frame *f)
     case 155: case 156: return me->pgid;                             /* getpgid, getsid */
     case 157: return me->pgid = me->pid;                             /* setsid */
     case 158: return 0;                                              /* getgroups */
+    case 112: case 170: return 0;                                    /* setting the clock: it is the phone's */
+    case 97: case 268: return 0;                                     /* unshare, setns */
+    case 142: return -L_EPERM;                                       /* reboot */
+    case 161: case 162: case 164: return 0;                          /* sethostname, setdomainname, setrlimit */
+    case 26: case 27: case 28: return nr == 26 ? hb_events_call(19, (const uint64_t[]){ 0, a[0] }) : nr == 27 ? 1 : 0;    /* inotify: nothing changes */
+    case 30: case 31: return 0;                                      /* ioprio */
+    case 116: return 0;                                              /* syslog */
+    case 217: case 218: case 219: return nr == 218 ? -126 : 1;       /* keys: none */
+    case 105: case 106: case 273: return -L_EPERM;                   /* kernel modules */
+    case 224: case 225: return 0;                                    /* swap */
     case 160: return sys_uname(P(0));
     case 163: return sys_prlimit(a[0], P(1));
     case 165: return sys_getrusage(a[0], P(1));

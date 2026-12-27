@@ -49,6 +49,14 @@ void hb_missing_calls(char *buf, size_t len);
 #define HB_SCREEN_H 960
 bool hb_copy_frame(void *rgba, uint64_t *seen);
 
+/* What HarmonyOS writes to its kernel log arrives at the output function as this file number. */
+#define HB_BOOT_LOG 3
+/* Boot: start HarmonyOS's init as process 1. Returns 1, or -1 and why not. */
+int hb_boot(char *err, size_t errlen);
+bool hb_booted(void);
+void hb_shutdown(void);                     /* ends init and everything it started; collect 1 with hb_wait */
+int hb_services(void);                      /* how many programs that init started are running */
+
 /* If Harbor itself crashes, where and why is added to this file. */
 void hb_set_crash_note(const char *path);
 

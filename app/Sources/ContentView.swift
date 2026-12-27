@@ -2,14 +2,16 @@ import SwiftUI
 import UIKit
 
 struct ContentView: View {
-    @SceneStorage("tab") private var tab = "terminal"
+    @SceneStorage("tab") private var tab = "boot"
 
     var body: some View {
         TabView(selection: $tab) {
+            BootView().tabItem { Label("Boot", systemImage: "power") }.tag("boot")
             TerminalView().tabItem { Label("Terminal", systemImage: "terminal") }.tag("terminal")
             TestsView().tabItem { Label("Tests", systemImage: "checklist") }.tag("tests")
         }
-        .onAppear { if ProcessInfo.processInfo.arguments.contains("--tests") { tab = "tests" } }
+        .onAppear { if ProcessInfo.processInfo.arguments.contains("--tests") { tab = "tests" }
+            if ProcessInfo.processInfo.arguments.contains("--boot") { tab = "boot" } }
     }
 }
 

@@ -47,7 +47,7 @@ def main():
         if f.endswith(".elf"):
             add(os.path.join(a.own, f), "/harbor/" + f[:-4])
     have = set()
-    for d, _, files in os.walk(os.path.join(a.system, "system")):
+    for d, _, files in (x for top in ("system", "vendor") for x in os.walk(os.path.join(a.system, top))):
         for f in sorted(files):
             p = os.path.join(d, f)
             guest = "/" + os.path.relpath(p, a.system)

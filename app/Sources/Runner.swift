@@ -28,6 +28,28 @@ enum Harbor {
     static let sink = Sink()
     static let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
 
+    static let crashNote = documents.appendingPathComponent("harbor-crash.txt")
+    /// What Harbor wrote down as it crashed last time, if it did.
+    static let lastCrash: String? = {
+        let text = try? String(contentsOf: crashNote, encoding: .utf8)
+        try? FileManager.default.removeItem(at: crashNote)
+        return text.flatMap { $0.isEmpty ? nil : $0 }
+    }()
+
+    static var header: String {
+        let info = Bundle.main.infoDictionary
+        var u = utsname()
+        uname(&u)
+        let model = withUnsafeBytes(of: &u.machine) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
+        let p = ProcessInfo.processInfo
+        return """
+        App: \(info?["CFBundleShortVersionString"] ?? "?") (\(info?["CFBundleVersion"] ?? "?"))
+        Device: \(model), iOS \(p.operatingSystemVersionString)
+        Memory: \(p.physicalMemory / 1_048_576) MB, cores: \(p.activeProcessorCount)
+
+        """
+    }
+
     /// Returns what went wrong, if anything.
     static let problem: String? = {
         let files = FileManager.default
@@ -36,9 +58,11 @@ enum Harbor {
             try? files.createDirectory(at: root.appendingPathComponent(folder), withIntermediateDirectories: true)
         }
         let system = Bundle.main.bundlePath + "/hos"
-        hb_init(root.path, system, { user, _, text, length in
+        _ = lastCrash              // read it before a new one can be started
+        hb_set_crash_note(crashNote.path)
+        hb_init(root.path, system, { user, number, text, length in
             guard let user, let text, length > 0 else { return }
-            Unmanaged<Sink>.fromOpaque(user).takeUnretainedValue().write(Data(bytes: text, count: length))
+            Unmanaged<Sink>.fromOpaque(user).takeUnretainedValue().write(Data(bytes: text, count: length), number)
         }, Unmanaged.passUnretained(sink).toOpaque())
         let frameworks = (Bundle.main.privateFrameworksPath ?? "") + "/%s.framework/%s"
         return hb_add_list(system + "/list.txt", frameworks) ? nil : "The HarmonyOS files are missing from this app."
@@ -73,7 +97,7 @@ final class Runner: ObservableObject {
         problem = Harbor.problem
         if let last = try? String(contentsOf: journal, encoding: .utf8), !last.isEmpty {
             problem = "Harbor closed during the last run. The report shows how far it got."
-            report = Self.header() + "HARBOR CLOSED DURING THIS RUN\n\n" + last
+            report = Self.header() + "HARBOR CLOSED DURING THIS RUN\n\n" + last + (Harbor.lastCrash ?? "")
             try? files.removeItem(at: journal)
         } else {
             report = try? String(contentsOf: reportFile, encoding: .utf8)
@@ -219,10 +243,13 @@ final class Sink: @unchecked Sendable {
     private var url: URL?
     private var capturing = false
     private var terminal: (@Sendable (Data) -> Void)?
+    private var boot: (@Sendable (Data) -> Void)?
 
     /// While tasks run, what programs print belongs to them; otherwise it goes to the terminal.
     func capture(_ on: Bool) { lock.withLock { capturing = on; pending = Data() } }
     func connect(_ terminal: @escaping @Sendable (Data) -> Void) { lock.withLock { self.terminal = terminal } }
+
+    func connectBoot(_ boot: @escaping @Sendable (Data) -> Void) { lock.withLock { self.boot = boot } }
 
     func startJournal(_ url: URL) {
         lock.withLock {
@@ -240,7 +267,8 @@ final class Sink: @unchecked Sendable {
         }
     }
 
-    func write(_ data: Data) {
+    func write(_ data: Data, _ number: Int32) {
+        if number == HB_BOOT_LOG { return (lock.withLock { boot })?(data) ?? () }
         let show: (@Sendable (Data) -> Void)? = lock.withLock {
             guard capturing else { return terminal }
             if pending.count < 200_000 { pending.append(data) }

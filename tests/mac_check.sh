@@ -11,3 +11,4 @@ run /system/bin/sh -c '(cd /system/etc; pwd); echo after'
 run /system/bin/sh -c 'echo a | sort'
 run /system/bin/sh -c 'for i in 3 1 2; do echo line $i; done | sort | head -1'
 run /system/bin/sh -c 'n=$(ls /system/bin | wc -l); echo $n'
+run boot 30 | tail -60

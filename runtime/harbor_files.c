@@ -248,6 +248,15 @@ hb_file *hb_file_hold(hb_file *f)
     return f;
 }
 
+bool hb_file_try_hold(hb_file *f)
+{
+    pthread_mutex_lock(&files_lock);
+    bool ok = f->refs > 0;
+    if (ok) f->refs++;
+    pthread_mutex_unlock(&files_lock);
+    return ok;
+}
+
 void hb_file_put(hb_file *f)
 {
     if (!f) return;
@@ -255,6 +264,7 @@ void hb_file_put(hb_file *f)
     bool last = !--f->refs;
     pthread_mutex_unlock(&files_lock);
     if (!last) return;
+    hb_event_forget(f);
     if (f->host >= 0 && f->kind == HB_HOST) close(f->host);
     free(f->text);
     free(f->path);
@@ -390,6 +400,7 @@ static bool proc_text(const char *c, text *t)
         put(t, "MemTotal: %15lld kB\nMemFree: %16lld kB\nMemAvailable: %11lld kB\nBuffers: 0 kB\nCached: 0 kB\nSwapTotal: 0 kB\nSwapFree: 0 kB\n", kb, kb / 4, kb / 3);
         return true;
     }
+    if (!strcmp(c, "cmdline")) { put(t, "ohos.boot.hardware=emulator ohos.boot.sn=0123456789 ohos.required_mount.system=/dev/block/harbor@/usr@ext4@ro@wait,required hardware=emulator\n"); return true; }
     if (!strcmp(c, "loadavg")) { put(t, "0.00 0.00 0.00 1/1 1\n"); return true; }
     if (!strcmp(c, "mounts") || !strcmp(c, "self/mounts")) { put(t, "harbor / harbor rw 0 0\nharbor /system harbor ro 0 0\n"); return true; }
     if (!strcmp(c, "filesystems")) { put(t, "nodev\tharbor\n"); return true; }
@@ -527,6 +538,7 @@ static int64_t sys_openat(uint64_t dirfd, const char *path, uint64_t lf, uint64_
     entry *e = lookup(c);
     if (!strcmp(c, "/dev/graphics/fb0")) f = hb_screen_ready() ? hb_file_new(HB_SCREEN, -1) : NULL;
     else if (!strcmp(c, "/dev/tty")) return -6;
+    else if (!strcmp(c, "/dev/kmsg") || !strcmp(c, "/dev/console")) f = hb_file_new(HB_LOG, -1);
     else if (e && e->type == 'P') {
         if (writes) return -L_EROFS;
         if (!hb_load(e->what)) return -L_EACCES;
@@ -585,7 +597,8 @@ static int64_t sys_readv(uint64_t fd, const struct iovec *v, uint64_t n, int64_t
         else if (f->stream && !hb_wait_readable(f->host)) r = -L_EINTR;
         else r = HB_RETRY(readv(f->host, v, (int)n));
         break;
-    case HB_EMPTY: r = 0; break;
+    case HB_EMPTY: case HB_LOG: r = 0; break;
+    case HB_EVENT: case HB_TIMER: case HB_SIGNALS: r = n ? hb_event_read(f, v[0].iov_base, v[0].iov_len) : -L_EINVAL; break;
     case HB_DIR: r = -L_EISDIR; break;
     case HB_TEXT: case HB_PROGRAM: r = text_read(f, at >= 0 ? &at : &f->pos, v, n); break;
     default: r = -L_EBADF;
@@ -603,10 +616,22 @@ static int64_t sys_writev(uint64_t fd, const struct iovec *v, uint64_t n, int64_
     if (f->kind == HB_HOST) {
         r = at >= 0 ? HB_RETRY(pwritev(f->host, v, (int)n, (off_t)at)) : HB_RETRY(writev(f->host, v, (int)n));
         if (r == -L_EPIPE) hb_kill(hb_self->proc->pid, 0, 13);
-    } else if (f->kind == HB_OUTPUT) {
+    } else if (f->kind == HB_EVENT) r = n ? hb_event_write(f, v[0].iov_base, v[0].iov_len) : -L_EINVAL;
+    else if (f->kind == HB_OUTPUT || f->kind == HB_LOG) {
         r = 0;
         for (uint64_t i = 0; i < n; i++) {
-            if (hb_out && v[i].iov_len) hb_out(hb_out_user, f->host, v[i].iov_base, v[i].iov_len);
+            const char *s = v[i].iov_base;
+            size_t len = v[i].iov_len;
+            if (f->kind == HB_LOG) {                    /* one record a write, with a number for its importance in front */
+                char line[1100];
+                r += (int64_t)len;
+                if (len > 3 && s[0] == '<') { const char *e = memchr(s, '>', len < 8 ? len : 8); if (e) len -= (size_t)(e + 1 - s), s = e + 1; }
+                while (len && (s[len - 1] == '\n' || !s[len - 1])) len--;
+                int k = snprintf(line, sizeof line, "%.*s\n", len > 1000 ? 1000 : (int)len, s);
+                if (hb_out && len) hb_out(hb_out_user, HB_BOOT_LOG, line, (size_t)k);
+                continue;
+            }
+            if (hb_out && len) hb_out(hb_out_user, f->host, s, len);
             r += (int64_t)v[i].iov_len;
         }
     }
@@ -674,13 +699,13 @@ static int64_t sys_fcntl(uint64_t fd, uint64_t cmd, uint64_t arg)
     case 1: r = hb_self->proc->cloexec[fd]; break;
     case 2: hb_self->proc->cloexec[fd] = arg & 1; r = 0; break;
     case 3:
-        r = f->kind == HB_OUTPUT ? 1 : 0;
+        r = (f->kind == HB_OUTPUT ? 1 : f->event ? 2 : 0) | (f->nonblock ? 04000 : 0);
         if (f->kind == HB_HOST) {
             int h = fcntl(f->host, F_GETFL);
             r = (h & 3) | (h & O_APPEND ? 02000 : 0) | (h & O_NONBLOCK ? 04000 : 0);
         }
         break;
-    case 4: r = f->kind == HB_HOST ? HB_RET(fcntl(f->host, F_SETFL, (arg & 02000 ? O_APPEND : 0) | (arg & 04000 ? O_NONBLOCK : 0))) : 0; break;
+    case 4: r = f->kind == HB_HOST ? HB_RET(fcntl(f->host, F_SETFL, (arg & 02000 ? O_APPEND : 0) | (arg & 04000 ? O_NONBLOCK : 0))) : 0; f->nonblock = arg & 04000; break;
     case 5: case 6: case 7: case 36: case 37: case 38: {        /* locks: nobody else is here */
         if (cmd == 5 || cmd == 36) *(int16_t *)(uintptr_t)arg = 2;
         r = 0;
@@ -835,13 +860,16 @@ static int64_t change(uint64_t nr, const uint64_t *a)
     if (!host_name(c, h, sizeof h) || (two && !host_name(c2, h2, sizeof h2))) return -L_ENAMETOOLONG;
     unsigned um = hb_self->proc->umask;
     switch (nr) {
-    case 33: return S_ISFIFO((mode_t)a[2]) ? HB_RET(mkfifo(h, (mode_t)(a[2] & 0777 & ~um))) : -L_EPERM;
+    case 33:                                                         /* mknod: devices we have are always there; for others a name is left */
+        if (S_ISFIFO((mode_t)a[2])) return HB_RET(mkfifo(h, (mode_t)(a[2] & 0777 & ~um)));
+        if (is_device(c)) return 0;
+        { int d = open(h, O_CREAT | O_EXCL | O_WRONLY | O_CLOEXEC, 0600); return d < 0 ? hb_errno(errno) : close(d); }
     case 34: return HB_RET(mkdir(h, (mode_t)((a[2] & 0777 & ~um) | 0700)));
     case 35: return HB_RET(a[2] & 0x200 ? rmdir(h) : unlink(h));
     case 36: return HB_RET(symlink(P(0), h));
     case 37: return HB_RET(link(h, h2));
     case 38: case 276: return HB_RET(rename(h, h2));
-    case 53: return HB_RET(chmod(h, (mode_t)((a[2] & 0777) | 0600)));
+    case 53: return is_device(c) || !strncmp(c, "/proc/", 6) ? 0 : HB_RET(chmod(h, (mode_t)((a[2] & 0777) | 0600)));
     case 54: return 0;
     case 88: {
         const struct timespec *t = P(2);
@@ -908,6 +936,12 @@ int64_t hb_files_call(uint64_t nr, const uint64_t *a)
         o[0] = 0x01021994, o[1] = 4096, o[2] = 1 << 24, o[3] = o[4] = 1 << 22, o[5] = o[6] = 1 << 20, o[8] = 255, o[9] = 4096;
         return 0;
     }
+    case 39: case 40: case 41: return 0;                             /* umount, mount, pivot_root: one tree, as it is */
+    case 51: return 0;                                               /* chroot */
+    case 5: case 6: case 7: return 0;                                /* setxattr */
+    case 8: case 9: case 10: return -61;                             /* getxattr: no such */
+    case 11: case 12: case 13: return 0;                             /* listxattr */
+    case 14: case 15: case 16: return -61;                           /* removexattr */
     case 45: {                                                       /* truncate */
         char c[1024], n[2048];
         int64_t r = name_of((uint64_t)-100, P(0), true, c);

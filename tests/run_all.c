@@ -38,6 +38,17 @@ int main(int argc, char **argv)
     int bad = 0;
     hb_init(argv[4], argv[3], out, NULL);
     if (!hb_add_list(argv[1], argv[2])) { printf("no list\n"); return 2; }
+    if (argc > 5 && !strcmp(argv[5], "boot")) {
+        if (hb_boot(err, sizeof err) < 0) { fprintf(stderr, "%s\n", err); return 127; }
+        sleep(argc > 6 ? (unsigned)atoi(argv[6]) : 10);
+        hb_missing_calls(seen, sizeof seen);
+        printf("\n== after boot: %d services running, init %s, missing calls: %s\n", hb_services(), hb_booted() ? "is running" : "ended", seen);
+        static const char *const ps[] = { "/system/bin/ps", "-A", "-o", "PID,PPID,NAME,ARGS", NULL };
+        hb_run(ps[0], 4, ps, 10000, err, sizeof err);
+        hb_shutdown();
+        printf("stopped: %d\n", hb_wait(1, 10000));
+        return 0;
+    }
     if (argc > 5) {
         int pid = hb_start(argv[5], argc - 5, (const char *const *)argv + 5, dup(0), err, sizeof err);
         if (pid < 0) { fprintf(stderr, "%s\n", err); return 127; }

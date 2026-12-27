@@ -13,6 +13,7 @@
 #include <fcntl.h>
 #include <signal.h>
 #include <stdio.h>
+#include <sys/stat.h>
 #include <string.h>
 #include <sys/mman.h>
 #include <time.h>
@@ -94,7 +95,7 @@ static void add_region(hb_region **list, int *n, int *cap, uint64_t at, uint64_t
         *list = realloc(*list, (size_t)*cap * sizeof **list);
         if (!*list) abort();
     }
-    (*list)[(*n)++] = (hb_region){ at, len };
+    (*list)[(*n)++] = (hb_region){ at, len, false };
 }
 
 void hb_region_add(hb_memory *m, uint64_t at, uint64_t len)
@@ -129,7 +130,7 @@ void hb_region_unmap(hb_memory *m, uint64_t at, uint64_t len)
         if (lo >= hi) continue;
         munmap((void *)(uintptr_t)lo, hi - lo);
         m->regions[i].len = lo - r.at;
-        if (hi < r.at + r.len) hb_region_add(m, hi, r.at + r.len - hi);
+        if (hi < r.at + r.len) { hb_region_add(m, hi, r.at + r.len - hi); m->regions[m->nregions - 1].shared = r.shared; }
     }
     for (int i = 0; i < m->nregions; i++)
         if (m->regions[i].len) m->regions[k++] = m->regions[i];
@@ -471,15 +472,30 @@ static void *thread_main(void *arg)
     for (hb_thread **q = &threads; *q; q = &(*q)->next)
         if (*q == t) { *q = t->next; break; }
     if (--p->nthreads == 0) {
+        if (p->ppid == 1 || p->pid == 1) {              /* started by init: worth a line in the boot log */
+            char name[64], line[200];
+            size_t k = 0;                               /* a service that is not part of the image runs under its settings file's name */
+            const char *arg = p->cmdline ? p->cmdline : "?", *file = NULL;
+            for (size_t i = 0; p->cmdline && i < p->cmdline_len; i += strlen(p->cmdline + i) + 1) if (strstr(p->cmdline + i, "/profile/")) file = p->cmdline + i;
+            const char *s = strrchr(file ? file : arg, '/');
+            for (s = s ? s + 1 : file ? file : arg; *s && *s != '.' && k < sizeof name - 1; s++) name[k++] = *s;
+            name[k] = 0;
+            int st = p->status;
+            k = (size_t)snprintf(line, sizeof line, st & 127 ? "[harbor] %s (%d) was ended by signal %d\n" : "[harbor] %s (%d) ended with result %d\n",
+                                 name, p->pid, st & 127 ? st & 127 : st >> 8 & 255);
+            if (hb_out) hb_out(hb_out_user, HB_BOOT_LOG, line, k);
+        }
         close_files(p, false);
         memory_unref(p->mem);
         p->mem = NULL;
         p->borrows = false;
         p->zombie = true;
-        for (hb_process **q = &hb_processes; *q;) {     /* its own ended children have nobody left to collect them */
+        bool init = false;
+        for (hb_process *q = hb_processes; q; q = q->next) if (q->pid == 1 && !q->zombie) init = true;
+        for (hb_process **q = &hb_processes; *q;) {     /* its own ended children have nobody left to collect them, except init */
             hb_process *k = *q;
             if (k->ppid == p->pid) k->ppid = 1;
-            if (k->ppid == 1 && k->zombie && !k->stopping && k != p) { *q = k->next; free(k->cmdline); free(k); } else q = &k->next;
+            if (!init && k->ppid == 1 && k->zombie && !k->stopping && k != p) { *q = k->next; free(k->cmdline); free(k); } else q = &k->next;
         }
         for (hb_process *q = hb_processes; q; q = q->next) if (q->pid == p->ppid) { post(q, NULL, 17); break; }
         pthread_cond_broadcast(&hb_changed);
@@ -527,6 +543,7 @@ static hb_process *process_new(const hb_process *parent)
     strcpy(p->cwd, "/");
     if (parent) {
         p->ppid = parent->pid;
+        p->booted = parent->booted;
         p->pgid = parent->pgid;
         p->umask = parent->umask;
         strcpy(p->cwd, parent->cwd);
@@ -572,6 +589,7 @@ static void put_aside(hb_memory *m, hb_snapshot *s)
     s->brk_base = m->brk_base, s->brk_now = m->brk_now, s->brk_end = m->brk_end;
     for (int i = 0; i < m->nregions; i++) {
         uint64_t at = m->regions[i].at, end = at + m->regions[i].len;
+        if (m->regions[i].shared) continue;
         while (at < end) {
             uint64_t stop = end;
             bool code = false;
@@ -801,12 +819,11 @@ int64_t hb_wait4(int pid, int *status, int options)
 
 /* ---- from the app ---- */
 
-int hb_start(const char *guest_path, int argc, const char *const *argv, int input, char *err, size_t errlen)
+static int start_as(int want, const char *guest_path, const char *const *argv, int input, char *err, size_t errlen)
 {
     static char *const env[] = { "HOME=/data", "PATH=/system/bin", "TMPDIR=/data", "LANG=C.UTF-8", "TERM=dumb", "USER=root", "SHELL=/system/bin/sh",
                                   "PS1=" HB_PROMPT_START "$PWD" HB_PROMPT_END, NULL };
     char path[1024];
-    (void)argc;
     err[0] = 0;
     if (!hb_check_program(guest_path, err, errlen)) { if (input >= 0) close(input); return -1; }
     hb_canonical("/", guest_path, true, path);
@@ -814,6 +831,7 @@ int hb_start(const char *guest_path, int argc, const char *const *argv, int inpu
     pthread_mutex_lock(&hb_lock);
     hb_process *p = process_new(NULL);
     hb_ctx c;
+    if (p && want) p->pid = p->pgid = want, p->booted = true;
     if (p) p->mem = prepare(prog, (char *const *)(uintptr_t)argv, env, &c, &p->cmdline, &p->cmdline_len);
     if (!p || !p->mem) {
         pthread_mutex_unlock(&hb_lock);
@@ -823,8 +841,8 @@ int hb_start(const char *guest_path, int argc, const char *const *argv, int inpu
         return -1;
     }
     p->fds[0] = input >= 0 ? hb_file_new(HB_HOST, input) : hb_file_new(HB_EMPTY, -1);
-    p->fds[1] = hb_file_new(HB_OUTPUT, 1);
-    p->fds[2] = hb_file_new(HB_OUTPUT, 2);
+    p->fds[1] = hb_file_new(want ? HB_LOG : HB_OUTPUT, want ? -1 : 1);
+    p->fds[2] = hb_file_new(want ? HB_LOG : HB_OUTPUT, want ? -1 : 2);
     strcpy(p->cwd, "/data");
     process_link(p);
     int pid = p->pid;
@@ -837,6 +855,12 @@ int hb_start(const char *guest_path, int argc, const char *const *argv, int inpu
     }
     pthread_mutex_unlock(&hb_lock);
     return pid;
+}
+
+int hb_start(const char *guest_path, int argc, const char *const *argv, int input, char *err, size_t errlen)
+{
+    (void)argc;
+    return start_as(0, guest_path, argv, input, err, errlen);
 }
 
 void hb_interrupt_children(int pid)
@@ -871,6 +895,50 @@ int hb_wait(int pid, int timeout_ms)
     forget(p);
     pthread_mutex_unlock(&hb_lock);
     return late ? 124 : st & 127 ? 128 + (st & 127) : st >> 8 & 255;
+}
+
+bool hb_booted(void)
+{
+    pthread_mutex_lock(&hb_lock);
+    bool on = false;
+    for (hb_process *p = hb_processes; p; p = p->next) if (p->pid == 1 && !p->zombie) on = true;
+    pthread_mutex_unlock(&hb_lock);
+    return on;
+}
+
+int hb_services(void)
+{
+    int n = 0;
+    pthread_mutex_lock(&hb_lock);
+    for (hb_process *p = hb_processes; p; p = p->next) n += p->booted && p->pid != 1 && !p->zombie && !p->borrows;
+    pthread_mutex_unlock(&hb_lock);
+    return n;
+}
+
+void hb_shutdown(void)
+{
+    pthread_mutex_lock(&hb_lock);
+    for (hb_process *p = hb_processes; p; p = p->next) if (p->booted) hb_end_process(p, 9);
+    pthread_mutex_unlock(&hb_lock);
+}
+
+int hb_boot(char *err, size_t errlen)
+{
+    static const char *const init[] = { "/system/bin/init", "--second-stage", NULL };
+    if (hb_booted()) { snprintf(err, errlen, "it is already running"); return -1; }
+    /* What the first stage of init, which looks for disks, would have left behind. */
+    static const char *const dirs[] = { "dev", "dev/unix", "dev/unix/socket", "dev/pts", "dev/__parameters__", "dev/block", "data", "data/log", "storage", "mnt", "config",
+                                        "sys", "tmp" };
+    for (size_t i = 0; i < sizeof dirs / sizeof *dirs; i++) {
+        char h[1200];
+        snprintf(h, sizeof h, "%s/%s", hb_root, dirs[i]);
+        mkdir(h, 0755);
+    }
+    char disk[1200];                                    /* the disk for /data that the boot scripts wait for; /data is here already */
+    snprintf(disk, sizeof disk, "%s/dev/block/vdd", hb_root);
+    int d = open(disk, O_CREAT | O_WRONLY | O_CLOEXEC, 0600);
+    if (d >= 0) close(d);
+    return start_as(1, init[0], init, -1, err, errlen);
 }
 
 int hb_run(const char *guest_path, int argc, const char *const *argv, int timeout_ms, char *err, size_t errlen)

@@ -60,7 +60,7 @@ typedef struct {
     hb_manifest info;
 } hb_program;
 
-typedef struct { uint64_t at, len; } hb_region;
+typedef struct { uint64_t at, len; bool shared; } hb_region;    /* shared: other programs see what is written here */
 typedef struct { uint64_t at; const hb_program *program; } hb_module;
 typedef struct hb_snapshot hb_snapshot;
 
@@ -76,7 +76,8 @@ typedef struct {
 } hb_memory;
 
 /* An open file, shared by every number that was duplicated from it. */
-typedef enum { HB_HOST, HB_OUTPUT, HB_EMPTY, HB_SCREEN, HB_PROGRAM, HB_DIR, HB_TEXT } hb_kind;
+typedef enum { HB_HOST, HB_OUTPUT, HB_EMPTY, HB_SCREEN, HB_PROGRAM, HB_DIR, HB_TEXT, HB_LOG, HB_EVENT, HB_TIMER, HB_SIGNALS, HB_EPOLL } hb_kind;
+typedef struct hb_event hb_event;
 typedef struct {
     int refs;
     hb_kind kind;
@@ -87,6 +88,8 @@ typedef struct {
     size_t text_len;
     char *path;                             /* as the program would name it */
     bool stream;                            /* reading can wait: a pipe or a socket */
+    bool nonblock;                          /* for the kinds below, which have no host file */
+    hb_event *event;                        /* HB_EVENT, HB_TIMER, HB_SIGNALS, HB_EPOLL (harbor_events.c) */
 } hb_file;
 
 typedef struct { uint64_t handler, flags, restorer, mask; } hb_action;
@@ -104,6 +107,7 @@ typedef struct hb_process {
     uint64_t pending;
     int nthreads;
     bool dying, zombie, borrows, stopping, daemon;
+    bool booted;                            /* init, or started by it */
     int status;                             /* as wait() reports it */
     struct hb_process *next;
 } hb_process;
@@ -135,6 +139,11 @@ extern _Thread_local hb_thread *hb_self;
 extern hb_process *hb_processes;
 
 /* harbor_files.c */
+int64_t hb_events_call(uint64_t nr, const uint64_t *a);         /* harbor_events.c; or HB_NOT_MINE */
+int64_t hb_event_read(hb_file *f, void *to, uint64_t len);
+int64_t hb_event_write(hb_file *f, const void *from, uint64_t len);
+void hb_event_forget(hb_file *f);
+int hb_poll_files(hb_file **f, const short *want, short *got, int n, int64_t left);
 int64_t hb_files_call(uint64_t nr, const uint64_t *a);          /* or HB_NOT_MINE */
 #define HB_NOT_MINE INT64_MIN
 hb_program *hb_find_program(const char *canonical);
@@ -143,6 +152,7 @@ bool hb_load(hb_program *p);
 hb_file *hb_file_new(hb_kind kind, int host);
 void hb_file_put(hb_file *f);
 hb_file *hb_file_hold(hb_file *f);
+bool hb_file_try_hold(hb_file *f);          /* not if it is just being closed */
 hb_file *hb_file_get(uint64_t fd);          /* borrowed for the length of a call: give it back with hb_file_put */
 int64_t hb_fd_new(hb_file *f, bool cloexec, int from);
 int hb_fd_host(uint64_t fd);                /* ours, or -1; stays open only as long as the program keeps it so */

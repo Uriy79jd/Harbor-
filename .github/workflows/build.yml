@@ -29,7 +29,7 @@ jobs:
           OHOS_SDK_NATIVE: ${{ steps.sdk.outputs.ohos_sdk_native }}
         run: tools/build_guest.sh build/programs
       - name: Check the stand-in kernel's file rules
-        run: cc -O1 -Wall -Wno-unknown-pragmas tests/paths_test.c runtime/harbor_files.c runtime/harbor_calls.c runtime/harbor_kernel.c tests/port_none.c -lpthread -o /tmp/paths_test && /tmp/paths_test
+        run: cc -O1 -Wall -Wno-unknown-pragmas tests/paths_test.c runtime/harbor_files.c runtime/harbor_events.c runtime/harbor_calls.c runtime/harbor_kernel.c tests/port_none.c -lpthread -o /tmp/paths_test && /tmp/paths_test
       - uses: actions/upload-artifact@v4
         with:
           name: programs
@@ -108,6 +108,8 @@ jobs:
           grep -q "missing calls: none" build/first.log
           for i in $(seq 15); do run > build/again.log 2>&1 || { cat build/again.log; exit 1; }; done
           echo "and 15 more times"
+          run boot 40 > build/boot.log 2>&1 || { tail -80 build/boot.log; exit 1; }
+          grep "== after boot" build/boot.log
 
       - name: Build the app
         run: |
