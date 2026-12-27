@@ -33,7 +33,7 @@ def visit(p, into):
         if n in index: visit(order(index[n])[0], into)
         else: print('missing', n, 'for', r)
 for s in seeds:
-    c = {}; visit(root + '/system/bin/' + s, c); print(f'{s}: {len(c)} files, {sum(c.values())/1e6:.1f} MB'); done.update(c)
+    c = {}; visit(order(index[s])[0] if s.endswith('.so') else root + '/system/bin/' + s, c); print(f'{s}: {len(c)} files, {sum(c.values())/1e6:.1f} MB'); done.update(c)
 print('all:', len(done), sum(done.values())/1e6, 'MB')
 for r in done:
     d = out + r[len(root):]; os.makedirs(os.path.dirname(d), exist_ok=True); shutil.copy(r, d)
