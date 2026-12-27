@@ -1,0 +1,32 @@
+name: Harbor
+options:
+  bundleIdPrefix: com.uriy79jd
+  deploymentTarget:
+    iOS: "17.0"
+targets:
+  Harbor:
+    type: application
+    platform: iOS
+    sources:
+      - Sources
+      - path: ../runtime
+        name: Runtime
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.uriy79jd.harbor
+        MARKETING_VERSION: "0.1"
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_VERSION: "5.0"
+        SWIFT_OBJC_BRIDGING_HEADER: Sources/Harbor-Bridging-Header.h
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIFileSharingEnabled: YES
+        INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace: YES
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ARCHS: arm64
+schemes:
+  Harbor:
+    build:
+      targets:
+        Harbor: all
