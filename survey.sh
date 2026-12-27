@@ -9,4 +9,4 @@ sudo cp root/system/etc/NOTICE.txt openharmony/NOTICE.txt; cp x/images/LICENSE o
 ls root/system/etc | tr '\n' ' '; echo; ls -la root/system/bin | grep -E ' -> ' | awk '{print $NF}' | sort | uniq -c
 ls -la openharmony/NOTICE.txt; du -sh openharmony; find openharmony -type f -size +2M -exec ls -la {} +
 sudo apt-get install -y -qq llvm >/dev/null 2>&1
-for f in $(find openharmony -type f | xargs file | grep ELF | cut -d: -f1); do c=$(llvm-objdump -d --no-show-raw-insn $f 2>/dev/null | grep -cE "[ ,\[][xw]18\b" || true); [ "$c" != 0 ] && echo "x18 $c $f"; done
+for f in $(find openharmony -type f | xargs file | grep ELF | cut -d: -f1); do c=$(llvm-objdump -d --no-show-raw-insn $f 2>/dev/null | grep -cE "[ ,\[][xw]18\b" || true); [ "$c" != 0 ] && echo "x18 $c $f" || true; done
