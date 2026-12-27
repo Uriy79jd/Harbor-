@@ -137,9 +137,8 @@ static bool on_unmapped(uc_engine *u, uc_mem_type type, uint64_t addr, int size,
             }
     pthread_mutex_unlock(&hb_lock);
     if (type == UC_MEM_FETCH_PROT) {            /* a library now lies where there was data before */
-        if (prot != 5) return false;
-        uc_mem_unmap(u, page, 4096);
-        return !uc_mem_map_ptr(u, page, 4096, 5, (void *)page);
+        (void)page;
+        return false;
     }
     uint64_t sc = (uint64_t)hb_screen;
     if (!len && sc && addr >= sc && addr < sc + 2ull * HB_SCREEN_W * HB_SCREEN_H * 4) { lo = page; len = 4096; }
@@ -166,6 +165,20 @@ static void set_all(uc_engine *u, const hb_ctx *c)
     set(u, UC_ARM64_REG_SP, c->sp);
 }
 
+/* The program changed what lies in this range: forget what the emulator knew about it. */
+static void renew(uc_engine *u, uint64_t at, uint64_t len)
+{
+    uc_mem_region *r;
+    uint32_t n;
+    uint64_t end = at + ((len + HB_PAGE - 1) & ~(uint64_t)(HB_PAGE - 1));
+    if (uc_mem_regions(u, &r, &n)) return;
+    for (uint32_t i = 0; i < n; i++) {
+        uint64_t lo = r[i].begin > at ? r[i].begin : at, hi = r[i].end + 1 < end ? r[i].end + 1 : end;
+        if (lo < hi) { uc_ctl_remove_cache(u, lo, hi); uc_mem_unmap(u, lo, hi - lo); }
+    }
+    uc_free(r);
+}
+
 static void on_trap(uc_engine *u, uint64_t addr, uint32_t size, void *arg)
 {
     (void)size;
@@ -183,6 +196,11 @@ static void on_trap(uc_engine *u, uint64_t addr, uint32_t size, void *arg)
     pthread_mutex_lock(&turn);
     if (getenv("HB_TRACE")) fprintf(stderr, "[%d/%d] %lu(%#lx, %#lx, %#lx) = %#lx%s\n", t->proc->pid, t->tid, nr, a0, a1, a2, n == HB_GO_AWAY ? 0 : f->x[0], n == HB_GO_CTX ? " signal" : "");
     if (e->left || n == HB_GO_AWAY || t->proc->dying) { e->left = true; uc_emu_stop(u); return; }
+    if (n != HB_GO_CTX && (int64_t)f->x[0] >= 0) {
+        if (nr == 215) renew(u, a0, a1);
+        if (nr == 222) renew(u, f->x[0], a1);
+        if (nr == 216) { renew(u, a0, a1); renew(u, f->x[0], a2); }
+    }
     if (n == HB_GO_CTX) {
         set_all(u, &c);
         e->moved = true, e->next_pc = c.pc;

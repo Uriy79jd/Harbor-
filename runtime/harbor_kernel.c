@@ -503,7 +503,11 @@ static void *thread_main(void *arg)
     pthread_mutex_unlock(&hb_lock);
     hb_port_thread_end(t);
     hb_self = NULL;
+#ifdef HB_GUARD
+    mprotect(t, HB_PAGE, PROT_NONE);        /* kept: a late use of it is found */
+#else
     free(t);
+#endif
     return NULL;
 }
 
@@ -511,13 +515,20 @@ static void *thread_main(void *arg)
 static hb_thread *thread_start(hb_process *p, const hb_ctx *c, int tid, uint64_t tls, uint64_t clear_tid)
 {
     hb_thread *t = NULL;
+#ifdef HB_GUARD
+    if (posix_memalign((void **)&t, HB_PAGE, (sizeof *t + HB_PAGE) & ~(HB_PAGE - 1))) return NULL;
+#else
     if (posix_memalign((void **)&t, 16, sizeof *t)) return NULL;
+#endif
     memset(t, 0, sizeof *t);
     t->proc = p;
     t->start = *c;
     t->tid = tid;
     t->tls = tls;
     t->clear_tid = clear_tid;
+#ifdef HB_GUARD
+    mprotect(t, HB_PAGE, PROT_READ);
+#endif
     t->in_host = true;
     if (hb_self) t->blocked = hb_self->blocked;
     pthread_attr_t a;

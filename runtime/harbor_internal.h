@@ -118,6 +118,9 @@ typedef struct hb_process {
 
 typedef struct hb_thread {
     hb_process *proc;
+#ifdef HB_GUARD
+    char guard[HB_PAGE - 8];                /* debugging: the page above is read-only while the thread runs */
+#endif
     int tid;
     pthread_t host;
     hb_ctx start;
