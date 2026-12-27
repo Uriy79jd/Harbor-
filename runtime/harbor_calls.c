@@ -15,7 +15,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
-#include <sys/random.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/time.h>
@@ -690,7 +689,7 @@ static int64_t sys_getrandom(uint8_t *p, uint64_t n)
 {
     for (uint64_t at = 0; at < n;) {
         size_t k = n - at > 256 ? 256 : (size_t)(n - at);
-        if (getentropy(p + at, k)) return -L_EIO;
+        if (!hb_random(p + at, k)) return -L_EIO;
         at += k;
     }
     return (int64_t)n;

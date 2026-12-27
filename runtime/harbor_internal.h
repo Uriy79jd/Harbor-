@@ -3,6 +3,13 @@
 #define HARBOR_INTERNAL_H
 #include "harbor.h"
 #include <pthread.h>
+#include <stdlib.h>
+#ifdef __APPLE__
+static inline bool hb_random(void *p, size_t n) { arc4random_buf(p, n); return true; }      /* iOS keeps getentropy to itself */
+#else
+#include <sys/random.h>
+static inline bool hb_random(void *p, size_t n) { return getrandom(p, n, 0) == (ssize_t)n; }
+#endif
 
 /* What the trampoline saves; the layout is fixed by tools/trampoline.S. */
 typedef struct {

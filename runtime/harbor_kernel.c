@@ -13,7 +13,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
-#include <sys/random.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -183,7 +182,7 @@ static bool prepare_start(hb_memory *m, int argc, char *const *argv, int envc, c
     uint8_t *p = stack + STACK_SIZE - text, *s = p;
     p = (uint8_t *)((uintptr_t)p & ~(uintptr_t)15) - 16;
     uint64_t random = (uint64_t)(uintptr_t)p;
-    if (getentropy(p, 16)) return false;
+    if (!hb_random(p, 16)) return false;
     const uint64_t aux[] = { 3, base + mf->phdr, 4, 56, 5, mf->phnum, 6, HB_PAGE, 7, 0, 9, base + mf->entry, 11, 1000, 12, 1000,
                              13, 1000, 14, 1000, 16, 3 /* FP and NEON */, 17, 100, 23, 0, 25, random, 26, 0, 0, 0 };
     size_t words = 1 + (size_t)argc + 1 + (size_t)envc + 1 + sizeof aux / 8;
