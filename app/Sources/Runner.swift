@@ -1,25 +1,55 @@
 import SwiftUI
 import UIKit
 
-/// One thing the first build has to prove.
+/// One thing a build has to prove. The list itself is in runtime/harbor_tasks.c.
 struct ProofTask: Identifiable {
     enum State: Equatable { case waiting, running, passed, failed(String) }
 
-    let id: String          // the program's name under /system/bin
+    let index: Int
+    let id: String
     let title: String
     let detail: String
+    let expected: String?
     var state = State.waiting
     var output = ""
     var seconds = 0.0
 
-    static let all = [
-        ProofTask(id: "basics", title: "Run a program", detail: "Memory, files, clock, speed"),
-        ProofTask(id: "threads", title: "Threads", detail: "Several jobs inside one program"),
-        ProofTask(id: "programs", title: "Programs together", detail: "Nine HarmonyOS programs at once"),
-        ProofTask(id: "network", title: "Internet", detail: "Connections on this phone and online"),
-        ProofTask(id: "graphics", title: "Graphics", detail: "An animation drawn by HarmonyOS code"),
-        ProofTask(id: "crash", title: "Survive a crash", detail: "A crashing program can't close the app"),
-    ]
+    static var all: [ProofTask] {
+        (0..<Int(hb_task_count())).map { i in
+            let t = hb_task_at(Int32(i))!.pointee
+            return ProofTask(index: i, id: String(cString: t.id), title: String(cString: t.title), detail: String(cString: t.detail),
+                             expected: t.expect.map { String(cString: $0) })
+        }
+    }
+}
+
+/// The one place Harbor is set up, and where everything programs print arrives.
+enum Harbor {
+    static let sink = Sink()
+    static let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+
+    /// Returns what went wrong, if anything.
+    static let problem: String? = {
+        let files = FileManager.default
+        let root = files.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("root")
+        for folder in ["data", "tmp"] {
+            try? files.createDirectory(at: root.appendingPathComponent(folder), withIntermediateDirectories: true)
+        }
+        let system = Bundle.main.bundlePath + "/hos"
+        hb_init(root.path, system, { user, _, text, length in
+            guard let user, let text, length > 0 else { return }
+            Unmanaged<Sink>.fromOpaque(user).takeUnretainedValue().write(Data(bytes: text, count: length))
+        }, Unmanaged.passUnretained(sink).toOpaque())
+        let frameworks = (Bundle.main.privateFrameworksPath ?? "") + "/%s.framework/%s"
+        return hb_add_list(system + "/list.txt", frameworks) ? nil : "The HarmonyOS files are missing from this app."
+    }()
+
+    /// The kernel stand-in blocks while a program runs, so it gets a thread of its own rather than one of Swift's few.
+    static func offMain<T: Sendable>(_ work: @escaping @Sendable () -> T) async -> T {
+        await withCheckedContinuation { done in
+            Thread.detachNewThread { done.resume(returning: work()) }
+        }
+    }
 }
 
 /// Runs the tasks in order and writes the report.
@@ -30,7 +60,7 @@ final class Runner: ObservableObject {
     @Published private(set) var report: String?
     @Published private(set) var problem: String?
 
-    private let sink = Sink()
+    private let sink = Harbor.sink
     private let reportFile: URL
     private let journal: URL        // what was happening, in case the app is closed in the middle of it
 
@@ -38,16 +68,9 @@ final class Runner: ObservableObject {
 
     init() {
         let files = FileManager.default
-        let documents = files.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        reportFile = documents.appendingPathComponent("harbor-report.txt")
-        journal = documents.appendingPathComponent("harbor-journal.txt")
-        let root = files.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("root")
-        try? files.createDirectory(at: root.appendingPathComponent("data"), withIntermediateDirectories: true)
-        hb_init(root.path, { user, _, text, length in
-            guard let user, let text, length > 0 else { return }
-            Unmanaged<Sink>.fromOpaque(user).takeUnretainedValue().write(Data(bytes: text, count: length))
-        }, Unmanaged.passUnretained(sink).toOpaque())
-
+        reportFile = Harbor.documents.appendingPathComponent("harbor-report.txt")
+        journal = Harbor.documents.appendingPathComponent("harbor-journal.txt")
+        problem = Harbor.problem
         if let last = try? String(contentsOf: journal, encoding: .utf8), !last.isEmpty {
             problem = "Harbor closed during the last run. The report shows how far it got."
             report = Self.header() + "HARBOR CLOSED DURING THIS RUN\n\n" + last
@@ -66,13 +89,10 @@ final class Runner: ObservableObject {
         sink.startJournal(journal)
         Task {
             let started = Date()
-            if let error = await Self.offMain({ Self.addPrograms() }) {
-                problem = error
-                for i in tasks.indices { tasks[i].state = .failed(error) }
-            } else {
-                for i in tasks.indices { await run(i) }
-            }
-            let native = await Self.offMain { Self.nativePrimes() }
+            sink.capture(true)
+            for i in tasks.indices { await run(i) }
+            sink.capture(false)
+            let native = await Harbor.offMain { Self.nativePrimes() }
             let text = makeReport(seconds: Date().timeIntervalSince(started), native: native)
             try? text.write(to: reportFile, atomically: true, encoding: .utf8)
             sink.endJournal()
@@ -82,16 +102,18 @@ final class Runner: ObservableObject {
     }
 
     private func run(_ i: Int) async {
-        let id = tasks[i].id
+        let id = tasks[i].id, index = tasks[i].index
         tasks[i].state = .running
         sink.note("== \(id)\n")
         _ = sink.take()
         let began = Date()
-        let (code, message) = await Self.offMain { Self.execute(id) }
+        let (code, message) = await Harbor.offMain { Self.execute(index) }
         tasks[i].seconds = Date().timeIntervalSince(began)
         tasks[i].output = sink.take()
-        if code == 0 {
+        if code == 0, tasks[i].expected.map(tasks[i].output.contains) ?? true {
             tasks[i].state = .passed
+        } else if code == 0 {
+            tasks[i].state = .failed("the answer was not the expected one")
         } else {
             let failed = tasks[i].output.split(separator: "\n").first { $0.contains("[FAILED]") }
                 .map { $0.replacingOccurrences(of: "[FAILED]", with: "").trimmingCharacters(in: .whitespaces) }
@@ -103,31 +125,15 @@ final class Runner: ObservableObject {
 
     // MARK: Off the main thread
 
-    /// The kernel stand-in blocks while a program runs, so it gets a thread of its own rather than one of Swift's few.
-    nonisolated private static func offMain<T: Sendable>(_ work: @escaping @Sendable () -> T) async -> T {
-        await withCheckedContinuation { done in
-            Thread.detachNewThread { done.resume(returning: work()) }
-        }
-    }
-
-    nonisolated private static func addPrograms() -> String? {
-        let folder = Bundle.main.privateFrameworksPath ?? ""
-        for name in ["basics", "threads", "programs", "crash", "network", "graphics", "worker"] {
-            var error = [CChar](repeating: 0, count: 512)
-            guard hb_add_program("/system/bin/\(name)", "\(folder)/HOS_\(name).framework/HOS_\(name)", &error, error.count) else {
-                return "Couldn't load \(name): \(String(cString: error))"
-            }
-        }
-        return nil
-    }
-
-    nonisolated private static func execute(_ id: String) -> (Int32, String) {
+    nonisolated private static func execute(_ index: Int) -> (Int32, String) {
         var error = [CChar](repeating: 0, count: 512)
-        let path = "/system/bin/\(id)"
-        let code = path.withCString { first in
-            "from-harbor".withCString { second in
-                let arguments: [UnsafePointer<CChar>?] = [first, second]
-                return arguments.withUnsafeBufferPointer { hb_run(path, 2, $0.baseAddress, 60_000, &error, 512) }
+        guard let task = hb_task_at(Int32(index)) else { return (-1, "no such task") }
+        var copy = task.pointee
+        let code = withUnsafePointer(to: &copy.argv) { tuple in
+            tuple.withMemoryRebound(to: UnsafePointer<CChar>?.self, capacity: 8) { argv in
+                var count = 0
+                while count < 8, argv[count] != nil { count += 1 }
+                return hb_run(argv[0], Int32(count), argv, 60_000, &error, 512)
             }
         }
         return (code, String(cString: error))
@@ -196,7 +202,7 @@ final class Runner: ObservableObject {
         if let v = value("parallel_speedup") { text += "4 threads: \(v)x the speed of 1\n" }
         if let v = value("frames_per_second") { text += "Graphics: \(v) frames per second\n" }
         text += "\nKERNEL\n"
-        text += "System calls: \(stats.syscalls), programs: \(stats.programs) (\(stats.peak_programs) at once), threads: \(stats.threads)\n"
+        text += "System calls: \(stats.syscalls), programs: \(stats.programs) (\(stats.peak_programs) at once), threads: \(stats.threads), files loaded: \(stats.libraries)\n"
         text += "Still running: \(stats.live_programs)\n"
         text += "Missing system calls: \(missingText.isEmpty ? "none" : missingText)\n"
         text += "\nDETAILS\n"
@@ -211,6 +217,12 @@ final class Sink: @unchecked Sendable {
     private var pending = Data()
     private var file: FileHandle?
     private var url: URL?
+    private var capturing = false
+    private var terminal: (@Sendable (Data) -> Void)?
+
+    /// While tasks run, what programs print belongs to them; otherwise it goes to the terminal.
+    func capture(_ on: Bool) { lock.withLock { capturing = on; pending = Data() } }
+    func connect(_ terminal: @escaping @Sendable (Data) -> Void) { lock.withLock { self.terminal = terminal } }
 
     func startJournal(_ url: URL) {
         lock.withLock {
@@ -229,10 +241,13 @@ final class Sink: @unchecked Sendable {
     }
 
     func write(_ data: Data) {
-        lock.withLock {
+        let show: (@Sendable (Data) -> Void)? = lock.withLock {
+            guard capturing else { return terminal }
             if pending.count < 200_000 { pending.append(data) }
             try? file?.write(contentsOf: data)
+            return nil
         }
+        show?(data)
     }
 
     func note(_ text: String) { lock.withLock { try? file?.write(contentsOf: Data(text.utf8)) } }

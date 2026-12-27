@@ -1,7 +1,7 @@
 /*
  * The stand-in kernel's system calls. HarmonyOS programs use Linux's arm64 call numbers and structure layouts; iOS has neither, so
  * each call is answered with its iOS equivalent. A call that is not here yet is named in the program's output and in the report, and
- * fails with ENOSYS, so what to add next is never a guess.
+ * fails with ENOSYS, so what to add next is never a guess. Calls about files are in harbor_files.c.
  */
 #include "harbor_internal.h"
 
@@ -10,33 +10,28 @@
 #include <netinet/in.h>
 #include <netinet/tcp.h>
 #include <poll.h>
+#include <sched.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
+#include <sys/resource.h>
 #include <sys/socket.h>
-#include <sys/stat.h>
 #include <sys/time.h>
-#include <sys/uio.h>
 #include <time.h>
 #include <unistd.h>
 
 #define BRK_SIZE (64u << 20)
+#define RET HB_RET
+#define RETRY HB_RETRY
+#define linux_errno hb_errno
+#define P(i) ((void *)(uintptr_t)a[i])
 
-/* Linux's numbers, which differ from Apple's from 11 upwards. */
-enum { L_EPERM = 1, L_ENOENT = 2, L_EINTR = 4, L_EIO = 5, L_EBADF = 9, L_EAGAIN = 11, L_ENOMEM = 12, L_EACCES = 13, L_EFAULT = 14,
-       L_EEXIST = 17, L_EXDEV = 18, L_ENOTDIR = 20, L_EISDIR = 21, L_EINVAL = 22, L_EMFILE = 24, L_ENOTTY = 25, L_EFBIG = 27,
-       L_ENOSPC = 28, L_ESPIPE = 29, L_EROFS = 30, L_EPIPE = 32, L_ERANGE = 34, L_ENAMETOOLONG = 36, L_ENOSYS = 38,
-       L_ENOTEMPTY = 39, L_ELOOP = 40, L_EDESTADDRREQ = 89, L_EMSGSIZE = 90, L_ENOTSOCK = 88, L_ENOPROTOOPT = 92,
-       L_EOPNOTSUPP = 95, L_EAFNOSUPPORT = 97, L_EADDRINUSE = 98, L_EADDRNOTAVAIL = 99, L_ENETDOWN = 100, L_ENETUNREACH = 101,
-       L_ECONNABORTED = 103, L_ECONNRESET = 104, L_EISCONN = 106, L_ENOTCONN = 107, L_ETIMEDOUT = 110, L_ECONNREFUSED = 111,
-       L_EHOSTUNREACH = 113, L_EALREADY = 114, L_EINPROGRESS = 115 };
-
-static int64_t linux_errno(int e)
+int64_t hb_errno(int e)
 {
     switch (e) {
-    case EPERM: return -L_EPERM; case ENOENT: return -L_ENOENT; case EINTR: return -L_EINTR; case EBADF: return -L_EBADF;
+    case EPERM: return -L_EPERM; case ESRCH: return -L_ESRCH; case ECHILD: return -L_ECHILD; case ENOENT: return -L_ENOENT; case EINTR: return -L_EINTR; case EBADF: return -L_EBADF;
     case EAGAIN: return -L_EAGAIN; case ENOMEM: return -L_ENOMEM; case EACCES: return -L_EACCES; case EFAULT: return -L_EFAULT;
     case EEXIST: return -L_EEXIST; case EXDEV: return -L_EXDEV; case ENOTDIR: return -L_ENOTDIR; case EISDIR: return -L_EISDIR;
     case EINVAL: return -L_EINVAL; case EMFILE: return -L_EMFILE; case ENOTTY: return -L_ENOTTY; case EFBIG: return -L_EFBIG;
@@ -52,7 +47,6 @@ static int64_t linux_errno(int e)
     default: return -L_EIO;
     }
 }
-#define RET(expr) ({ int64_t r_ = (int64_t)(expr); r_ == -1 ? linux_errno(errno) : r_; })
 
 void hb_say(const char *fmt, ...)
 {
@@ -64,271 +58,89 @@ void hb_say(const char *fmt, ...)
     if (hb_out && n > 0) hb_out(hb_out_user, 2, line, (size_t)n < sizeof line ? (size_t)n : sizeof line - 1);
 }
 
-static bool stopping(void) { return hb_self && hb_self->proc->dying; }
-/* Try again when a signal of ours interrupted the call, unless that signal means the program has to stop. */
-#define RETRY(expr) ({ int64_t q_; do q_ = (int64_t)(expr); while (q_ == -1 && errno == EINTR && !stopping()); RET(q_); })
-
-/* ---- files ---- */
-
-/* "/data/x" -> "<root>/data/x". ".." is resolved here and stops at the root, so a path cannot name anything outside it. */
-static bool host_path(int dirfd, const char *p, char *out, size_t cap)
-{
-    if (!strcmp(p, "/dev/null") || !strcmp(p, "/dev/zero") || !strcmp(p, "/dev/random") || !strcmp(p, "/dev/urandom"))
-        return snprintf(out, cap, "%s", p) < (int)cap;
-    (void)dirfd; /* relative paths start at "/": there is no chdir yet, and other directory numbers are refused by the callers */
-    size_t base = strlen(hb_root), n = base;
-    if (base + 2 > cap) return false;
-    memcpy(out, hb_root, base);
-    while (*p) {
-        while (*p == '/') p++;
-        size_t len = strcspn(p, "/");
-        if (!len) break;
-        if (len == 2 && p[0] == '.' && p[1] == '.') {
-            while (n > base && out[--n] != '/') { }
-        } else if (!(len == 1 && p[0] == '.')) {
-            if (n + 1 + len + 1 > cap) return false;
-            out[n++] = '/';
-            memcpy(out + n, p, len);
-            n += len;
-        }
-        p += len;
-    }
-    out[n] = 0;
-    return true;
-}
-
-static bool dir_ok(uint64_t dirfd, const char *p) { return p && (p[0] == '/' || (int)dirfd == -100); }
-
-/* A number of the program's, as one of ours. Threads of a program share the table, so it is only touched with the lock held. */
-static int fd_host(uint64_t fd)
-{
-    if (fd >= 256) return HB_FD_FREE;
-    pthread_mutex_lock(&hb_lock);
-    int h = hb_self->proc->fds[fd];
-    pthread_mutex_unlock(&hb_lock);
-    return h;
-}
-
-static int64_t fd_new(int host, bool cloexec, int from)
-{
-    hb_process *p = hb_self->proc;
-    int64_t r = -L_EMFILE;
-    pthread_mutex_lock(&hb_lock);
-    for (int i = from; i < 256; i++)
-        if (p->fds[i] == HB_FD_FREE) { p->fds[i] = host; p->cloexec[i] = cloexec; r = i; break; }
-    pthread_mutex_unlock(&hb_lock);
-    if (r < 0 && host >= 0) close(host);
-    return r;
-}
-
-static int64_t fd_close(uint64_t fd)
-{
-    if (fd >= 256) return -L_EBADF;
-    pthread_mutex_lock(&hb_lock);
-    int h = hb_self->proc->fds[fd];
-    hb_self->proc->fds[fd] = HB_FD_FREE;
-    hb_self->proc->cloexec[fd] = 0;
-    pthread_mutex_unlock(&hb_lock);
-    if (h == HB_FD_FREE) return -L_EBADF;
-    return h >= 0 ? RET(close(h)) : 0;
-}
-
-static int64_t fd_dup(uint64_t fd, int from, bool cloexec)
-{
-    int h = fd_host(fd);
-    if (h == HB_FD_FREE) return -L_EBADF;
-    if (from < 0 || from > 255) return -L_EINVAL;
-    if (h >= 0 && (h = fcntl(h, F_DUPFD_CLOEXEC, 3)) < 0) return linux_errno(errno);
-    return fd_new(h, cloexec, from);
-}
-
-static int64_t sys_dup3(uint64_t from, uint64_t to, uint64_t flags)
-{
-    int h = fd_host(from);
-    if (h == HB_FD_FREE || to >= 256) return -L_EBADF;
-    if (from == to) return -L_EINVAL;
-    if (h >= 0 && (h = fcntl(h, F_DUPFD_CLOEXEC, 3)) < 0) return linux_errno(errno);
-    pthread_mutex_lock(&hb_lock);
-    int old = hb_self->proc->fds[to];
-    hb_self->proc->fds[to] = h;
-    hb_self->proc->cloexec[to] = !!(flags & 02000000);
-    pthread_mutex_unlock(&hb_lock);
-    if (old >= 0) close(old);
-    return (int64_t)to;
-}
-
-static int64_t sys_openat(uint64_t dirfd, const char *path, uint64_t lf, uint64_t mode)
-{
-    char p[2048];
-    if (!path) return -L_EFAULT;
-    if (!dir_ok(dirfd, path)) return -L_EBADF;
-    bool cloexec = lf & 02000000;
-    if (!strcmp(path, "/dev/graphics/fb0")) return hb_screen_ready() ? fd_new(HB_FD_SCREEN, cloexec, 0) : -L_ENOMEM;
-    if (!host_path((int)dirfd, path, p, sizeof p)) return -L_ENAMETOOLONG;
-    int f = (int)(lf & 3) | O_CLOEXEC;
-    if (lf & 0100) f |= O_CREAT;
-    if (lf & 0200) f |= O_EXCL;
-    if (lf & 01000) f |= O_TRUNC;
-    if (lf & 02000) f |= O_APPEND;
-    if (lf & 04000) f |= O_NONBLOCK;
-    if (lf & 040000) f |= O_DIRECTORY;   /* arm64's own values for these two */
-    if (lf & 0100000) f |= O_NOFOLLOW;
-    int h = open(p, f, (mode_t)(mode & 0777));
-    return h < 0 ? linux_errno(errno) : fd_new(h, cloexec, 0);
-}
-
-static int64_t sys_pipe2(int32_t *out, uint64_t flags)
-{
-    int p[2];
-    if (pipe(p)) return linux_errno(errno);
-    for (int i = 0; i < 2; i++) {
-        fcntl(p[i], F_SETFD, FD_CLOEXEC);
-        if (flags & 04000) fcntl(p[i], F_SETFL, O_NONBLOCK);
-    }
-    int64_t a = fd_new(p[0], flags & 02000000, 0), b = a < 0 ? (close(p[1]), a) : fd_new(p[1], flags & 02000000, 0);
-    if (b < 0) { if (a >= 0) fd_close((uint64_t)a); return b; }
-    out[0] = (int32_t)a;
-    out[1] = (int32_t)b;
-    return 0;
-}
-
-static int64_t sys_fcntl(uint64_t fd, uint64_t cmd, uint64_t arg)
-{
-    int h = fd_host(fd);
-    if (h == HB_FD_FREE) return -L_EBADF;
-    switch (cmd) {
-    case 0: case 1030: return fd_dup(fd, (int)arg, cmd == 1030);
-    case 1: return hb_self->proc->cloexec[fd];
-    case 2: hb_self->proc->cloexec[fd] = arg & 1; return 0;
-    case 3: {
-        if (h < 0) return h == HB_FD_EMPTY ? 0 : 1;
-        int f = fcntl(h, F_GETFL);
-        return (f & 3) | (f & O_APPEND ? 02000 : 0) | (f & O_NONBLOCK ? 04000 : 0);
-    }
-    case 4: return h < 0 ? 0 : RET(fcntl(h, F_SETFL, (arg & 02000 ? O_APPEND : 0) | (arg & 04000 ? O_NONBLOCK : 0)));
-    default: return -L_EINVAL;
-    }
-}
-
-static int64_t sys_writev(uint64_t fd, const struct iovec *v, uint64_t n)
-{
-    int h = fd_host(fd);
-    if (h != HB_FD_OUTPUT && h < 0) return -L_EBADF;
-    if (n > 1024) return -L_EINVAL;
-    if (h != HB_FD_OUTPUT) return RETRY(writev(h, v, (int)n));
-    int64_t total = 0;
-    for (uint64_t i = 0; i < n; i++) {
-        if (hb_out && v[i].iov_len) hb_out(hb_out_user, 1, v[i].iov_base, v[i].iov_len);
-        total += (int64_t)v[i].iov_len;
-    }
-    return total;
-}
-
-static int64_t sys_readv(uint64_t fd, const struct iovec *v, uint64_t n)
-{
-    int h = fd_host(fd);
-    if (h == HB_FD_EMPTY) return 0;
-    if (h < 0) return -L_EBADF;
-    if (n > 1024) return -L_EINVAL;
-    return RETRY(readv(h, v, (int)n));
-}
-
-struct l_stat {
-    uint64_t dev, ino; uint32_t mode, nlink, uid, gid; uint64_t rdev, pad1; int64_t size; int32_t blksize, pad2; int64_t blocks;
-    int64_t atime, atime_ns, mtime, mtime_ns, ctime, ctime_ns; uint32_t unused[2];
-};
-_Static_assert(sizeof(struct l_stat) == 128, "Linux arm64 struct stat");
-
-static int64_t put_stat(int r, const struct stat *s, struct l_stat *o)
-{
-    if (r) return linux_errno(errno);
-#ifdef __APPLE__
-#define TS(w) s->st_##w##timespec
-#else
-#define TS(w) s->st_##w##tim
-#endif
-    *o = (struct l_stat){ .dev = (uint64_t)s->st_dev, .ino = s->st_ino, .mode = s->st_mode, .nlink = (uint32_t)s->st_nlink,
-        .size = s->st_size, .blksize = 4096, .blocks = s->st_blocks, .atime = TS(a).tv_sec, .atime_ns = TS(a).tv_nsec,
-        .mtime = TS(m).tv_sec, .mtime_ns = TS(m).tv_nsec, .ctime = TS(c).tv_sec, .ctime_ns = TS(c).tv_nsec };
-    return 0;
-}
-
-static int64_t sys_fstat(uint64_t fd, struct l_stat *o)
-{
-    int h = fd_host(fd);
-    struct stat s;
-    if (h == HB_FD_FREE) return -L_EBADF;
-    if (h < 0) { *o = (struct l_stat){ .mode = 0020620, .nlink = 1, .blksize = 1024 }; return 0; }
-    return put_stat(fstat(h, &s), &s, o);
-}
-
-static int64_t sys_fstatat(uint64_t dirfd, const char *path, struct l_stat *o, uint64_t flags)
-{
-    char p[2048];
-    struct stat s;
-    if (!path) return -L_EFAULT;
-    if (flags & 0x1000 && !path[0]) return sys_fstat(dirfd, o);
-    if (!path[0]) return -L_ENOENT;
-    if (!dir_ok(dirfd, path)) return -L_EBADF;
-    if (!host_path((int)dirfd, path, p, sizeof p)) return -L_ENAMETOOLONG;
-    return put_stat(flags & 0x100 ? lstat(p, &s) : stat(p, &s), &s, o);
-}
-
-static int64_t path_call(uint64_t dirfd, const char *path, uint64_t nr, uint64_t arg)
-{
-    char p[2048];
-    if (!path) return -L_EFAULT;
-    if (!path[0]) return -L_ENOENT;
-    if (!dir_ok(dirfd, path)) return -L_EBADF;
-    if (!host_path((int)dirfd, path, p, sizeof p)) return -L_ENAMETOOLONG;
-    if (nr == 34) return RET(mkdir(p, (mode_t)(arg & 0777)));
-    if (nr == 35) return RET(arg & 0x200 ? rmdir(p) : unlink(p));
-    return RET(access(p, (int)(arg & 7)));
-}
-
 /* ---- memory ---- */
+
+static bool map_flat(uint64_t at, uint64_t len, int prot)
+{
+    return mmap((void *)(uintptr_t)at, len, prot, MAP_PRIVATE | MAP_ANON | MAP_FIXED, -1, 0) != MAP_FAILED;
+}
 
 static int64_t sys_mmap(uint64_t addr, uint64_t len, uint64_t prot, uint64_t flags, uint64_t fd, uint64_t off)
 {
-    if (!len) return -L_EINVAL;
+    if (!len || off & 4095) return -L_EINVAL;
     if (len > (1ull << 40)) return -L_ENOMEM;
-    if (prot & 4) { hb_say("[harbor] refused memory that is both new and executable\n"); return -L_EACCES; }
-    bool file = !(flags & 0x20), fixed = flags & 0x10;
-    int h = file ? fd_host(fd) : -1;
-    if (file && h == HB_FD_SCREEN) {
-        if (fixed || off || len > 2ull * HB_SCREEN_W * HB_SCREEN_H * 4 + HB_PAGE) return -L_EINVAL;
-        return (int64_t)(uintptr_t)hb_screen;
-    }
-    if (file && h < 0) return -L_EBADF;
-    if (file && (flags & 3) == 1 && prot & 2) return -L_EINVAL;      /* writable shared file mappings: not yet */
-    len = (len + HB_PAGE - 1) & ~(HB_PAGE - 1);
+    bool named = !(flags & 0x20), fixed = flags & 0x10;
     hb_memory *m = hb_self->proc->mem;
     int hp = (prot & 1 ? PROT_READ : 0) | (prot & 2 ? PROT_READ | PROT_WRITE : 0);
+    hb_file *f = named ? hb_file_get(fd) : NULL;
+    if (named && !f) return -L_EBADF;
+    int64_t r = -L_EINVAL;
+    len = HB_UP(len);
+
+    if (f && f->kind == HB_SCREEN) {
+        if (!fixed && !off && len <= HB_UP(2ull * HB_SCREEN_W * HB_SCREEN_H * 4)) r = (int64_t)(uintptr_t)hb_screen;
+        goto out;
+    }
     pthread_mutex_lock(&hb_lock);
-    if (fixed && (addr & (HB_PAGE - 1) || !hb_region_owned(m, addr, len))) { pthread_mutex_unlock(&hb_lock); return -L_EINVAL; }
-    int first = file ? PROT_READ | PROT_WRITE : hp;
-    void *p = fixed ? mmap((void *)(uintptr_t)addr, len, first, MAP_PRIVATE | MAP_ANON | MAP_FIXED, -1, 0) : hb_map_new(len, first);
-    int e = errno;
-    if (p != MAP_FAILED && !fixed) hb_region_add(m, (uint64_t)(uintptr_t)p, len);
+    bool owned = !fixed || (!(addr & (HB_PAGE - 1)) && hb_region_owned(m, addr, len));
+    const hb_module *in = fixed ? hb_module_at(m, addr) : NULL;
+    hb_module here = in ? *in : (hb_module){ 0, NULL };
     pthread_mutex_unlock(&hb_lock);
-    if (p == MAP_FAILED) return linux_errno(e);
-    if (file) {
+    if (!owned) goto out;
+
+    if (f && f->kind == HB_PROGRAM) {
+        /* HarmonyOS's dynamic linker first maps a whole library, then each segment over it. The first puts our signed copy there, and
+         * then there is nothing left to do. */
+        const hb_program *p = f->program;
+        if (here.program == p && here.at + off == addr) { r = (int64_t)addr; goto out; }
+        if (!off && len >= p->span) {
+            pthread_mutex_lock(&hb_lock);
+            if (!fixed) {
+                void *q = hb_map_new(len, PROT_READ | PROT_WRITE);
+                if (q == MAP_FAILED) { pthread_mutex_unlock(&hb_lock); r = -L_ENOMEM; goto out; }
+                addr = (uint64_t)(uintptr_t)q;
+                hb_region_add(m, addr, len);
+            }
+            r = hb_place(m, p, addr) ? (int64_t)addr : -L_EACCES;
+            pthread_mutex_unlock(&hb_lock);
+            goto out;
+        }
+    }
+    if (prot & 4) { hb_say("[harbor] refused memory that is both new and executable\n"); r = -L_EACCES; goto out; }
+    if (here.program && addr < here.at + here.program->code_size + HB_PAGE) { r = -L_EACCES; goto out; }     /* its code and our page */
+    if (f && f->kind != HB_HOST && f->kind != HB_PROGRAM && f->kind != HB_TEXT) { r = -L_EACCES; goto out; }
+    if (f && (flags & 3) == 1 && prot & 2) goto out;                 /* writable shared file mappings: not yet */
+
+    int first = f ? PROT_READ | PROT_WRITE : hp;
+    pthread_mutex_lock(&hb_lock);
+    if (!fixed) {
+        void *q = hb_map_new(len, first);
+        if (q == MAP_FAILED) addr = 0;
+        else hb_region_add(m, addr = (uint64_t)(uintptr_t)q, len);
+    } else if (!map_flat(addr, len, first)) addr = 0;
+    pthread_mutex_unlock(&hb_lock);
+    if (!addr) { r = -L_ENOMEM; goto out; }
+    if (f && f->kind == HB_PROGRAM) hb_program_read(f->program, off, (void *)(uintptr_t)addr, len);
+    if (f && f->kind == HB_TEXT && off < f->text_len) memcpy((void *)(uintptr_t)addr, f->text + off, f->text_len - off < len ? f->text_len - off : len);
+    if (f && f->kind == HB_HOST)
         for (uint64_t got = 0; got < len;) {
-            ssize_t n = pread(h, (char *)p + got, len - got, (off_t)(off + got));
+            ssize_t n = pread(f->host, (char *)(uintptr_t)addr + got, len - got, (off_t)(off + got));
             if (n < 0 && errno == EINTR) continue;
             if (n <= 0) break;
             got += (uint64_t)n;
         }
-        if (mprotect(p, len, hp)) return linux_errno(errno);
-    }
-    return (int64_t)(uintptr_t)p;
+    if (f && hp != first) mprotect((void *)(uintptr_t)addr, len, hp);
+    r = (int64_t)addr;
+out:
+    hb_file_put(f);
+    return r;
 }
 
 static int64_t sys_munmap(uint64_t at, uint64_t len)
 {
     if (at & (HB_PAGE - 1) || !len) return -L_EINVAL;
-    len = (len + HB_PAGE - 1) & ~(HB_PAGE - 1);
-    uint64_t sp = hb_self->start.sp;    /* set by hb_dispatch to where the program's stack is now */
+    len = HB_UP(len);
+    uint64_t sp = hb_self->guest_sp;
     if (sp >= at && sp < at + len) {    /* a thread giving back its own stack just before it ends */
         hb_self->unmap_at = at;
         hb_self->unmap_len = len;
@@ -342,15 +154,47 @@ static int64_t sys_munmap(uint64_t at, uint64_t len)
 
 static int64_t sys_mprotect(uint64_t at, uint64_t len, uint64_t prot)
 {
-    if (prot & 4) return -L_EACCES;
     if (at & (HB_PAGE - 1)) return -L_EINVAL;
+    if (!len) return 0;
     hb_memory *m = hb_self->proc->mem;
-    len = (len + HB_PAGE - 1) & ~(HB_PAGE - 1);
+    len = HB_UP(len);
     pthread_mutex_lock(&hb_lock);
-    bool own = hb_region_owned(m, at, len) || (at >= (uint64_t)(uintptr_t)m->image && at + len <= (uint64_t)(uintptr_t)m->image + m->program->span);
+    bool own = hb_region_owned(m, at, len);
+    const hb_module *in = hb_module_at(m, at);
+    uint64_t code_end = in ? in->at + in->program->code_size : 0;
     pthread_mutex_unlock(&hb_lock);
     if (!own) return -L_ENOMEM;
+    if (at < code_end) return prot & 2 ? -L_EACCES : 0;     /* code stays as it was signed */
+    if (prot & 4) return -L_EACCES;
     return RET(mprotect((void *)(uintptr_t)at, len, prot & 2 ? PROT_READ | PROT_WRITE : prot & 1 ? PROT_READ : PROT_NONE));
+}
+
+static int64_t sys_mremap(uint64_t at, uint64_t old, uint64_t len, uint64_t flags, uint64_t to_at)
+{
+    old = HB_UP(old), len = HB_UP(len);
+    if (at & (HB_PAGE - 1) || !old || !len) return -L_EINVAL;
+    if (flags & 2) {                    /* to a given place, over what is there */
+        hb_memory *m = hb_self->proc->mem;
+        if (to_at & (HB_PAGE - 1) || !(flags & 1) || (to_at < at + old && at < to_at + len)) return -L_EINVAL;
+        pthread_mutex_lock(&hb_lock);
+        bool ok = hb_region_owned(m, at, old) && hb_region_owned(m, to_at, len) && !hb_module_at(m, to_at);
+        bool writes = hb_port_writable(at);
+        if (ok) ok = map_flat(to_at, len, PROT_READ | PROT_WRITE);
+        if (ok) {
+            memcpy((void *)(uintptr_t)to_at, (void *)(uintptr_t)at, old < len ? old : len);
+            if (!writes) mprotect((void *)(uintptr_t)to_at, len, PROT_READ);
+            hb_region_unmap(m, at, old);
+        }
+        pthread_mutex_unlock(&hb_lock);
+        return ok ? (int64_t)to_at : -L_EINVAL;
+    }
+    if (len <= old) { if (len < old) sys_munmap(at + len, old - len); return (int64_t)at; }
+    if (!(flags & 1)) return -L_ENOMEM;
+    int64_t to = sys_mmap(0, len, 3, 0x22, 0, 0);
+    if (to < 0) return to;
+    memcpy((void *)(uintptr_t)to, (void *)(uintptr_t)at, old);
+    sys_munmap(at, old);
+    return to;
 }
 
 static int64_t sys_brk(uint64_t want)
@@ -401,7 +245,7 @@ int hb_futex_wake(uint64_t addr, int n)
     return r;
 }
 
-void hb_futex_wake_all_of(hb_process *p)
+void hb_futex_nudge(hb_process *p)
 {
     for (waiter *w = waiters; w; w = w->next) if (w->proc == p) pthread_cond_signal(&w->cond);
 }
@@ -450,12 +294,14 @@ static int64_t sys_futex(uint64_t addr, uint64_t op, uint64_t val, uint64_t time
     waiter **end = &waiters;
     while (*end) end = &(*end)->next;
     *end = &w;
-    while (!w.woken && !w.proc->dying) {
+    while (!w.woken) {
+        if (hb_interrupted()) { r = -L_EINTR; break; }
         int e = timeout ? pthread_cond_timedwait(&w.cond, &hb_lock, &until) : pthread_cond_wait(&w.cond, &hb_lock);
         if (e == ETIMEDOUT && !w.woken) { r = -L_ETIMEDOUT; break; }
     }
     for (waiter **q = &waiters; *q; q = &(*q)->next)
         if (*q == &w) { *q = w.next; break; }
+    if (w.woken) r = 0;
     pthread_mutex_unlock(&hb_lock);
     pthread_cond_destroy(&w.cond);
     return r;
@@ -491,8 +337,161 @@ static void addr_out(const struct sockaddr_storage *s, socklen_t have, void *g, 
     *glen = have;
 }
 
+/* Sockets with names in the file system (or, starting with a zero, outside it). iOS allows only short names, and everybody who could
+ * use one is in this app anyway, so the names are kept here. A datagram name is the sending end of a pair whose receiving end is the
+ * bound socket. A stream name is the writing end of a queue: who connects puts one end of a new pair in, and accept takes it out. */
+typedef struct named { char name[108]; size_t len; int end; int owner; bool stream; struct named *next; } named;
+static named *names;
+static pthread_mutex_t names_lock = PTHREAD_MUTEX_INITIALIZER;
+
+static bool local_name(const uint8_t *g, uint64_t len, char name[108], size_t *n)
+{
+    uint16_t fam;
+    if (!g || len < 3 || len > 110) return false;
+    memcpy(&fam, g, 2);
+    if (fam != 1) return false;
+    memset(name, 0, 108);
+    memcpy(name, g + 2, len - 2);
+    *n = name[0] ? strnlen(name, 108) : len - 2;
+    return true;
+}
+
+static void close_on_exec(int fd) { fcntl(fd, F_SETFD, FD_CLOEXEC); }
+
+/* The number stays the same, and what it stands for becomes one end of a new pair. Returns the other end. */
+static int become_pair(int h, int type)
+{
+    int p[2], fl = fcntl(h, F_GETFL);
+    if (socketpair(AF_UNIX, type, 0, p)) return -1;
+    dup2(p[0], h);
+    close(p[0]);
+    close_on_exec(h);
+    close_on_exec(p[1]);
+    fcntl(h, F_SETFL, fl & O_NONBLOCK);
+    return p[1];
+}
+
+static int64_t local_bind(int h, const uint8_t *g, uint64_t len)
+{
+    named *n = calloc(1, sizeof *n);
+    int type;
+    socklen_t tl = sizeof type;
+    if (!n || !local_name(g, len, n->name, &n->len)) { free(n); return -L_EINVAL; }
+    getsockopt(h, SOL_SOCKET, SO_TYPE, &type, &tl);
+    pthread_mutex_lock(&names_lock);
+    for (named **q = &names; *q;) {
+        named *o = *q;
+        struct pollfd p = { o->end, POLLOUT, 0 };
+        if (o->len == n->len && !memcmp(o->name, n->name, n->len)) {
+            if (poll(&p, 1, 0) >= 0 && !(p.revents & (POLLHUP | POLLERR | POLLNVAL))) { pthread_mutex_unlock(&names_lock); free(n); return -L_EADDRINUSE; }
+            *q = o->next;       /* whoever had it is gone */
+            close(o->end);
+            free(o);
+        } else q = &o->next;
+    }
+    n->stream = type != SOCK_DGRAM;
+    n->owner = hb_self->proc->pid;
+    n->end = become_pair(h, SOCK_DGRAM);
+    int64_t r = n->end < 0 ? linux_errno(errno) : 0;
+    if (!r) { n->next = names; names = n; } else free(n);
+    pthread_mutex_unlock(&names_lock);
+    return r;
+}
+
+/* HarmonyOS's log service. Until it runs itself, what programs log goes here, so that they find somebody listening. HB_LOG shows it. */
+static void *read_log(void *arg)
+{
+    int fd = (int)(intptr_t)arg;
+    static char b[8192];
+    for (;;) {
+        ssize_t n = recv(fd, b, sizeof b - 1, 0);
+        if (n < 0 && errno == EINTR) continue;
+        if (n <= 0) return NULL;
+        if (!getenv("HB_LOG") || n < 32) continue;
+        b[n] = 0;
+        int tag = 28;                                   /* the tag, then the text, after a header of numbers */
+        while (tag < n && (b[tag] < 32 || b[tag] > 126)) tag++;
+        fprintf(stderr, "[log] %s: %s\n", b + tag, tag + (int)strlen(b + tag) + 1 < n ? b + tag + strlen(b + tag) + 1 : "");
+    }
+}
+
+/* With names_lock held. */
+static void start_log(void)
+{
+    int p[2];
+    pthread_t t;
+    named *n = calloc(1, sizeof *n);
+    if (!n || socketpair(AF_UNIX, SOCK_DGRAM, 0, p)) { free(n); return; }
+    close_on_exec(p[0]);
+    close_on_exec(p[1]);
+    if (pthread_create(&t, NULL, read_log, (void *)(intptr_t)p[0])) { close(p[0]); close(p[1]); free(n); return; }
+    pthread_detach(t);
+    strcpy(n->name, "/dev/unix/socket/hilogInput");
+    n->len = strlen(n->name);
+    n->end = p[1];
+    n->next = names;
+    names = n;
+}
+
+static int64_t local_connect(int h, const uint8_t *g, uint64_t len)
+{
+    char name[108];
+    size_t n;
+    int64_t r = -L_ENOENT;
+    if (!local_name(g, len, name, &n)) return -L_EINVAL;
+    pthread_mutex_lock(&names_lock);
+    static bool asked;
+    if (!asked && !strcmp(name, "/dev/unix/socket/hilogInput")) { asked = true; start_log(); }
+    for (named *o = names; o; o = o->next)
+        if (o->len == n && !memcmp(o->name, name, n)) {
+            if (o->stream) {
+                int other = become_pair(h, SOCK_STREAM);
+                r = other < 0 ? linux_errno(errno) : 0;
+                if (!r && send(o->end, &other, sizeof other, MSG_DONTWAIT) != sizeof other) { close(other); r = -L_ECONNREFUSED; }
+            } else {
+                int fl = fcntl(h, F_GETFL);
+                r = dup2(o->end, h) < 0 ? linux_errno(errno) : 0;
+                close_on_exec(h);
+                fcntl(h, F_SETFL, fl & O_NONBLOCK);
+            }
+            break;
+        }
+    pthread_mutex_unlock(&names_lock);
+    return r;
+}
+
+/* Is this the queue of a named stream socket? */
+static bool is_local(int h)
+{
+    struct sockaddr_storage s;
+    socklen_t n = sizeof s;
+    s.ss_family = 0;
+    return !getsockname(h, (struct sockaddr *)&s, &n) && (s.ss_family == AF_UNIX || !n);
+}
+
+static int64_t sys_socketpair(uint64_t domain, uint64_t type, int32_t *out)
+{
+    int p[2], t = (int)(type & 15);
+    if (domain != 1) return -L_EAFNOSUPPORT;
+    if (socketpair(AF_UNIX, t == 2 ? SOCK_DGRAM : SOCK_STREAM, 0, p)) return linux_errno(errno);
+    for (int i = 0; i < 2; i++) { close_on_exec(p[i]); if (type & 04000) fcntl(p[i], F_SETFL, O_NONBLOCK); }
+    int64_t a = hb_fd_new(hb_file_new(HB_HOST, p[0]), type & 02000000, 0);
+    if (a < 0) { close(p[1]); return a; }
+    int64_t b = hb_fd_new(hb_file_new(HB_HOST, p[1]), type & 02000000, 0);
+    if (b < 0) return b;
+    out[0] = (int32_t)a, out[1] = (int32_t)b;
+    return 0;
+}
+
 static int64_t sys_socket(uint64_t domain, uint64_t type, uint64_t proto)
 {
+    if (domain == 1) {
+        int h = socket(AF_UNIX, (type & 15) == 2 ? SOCK_DGRAM : SOCK_STREAM, 0);
+        if (h < 0) return linux_errno(errno);
+        close_on_exec(h);
+        if (type & 04000) fcntl(h, F_SETFL, O_NONBLOCK);
+        return hb_fd_new(hb_file_new(HB_HOST, h), type & 02000000, 0);
+    }
     int d = domain == 2 ? AF_INET : domain == 10 ? AF_INET6 : -1, t = (int)(type & 15);
     if (d < 0) return -L_EAFNOSUPPORT;
     if (t != 1 && t != 2) return -L_EINVAL;
@@ -500,16 +499,22 @@ static int64_t sys_socket(uint64_t domain, uint64_t type, uint64_t proto)
     if (h < 0) return linux_errno(errno);
     fcntl(h, F_SETFD, FD_CLOEXEC);
     if (type & 04000) fcntl(h, F_SETFL, O_NONBLOCK);
-    return fd_new(h, type & 02000000, 0);
+    return hb_fd_new(hb_file_new(HB_HOST, h), type & 02000000, 0);
 }
 
 static int64_t sys_sockopt(uint64_t fd, uint64_t level, uint64_t name, void *val, uint32_t *len, uint64_t set_len, bool set)
 {
-    int h = fd_host(fd), l = level == 1 ? SOL_SOCKET : level == 6 ? IPPROTO_TCP : -1, n = -1;
+    int h = hb_fd_host(fd), l = level == 1 ? SOL_SOCKET : level == 6 ? IPPROTO_TCP : -1, n = -1;
     if (h < 0) return -L_EBADF;
+    if (level == 1 && (name == 16 || name == 25 || name == 32 || name == 33)) return set ? 0 : -L_ENOPROTOOPT;    /* SO_PASSCRED and larger buffers */
+    if (level == 1 && name == 17 && !set) {                 /* SO_PEERCRED: everybody here is the same user */
+        int32_t who[3] = { 1, 0, 0 };
+        memcpy(val, who, *len < 12 ? *len : 12);
+        return 0;
+    }
     if (l == SOL_SOCKET)
         switch (name) {
-        case 2: n = SO_REUSEADDR; break; case 4: n = SO_ERROR; break; case 7: n = SO_SNDBUF; break; case 8: n = SO_RCVBUF; break;
+        case 2: n = SO_REUSEADDR; break; case 3: n = SO_TYPE; break; case 4: n = SO_ERROR; break; case 7: n = SO_SNDBUF; break; case 8: n = SO_RCVBUF; break;
         case 9: n = SO_KEEPALIVE; break; case 20: n = SO_RCVTIMEO; break; case 21: n = SO_SNDTIMEO; break;
         }
     else if (l == IPPROTO_TCP && name == 1) n = TCP_NODELAY;
@@ -532,24 +537,48 @@ static int64_t sys_sockopt(uint64_t fd, uint64_t level, uint64_t name, void *val
 
 static int msg_flags(uint64_t f) { return (f & 2 ? MSG_PEEK : 0) | (f & 0x40 ? MSG_DONTWAIT : 0) | (f & 0x100 ? MSG_WAITALL : 0); }
 
+/* A socket with a time limit of its own has to be allowed to reach it. */
+static bool receive_limit(int h)
+{
+    struct timeval t = { 0 };
+    socklen_t n = sizeof t;
+    return !getsockopt(h, SOL_SOCKET, SO_RCVTIMEO, &t, &n) && (t.tv_sec || t.tv_usec);
+}
+
 static int64_t net_call(uint64_t nr, const uint64_t *a)
 {
-#define P(i) ((void *)(uintptr_t)a[i])
     struct sockaddr_storage s;
     socklen_t n = sizeof s;
-    int h = fd_host(a[0]);
+    int h = hb_fd_host(a[0]);
     if (h < 0) return -L_EBADF;
     int64_t r;
+    uint16_t family = 0;
+    if ((nr == 200 || nr == 203) && P(1) && a[2] >= 2) memcpy(&family, P(1), 2);
+    if (family == 1) return nr == 200 ? local_bind(h, P(1), a[2]) : local_connect(h, P(1), a[2]);
+    if (is_local(h)) {
+        if (nr == 201) return 0;
+        if (nr == 202 || nr == 242) {
+            int other;
+            if (!hb_wait_readable(h)) return -L_EINTR;
+            r = RETRY(recv(h, &other, sizeof other, 0));
+            if (r != sizeof other) return r < 0 ? r : -L_EINVAL;
+            if (nr == 242 && a[3] & 04000) fcntl(other, F_SETFL, O_NONBLOCK);
+            if (P(1) && P(2)) { uint16_t f = 1; memcpy(P(1), &f, *(uint32_t *)P(2) < 2 ? 0 : 2); *(uint32_t *)P(2) = 2; }
+            return hb_fd_new(hb_file_new(HB_HOST, other), nr == 242 && a[3] & 02000000, 0);
+        }
+        if (nr == 204 || nr == 205) { uint16_t f = 1; if (P(1) && P(2)) { memcpy(P(1), &f, 2); *(uint32_t *)P(2) = 2; } return 0; }
+    }
     switch (nr) {
     case 200: return (n = addr_in(P(1), a[2], &s)) ? RET(bind(h, (struct sockaddr *)&s, n)) : -L_EAFNOSUPPORT;
     case 201: return RET(listen(h, (int)a[1]));
     case 202: case 242:
+        if (!hb_wait_readable(h)) return -L_EINTR;
         r = RETRY(accept(h, (struct sockaddr *)&s, &n));
         if (r < 0) return r;
         fcntl((int)r, F_SETFD, FD_CLOEXEC);
         fcntl((int)r, F_SETFL, nr == 242 && a[3] & 04000 ? O_NONBLOCK : 0);
         addr_out(&s, n, P(1), P(2));
-        return fd_new((int)r, nr == 242 && a[3] & 02000000, 0);
+        return hb_fd_new(hb_file_new(HB_HOST, (int)r), nr == 242 && a[3] & 02000000, 0);
     case 203: {
         if (!(n = addr_in(P(1), a[2], &s))) return -L_EAFNOSUPPORT;
         r = RET(connect(h, (struct sockaddr *)&s, n));
@@ -569,6 +598,7 @@ static int64_t net_call(uint64_t nr, const uint64_t *a)
         if (a[4] && !n) return -L_EAFNOSUPPORT;
         return RETRY(sendto(h, P(1), a[2], msg_flags(a[3]), n ? (struct sockaddr *)&s : NULL, n));
     case 207:
+        if (!(a[3] & 0x40) && !receive_limit(h) && !hb_wait_readable(h)) return -L_EINTR;
         r = RETRY(recvfrom(h, P(1), a[2], msg_flags(a[3]), (struct sockaddr *)&s, &n));
         if (r >= 0 && a[4] && n) addr_out(&s, n, P(4), P(5));
         return r;
@@ -581,15 +611,25 @@ static int64_t sys_ppoll(struct pollfd *g, uint64_t n, const struct timespec *t)
 {
     struct pollfd p[256];                                       /* struct pollfd and the common event bits are the same on both */
     if (n > 256) return -L_EINVAL;
-    int ms = t ? (t->tv_sec > 1000000 ? 1000000000 : (int)(t->tv_sec * 1000 + (t->tv_nsec + 999999) / 1000000)) : -1, ready = 0;
+    int64_t left = t ? t->tv_sec * 1000 + (t->tv_nsec + 999999) / 1000000 : INT64_MAX;
+    int ready = 0;
     for (uint64_t i = 0; i < n; i++) {
-        int h = g[i].fd < 0 ? -1 : fd_host((uint64_t)g[i].fd);
-        p[i] = (struct pollfd){ h >= 0 ? h : -1, g[i].events & 0x1f, 0 };
+        hb_file *f = g[i].fd < 0 ? NULL : hb_file_get((uint64_t)g[i].fd);
+        p[i] = (struct pollfd){ f && f->kind == HB_HOST ? f->host : -1, g[i].events & 0x1f, 0 };
         g[i].revents = 0;
-        if (g[i].fd >= 0 && h < 0) { g[i].revents = h == HB_FD_FREE ? 0x20 : g[i].events & (h == HB_FD_OUTPUT ? 4 : 1); ready += !!g[i].revents; }
+        if (g[i].fd >= 0 && p[i].fd < 0) { g[i].revents = !f ? 0x20 : g[i].events & (f->kind == HB_OUTPUT ? 4 : 5); ready += !!g[i].revents; }
+        hb_file_put(f);
     }
-    int64_t r = poll(p, (nfds_t)n, ready ? 0 : ms);
-    if (r < 0) return linux_errno(errno);
+    int64_t r;
+    for (;;) {                                                  /* in steps, for the reason given at hb_wait_readable */
+        int step = ready ? 0 : left < 50 ? (int)left : 50;
+        r = poll(p, (nfds_t)n, step);
+        if (r < 0 && errno != EINTR) return linux_errno(errno);
+        if (r > 0 || ready) break;
+        if (left != INT64_MAX && (left -= step) <= 0) break;
+        if (hb_interrupted()) return -L_EINTR;
+    }
+    if (r < 0) r = 0;
     for (uint64_t i = 0; i < n; i++) if (p[i].fd >= 0) g[i].revents = p[i].revents & 0x3f;
     return r + ready;
 }
@@ -612,7 +652,7 @@ bool hb_screen_ready(void)
     return hb_screen;
 }
 
-void hb_screen_show(int which) { shown = ((shown >> 1) + 1) << 1 | (uint64_t)(which & 1); }
+static void hb_screen_show(int which) { shown = ((shown >> 1) + 1) << 1 | (uint64_t)(which & 1); }
 
 bool hb_copy_frame(void *rgba, uint64_t *seen)
 {
@@ -623,7 +663,7 @@ bool hb_copy_frame(void *rgba, uint64_t *seen)
     return true;
 }
 
-static int64_t screen_ioctl(uint64_t cmd, void *arg)
+int64_t hb_screen_ioctl(uint64_t cmd, void *arg)
 {
     uint32_t v[40] = { HB_SCREEN_W, HB_SCREEN_H, HB_SCREEN_W, HB_SCREEN_H * 2, 0, 0, 32, 0,
                        0, 8, 0, 8, 8, 0, 16, 8, 0, 24, 8, 0 };          /* struct fb_var_screeninfo: red, green, blue, alpha */
@@ -679,7 +719,7 @@ static int64_t sys_sleep(uint64_t id, uint64_t flags, const struct timespec *wan
     }
     while (nanosleep(&d, &rem)) {
         if (errno != EINTR) return linux_errno(errno);
-        if (stopping()) { if (left && !(flags & 1)) *left = rem; return -L_EINTR; }
+        if (hb_interrupted()) { if (left && !(flags & 1)) *left = rem; return -L_EINTR; }
         d = rem;
     }
     return 0;
@@ -703,43 +743,43 @@ static int64_t sys_uname(char (*u)[65])
     return 0;
 }
 
+static int64_t sys_prlimit(uint64_t which, uint64_t *old)
+{
+    static const uint64_t INF = ~0ull;
+    if (!old) return 0;
+    old[0] = old[1] = INF;
+    if (which == 3) old[0] = 8u << 20;                               /* stack */
+    if (which == 7) old[0] = old[1] = 256;                           /* open files */
+    if (which == 4) old[0] = old[1] = 0;                             /* core dumps */
+    return 0;
+}
+
+static int64_t sys_getrusage(uint64_t who, int64_t *o)
+{
+    struct rusage u;
+    if (getrusage(who ? RUSAGE_CHILDREN : RUSAGE_SELF, &u)) return linux_errno(errno);
+    memset(o, 0, 144);
+    o[0] = u.ru_utime.tv_sec, o[1] = u.ru_utime.tv_usec, o[2] = u.ru_stime.tv_sec, o[3] = u.ru_stime.tv_usec;
+    return 0;
+}
+
 /* The calling thread or the whole program is over. */
 static int64_t end_thread(void) { hb_port_leave(hb_self); return 0; }
 
 int64_t hb_dispatch(hb_frame *f)
 {
     const uint64_t nr = f->x[8], *a = f->x;
-    struct iovec one = { P(1), a[2] };
     hb_process *me = hb_self->proc;
-    hb_self->start.sp = (uint64_t)(uintptr_t)(f + 1);
+    hb_self->guest_sp = (uint64_t)(uintptr_t)(f + 1) + 16;
+    int64_t done = hb_files_call(nr, a);
+    if (done != HB_NOT_MINE) return done;
     switch (nr) {
-    case 17:                                                         /* getcwd */
-        if (a[1] < 2) return -L_ERANGE;
-        memcpy(P(0), "/", 2);
-        return 2;
-    case 23: return fd_dup(a[0], 0, false);
-    case 24: return sys_dup3(a[0], a[1], a[2]);
-    case 25: return sys_fcntl(a[0], a[1], a[2]);
-    case 29: {                                                       /* ioctl */
-        int h = fd_host(a[0]);
-        return h == HB_FD_FREE ? -L_EBADF : h == HB_FD_SCREEN ? screen_ioctl(a[1], P(2)) : -L_ENOTTY;
-    }
-    case 34: case 35: case 48: return path_call(a[0], P(1), nr, a[2]);    /* mkdirat, unlinkat, faccessat */
-    case 56: return sys_openat(a[0], P(1), a[2], a[3]);
-    case 57: return fd_close(a[0]);
-    case 59: return sys_pipe2(P(0), a[1]);
-    case 62: {                                                       /* lseek */
-        int h = fd_host(a[0]);
-        if (h < 0) return h == HB_FD_FREE ? -L_EBADF : -L_ESPIPE;
-        return a[2] > 2 ? -L_EINVAL : RET(lseek(h, (off_t)a[1], (int)a[2]));
-    }
-    case 63: return sys_readv(a[0], &one, 1);
-    case 64: return sys_writev(a[0], &one, 1);
-    case 65: return sys_readv(a[0], P(1), a[2]);
-    case 66: return sys_writev(a[0], P(1), a[2]);
     case 73: return sys_ppoll(P(0), a[1], P(2));
-    case 79: return sys_fstatat(a[0], P(1), P(2), a[3]);
-    case 80: return sys_fstat(a[0], P(1));
+    case 90: {                                                       /* capget: none */
+        if (P(1)) memset(P(1), 0, 24);
+        return 0;
+    }
+    case 91: case 92: return 0;                                      /* capset, personality */
     case 93:                                                         /* exit: this thread; the last one gives the result */
         pthread_mutex_lock(&hb_lock);
         if (me->nthreads == 1 && !me->dying) me->status = (int)(a[0] & 255) << 8;
@@ -757,6 +797,10 @@ int64_t hb_dispatch(hb_frame *f)
     case 113: return sys_clock(a[0], P(1), false);
     case 114: return sys_clock(a[0], P(1), true);
     case 115: return sys_sleep(a[0], a[1], P(2), P(3));
+    case 117: return -L_EPERM;                                       /* ptrace */
+    case 118: case 119: case 120: case 121: case 122:                /* scheduling: one ordinary policy */
+        if (nr == 121 && P(1)) *(int *)P(1) = 0;
+        return 0;
     case 123: {                                                      /* sched_getaffinity */
         long n = sysconf(_SC_NPROCESSORS_ONLN);
         uint64_t mask = n >= 64 ? ~0ull : (1ull << (n < 1 ? 1 : n)) - 1;
@@ -765,25 +809,46 @@ int64_t hb_dispatch(hb_frame *f)
         return 8;
     }
     case 124: sched_yield(); return 0;
-    case 129: return hb_kill((int)a[0], (int)a[1]);
-    case 130: case 131: {                                            /* tkill, tgkill: abort() and raise() */
-        int tid = (int)a[nr == 131], sig = (int)a[nr == 131 ? 2 : 1];
-        if (!sig || sig == 17 || sig == 18 || sig == 23 || sig == 28) return 0;
-        if (tid != hb_self->tid) return hb_kill(me->pid, sig);
-        hb_crash(sig);
-        return end_thread();
-    }
-    case 132:                                                        /* sigaltstack: accepted, as handlers are not called yet */
+    case 125: case 126: return 0;                                    /* sched_get_priority_max, min */
+    case 129: return hb_kill((int)a[0], 0, (int)a[1]);
+    case 130: return hb_kill(0, (int)a[0], (int)a[1]);
+    case 131: return hb_kill((int)a[0], (int)a[1], (int)a[2]);
+    case 132:                                                        /* sigaltstack: accepted; handlers run on the stack in use */
         if (P(1)) { memset(P(1), 0, 24); ((int32_t *)P(1))[2] = 2; }
         return 0;
-    case 134:                                                        /* rt_sigaction: accepted; handlers are not called yet */
-        if (P(2)) memset(P(2), 0, 32);
+    case 133: return a[0] ? hb_sigsuspend(*(uint64_t *)P(0)) : -L_EFAULT;
+    case 134: {                                                      /* rt_sigaction */
+        if (a[0] < 1 || a[0] > 64) return -L_EINVAL;
+        if ((a[0] == 9 || a[0] == 19) && P(1)) return -L_EINVAL;
+        pthread_mutex_lock(&hb_lock);
+        hb_action old = me->actions[a[0]];
+        if (P(1)) memcpy(&me->actions[a[0]], P(1), sizeof old);
+        if (P(2)) memcpy(P(2), &old, sizeof old);
+        pthread_mutex_unlock(&hb_lock);
         return 0;
-    case 135:                                                        /* rt_sigprocmask */
-        if (P(2)) memset(P(2), 0, 8);
+    }
+    case 135: {                                                      /* rt_sigprocmask */
+        uint64_t old = hb_self->blocked, v = P(1) ? *(uint64_t *)P(1) : 0;
+        if (P(1)) hb_self->blocked = (a[0] == 0 ? old | v : a[0] == 1 ? old & ~v : v) & ~(1ull << 8 | 1ull << 18);
+        if (P(2)) memcpy(P(2), &old, 8);
         return 0;
+    }
+    case 136: if (P(0)) *(uint64_t *)P(0) = (me->pending | hb_self->pending) & hb_self->blocked; return 0;    /* rt_sigpending */
+    case 138: return hb_kill((int)a[0], 0, (int)a[1]);                /* rt_sigqueueinfo */
+    case 139: return hb_sigreturn();
+    case 140: return 0;                                              /* setpriority */
+    case 141: return 20;                                             /* getpriority */
+    case 144: case 145: case 146: case 147: case 149: return 0;      /* setgid and relatives */
+    case 153: return (int64_t)(clock() / (CLOCKS_PER_SEC / 100));    /* times */
+    case 154: return 0;                                              /* setpgid */
+    case 155: case 156: return me->pgid;                             /* getpgid, getsid */
+    case 157: return me->pgid = me->pid;                             /* setsid */
+    case 158: return 0;                                              /* getgroups */
     case 160: return sys_uname(P(0));
-    case 167: return 0;                                              /* prctl: thread and memory names */
+    case 163: return sys_prlimit(a[0], P(1));
+    case 165: return sys_getrusage(a[0], P(1));
+    case 167: return a[0] == 3 ? 1 : 0;                              /* prctl: thread and memory names; dumpable */
+    case 168: if (P(0)) *(int *)P(0) = 0; return 0;                  /* getcpu */
     case 169: {                                                      /* gettimeofday */
         struct timespec t;
         int64_t r = sys_clock(0, &t, false);
@@ -792,14 +857,25 @@ int64_t hb_dispatch(hb_frame *f)
     }
     case 172: return me->pid;
     case 173: return me->ppid;
-    case 174: case 175: case 176: case 177: return 1000;             /* user and group */
+    case 174: case 175: case 176: case 177: return 0;                /* user and group: this is the only one there is */
     case 178: return hb_self->tid;
+    case 179: {                                                      /* sysinfo */
+        uint64_t *o = P(0);
+        memset(o, 0, 112);
+        o[4] = (uint64_t)sysconf(_SC_PHYS_PAGES) * (uint64_t)sysconf(_SC_PAGESIZE);
+        o[5] = o[4] / 4;
+        ((uint32_t *)o)[26] = 1;
+        return 0;
+    }
     case 198: return sys_socket(a[0], a[1], a[2]);
+    case 199: return sys_socketpair(a[0], a[1], P(3));
     case 200: case 201: case 202: case 203: case 204: case 205: case 206: case 207: case 210: case 242: return net_call(nr, a);
+    case 240: return hb_kill((int)a[0], (int)a[1], (int)a[2]);       /* rt_tgsigqueueinfo */
     case 208: return sys_sockopt(a[0], a[1], a[2], P(3), NULL, a[4], true);
     case 209: return sys_sockopt(a[0], a[1], a[2], P(3), P(4), 0, false);
     case 214: return sys_brk(a[0]);
     case 215: return sys_munmap(a[0], a[1]);
+    case 216: return sys_mremap(a[0], a[1], a[2], a[3], a[4]);
     case 220: return hb_clone(f);
     case 221: {
         int64_t r = hb_execve(P(0), P(1), P(2));
@@ -807,8 +883,9 @@ int64_t hb_dispatch(hb_frame *f)
     }
     case 222: return sys_mmap(a[0], a[1], a[2], a[3], a[4], a[5]);
     case 226: return sys_mprotect(a[0], a[1], a[2]);
-    case 233: return 0;                                              /* madvise */
+    case 227: case 228: case 229: case 230: case 231: case 233: return 0;   /* msync, mlock, munlock, mlockall, munlockall, madvise */
     case 260: return hb_wait4((int)a[0], P(1), (int)a[2]);
+    case 261: return sys_prlimit(a[1], P(3));
     case 278: return sys_getrandom(P(0), a[1]);
     case 283: return a[0] ? -L_EINVAL : 0;                           /* membarrier: none on offer */
     default:

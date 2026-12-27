@@ -17,57 +17,96 @@
 static pthread_mutex_t turn = PTHREAD_MUTEX_INITIALIZER;
 static __attribute__((aligned(16384))) uint32_t trap_page[4096];
 
-typedef struct { uc_engine *uc; uint64_t *tsd; bool left, crashed; int crash_sig; } emu;
+typedef struct { uc_engine *uc; uint64_t *tsd; bool left, crashed, moved; int crash_sig; uint64_t next_pc; } emu;
 
 static uint64_t get(uc_engine *u, int r) { uint64_t v = 0; uc_reg_read(u, r, &v); return v; }
 static void set(uc_engine *u, int r, uint64_t v) { uc_reg_write(u, r, &v); }
 
 static int xreg(int i) { return i < 29 ? UC_ARM64_REG_X0 + i : i == 29 ? UC_ARM64_REG_X29 : UC_ARM64_REG_X30; }
 
-bool hb_port_load(const char *path, hb_program *p, char *err, size_t errlen)
+bool hb_port_load(hb_program *p)
 {
-    FILE *f = fopen(path, "rb");
-    if (!f) { snprintf(err, errlen, "cannot open %s", path); return false; }
-    uint8_t *file = calloc(1, 8 << 20);
-    size_t n = fread(file, 1, 8 << 20, f);
+    FILE *f = fopen(p->dylib_path, "rb");
+    if (!f) { snprintf(p->error, sizeof p->error, "cannot open %s", p->dylib_path); return false; }
+    fseek(f, 0, SEEK_END);
+    size_t size = (size_t)ftell(f);
+    rewind(f);
+    uint8_t *file = calloc(1, size + 1);
+    if (fread(file, 1, size, f) != size || size < 4096) { fclose(f); free(file); snprintf(p->error, sizeof p->error, "unreadable"); return false; }
     fclose(f);
-    if (n < 4096) { snprintf(err, errlen, "too small"); return false; }
     uint32_t ncmds; memcpy(&ncmds, file + 16, 4);
     uint8_t *c = file + 32;
-    uint64_t base_off[12];
     for (uint32_t i = 0; i < ncmds; i++) {
         uint32_t cmd, sz; memcpy(&cmd, c, 4); memcpy(&sz, c + 4, 4);
-        if (cmd == 0x19 && strcmp((char *)c + 8, "__LINKEDIT")) {
-            uint64_t v[4]; uint32_t prot; memcpy(v, c + 24, 32); memcpy(&prot, c + 60, 4);
-            if (!strcmp((char *)c + 8, "__HSLOTS")) p->manifest_off = v[0];
-            base_off[p->nseg] = v[2];
-            hb_seg *s = &p->seg[p->nseg++];
-            *s = (hb_seg){ v[0], v[1], (int)prot, calloc(1, v[1]) };
-            memcpy(s->pristine, file + base_off[p->nseg - 1], v[3]);
-            if (v[0] + v[1] > p->span) p->span = v[0] + v[1];
+        if (cmd == 0x19) {
+            uint64_t v[4]; memcpy(v, c + 24, 32);
+            if (!strcmp((char *)c + 8, "__HOS_X")) p->code = file + v[2];
+            if (!strcmp((char *)c + 8, "__HOS_W")) { p->data = file + v[2]; p->data_len = v[3] < v[1] ? v[3] : v[1]; }
         }
         c += sz;
     }
-    free(file);
+    if (!p->data) { snprintf(p->error, sizeof p->error, "not converted"); return false; }
+    memcpy(&p->info, p->data, sizeof p->info);
+    p->code_size = p->info.code_size;
+    p->span = p->info.span;
     for (int i = 0; i < 4096; i++) trap_page[i] = 0xd65f03c0;
     return true;
 }
 
-uint8_t *hb_port_instance(const hb_program *p)
+bool hb_port_place(const hb_program *p, uint8_t *at)
 {
-    uint8_t *raw = mmap(NULL, p->span + HB_PAGE, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0);
-    if (raw == MAP_FAILED) return NULL;
-    uint8_t *at = (uint8_t *)(((uintptr_t)raw + HB_PAGE - 1) & ~(HB_PAGE - 1));
-    if (at > raw) munmap(raw, (size_t)(at - raw));
-    if (at < raw + HB_PAGE) munmap(at + p->span, (size_t)(raw + HB_PAGE - at));
-    for (int i = 0; i < p->nseg; i++) memcpy(at + p->seg[i].off, p->seg[i].pristine, p->seg[i].len);
-    hb_manifest *m = (hb_manifest *)(at + p->manifest_off);
-    m->syscall_fn = TRAP;
-    m->tp_offset = 40 * 8;
-    return at;
+    if (mmap(at, p->code_size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON | MAP_FIXED, -1, 0) == MAP_FAILED) return false;
+    memcpy(at, p->code, p->code_size);
+    return !mprotect(at, p->code_size, PROT_READ);
 }
 
-void hb_port_free_instance(const hb_program *p, uint8_t *image) { munmap(image, p->span); }
+void hb_port_slots(hb_manifest *m) { m->syscall_fn = TRAP; m->tp_offset = 40 * 8; }
+
+bool hb_port_writable(uint64_t at)
+{
+    FILE *f = fopen("/proc/self/maps", "r");
+    char line[600], r, w;
+    unsigned long lo, hi;
+    bool yes = false;
+    while (fgets(line, sizeof line, f)) if (sscanf(line, "%lx-%lx %c%c", &lo, &hi, &r, &w) == 4 && at >= lo && at < hi) yes = w == 'w';
+    fclose(f);
+    return yes;
+}
+
+typedef struct { int n; struct { uint64_t at, len; int prot; uint8_t *copy; } part[64]; } saved_memory;
+
+void *hb_port_save(uint64_t at, uint64_t len)
+{
+    saved_memory *s = calloc(1, sizeof *s);
+    FILE *f = fopen("/proc/self/maps", "r");
+    char line[600], r, w;
+    unsigned long lo, hi;
+    while (fgets(line, sizeof line, f)) {
+        if (sscanf(line, "%lx-%lx %c%c", &lo, &hi, &r, &w) != 4) continue;
+        if (lo < at) lo = at;
+        if (hi > at + len) hi = at + len;
+        if (lo >= hi || s->n == 64) continue;
+        int i = s->n++;
+        s->part[i].at = lo, s->part[i].len = hi - lo, s->part[i].prot = r != 'r' ? PROT_NONE : w == 'w' ? PROT_READ | PROT_WRITE : PROT_READ;
+        if (r == 'r') { s->part[i].copy = malloc(hi - lo); memcpy(s->part[i].copy, (void *)lo, hi - lo); }
+    }
+    fclose(f);
+    return s;
+}
+
+void hb_port_restore(void *saved, uint64_t at, uint64_t len)
+{
+    saved_memory *s = saved;
+    (void)at; (void)len;
+    for (int i = 0; i < s->n; i++) {
+        void *p = (void *)s->part[i].at;
+        mmap(p, s->part[i].len, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON | MAP_FIXED, -1, 0);
+        if (s->part[i].copy) memcpy(p, s->part[i].copy, s->part[i].len);
+        mprotect(p, s->part[i].len, s->part[i].prot);
+        free(s->part[i].copy);
+    }
+    free(s);
+}
 
 /* Memory appears in the emulator when the program first touches it, at the address it has here. */
 static bool on_unmapped(uc_engine *u, uc_mem_type type, uint64_t addr, int size, int64_t v, void *arg)
@@ -75,21 +114,30 @@ static bool on_unmapped(uc_engine *u, uc_mem_type type, uint64_t addr, int size,
     (void)size; (void)v;
     hb_thread *t = arg;
     hb_memory *m = t->proc->mem;
-    uint64_t image = (uint64_t)m->image, page = addr & ~4095ull, lo = 0, len = 0;
+    uint64_t page = addr & ~4095ull, lo = 0, len = 0;
     int prot = 3;
-    if (addr >= image && addr < image + m->program->span) {
-        for (int i = 0; i < m->program->nseg; i++) {
-            const hb_seg *s = &m->program->seg[i];
-            if (addr - image >= s->off && addr - image < s->off + s->len) { lo = image + s->off; len = s->len; prot = s->prot; }
-        }
-    } else {
-        pthread_mutex_lock(&hb_lock);
+    pthread_mutex_lock(&hb_lock);
+    const hb_module *in = hb_module_at(m, addr);
+    if (in) {
+        bool code = addr < in->at + in->program->code_size;
+        lo = code ? in->at : in->at + in->program->code_size;
+        len = code ? in->program->code_size : in->program->span - in->program->code_size;
+        prot = code ? 5 : 3;
+    } else
         for (int i = 0; i < m->nregions; i++)
-            if (addr >= m->regions[i].at && addr < m->regions[i].at + m->regions[i].len) { lo = m->regions[i].at; len = m->regions[i].len; }
-        pthread_mutex_unlock(&hb_lock);
-        uint64_t sc = (uint64_t)hb_screen;
-        if (!len && sc && addr >= sc && addr < sc + 2ull * HB_SCREEN_W * HB_SCREEN_H * 4) { lo = page; len = 4096; }
-    }
+            if (addr >= m->regions[i].at && addr < m->regions[i].at + m->regions[i].len) {
+                uint64_t hi = m->regions[i].at + m->regions[i].len;
+                lo = m->regions[i].at;
+                for (int k = 0; k < m->nmodules; k++) {
+                    uint64_t a = m->modules[k].at, b = a + m->modules[k].program->span;
+                    if (b <= addr && b > lo) lo = b;
+                    if (a > addr && a < hi) hi = a;
+                }
+                len = hi - lo;
+            }
+    pthread_mutex_unlock(&hb_lock);
+    uint64_t sc = (uint64_t)hb_screen;
+    if (!len && sc && addr >= sc && addr < sc + 2ull * HB_SCREEN_W * HB_SCREEN_H * 4) { lo = page; len = 4096; }
     if (len) {
         if (!uc_mem_map_ptr(u, lo, len, (uint32_t)prot, (void *)lo)) return true;
         for (uint64_t at = page; at < page + 4096; at += 4096) {
@@ -105,6 +153,14 @@ static bool on_unmapped(uc_engine *u, uc_mem_type type, uint64_t addr, int size,
     return false;
 }
 
+static void set_all(uc_engine *u, const hb_ctx *c)
+{
+    for (int i = 0; i < 31; i++) set(u, xreg(i), c->x[i]);
+    set(u, UC_ARM64_REG_X18, 0);
+    for (int i = 0; i < 32; i++) uc_reg_write(u, UC_ARM64_REG_Q0 + i, c->q[i]);
+    set(u, UC_ARM64_REG_SP, c->sp);
+}
+
 static void on_trap(uc_engine *u, uint64_t addr, uint32_t size, void *arg)
 {
     (void)size;
@@ -115,16 +171,39 @@ static void on_trap(uc_engine *u, uint64_t addr, uint32_t size, void *arg)
     uint64_t nr = f->x[8], a0 = f->x[0], a1 = f->x[1], a2 = f->x[2];
     pthread_mutex_unlock(&turn);
     t->in_host = true;
-    hb_syscall_body(f);
+    hb_frame *other = NULL;
+    static _Thread_local hb_ctx c;
+    hb_next n = hb_syscall_body(f, &other, &c);
     t->in_host = false;
     pthread_mutex_lock(&turn);
-    if (getenv("HB_TRACE")) fprintf(stderr, "[%d/%d] %lu(%#lx, %#lx, %#lx) = %#lx\n", t->proc->pid, t->tid, nr, a0, a1, a2, f->x[0]);
-    if (e->left || t->proc->dying) { e->left = true; uc_emu_stop(u); return; }
+    if (getenv("HB_TRACE")) fprintf(stderr, "[%d/%d] %lu(%#lx, %#lx, %#lx) = %#lx%s\n", t->proc->pid, t->tid, nr, a0, a1, a2, n == HB_GO_AWAY ? 0 : f->x[0], n == HB_GO_CTX ? " signal" : "");
+    if (e->left || n == HB_GO_AWAY || t->proc->dying) { e->left = true; uc_emu_stop(u); return; }
+    if (n == HB_GO_CTX) {
+        set_all(u, &c);
+        e->moved = true, e->next_pc = c.pc;
+        uc_emu_stop(u);
+        return;
+    }
     /* A real C function may leave anything in these. */
     uint64_t junk = 0xdeadbeefdeadbeef, q[2] = { junk, junk };
     for (int r = 0; r <= 17; r++) set(u, xreg(r), junk);
     for (int r = 0; r < 32; r++) uc_reg_write(u, UC_ARM64_REG_Q0 + r, q);
     uint32_t flags = 0xf0000000; uc_reg_write(u, UC_ARM64_REG_NZCV, &flags);
+    if (n == HB_GO_FRAME) {
+        set(u, UC_ARM64_REG_SP, (uint64_t)other);
+        e->moved = true, e->next_pc = hb_trampoline_tail(other);
+        uc_emu_stop(u);
+    }
+}
+
+/* HB_BLOCKS=<file>: where every piece of code that ran was, for finding out how a program came to a decision. */
+static FILE *blocks;
+static void on_block(uc_engine *u, uint64_t addr, uint32_t size, void *arg)
+{
+    (void)size;
+    hb_thread *t = arg;
+    const hb_module *m = t->proc->mem ? hb_module_at(t->proc->mem, addr) : NULL;
+    if (m) fprintf(blocks, "%d %s %lx %lx\n", t->tid, strrchr(m->program->guest_path, '/') + 1, addr - m->at, get(u, UC_ARM64_REG_X0));
 }
 
 static void on_exception(uc_engine *u, uint32_t no, void *arg)
@@ -158,23 +237,24 @@ void hb_port_enter(hb_thread *t, const hb_ctx *c)
     pthread_mutex_lock(&turn);
     CHECK(uc_open(UC_ARCH_ARM64, UC_MODE_ARM, &e->uc));
     uc_engine *u = e->uc;
+    CHECK(uc_ctl_set_cpu_model(u, UC_CPU_ARM64_MAX));
     CHECK(uc_mem_map_ptr(u, TRAP, 16384, UC_PROT_READ | UC_PROT_EXEC, trap_page));
     CHECK(uc_mem_map_ptr(u, (uint64_t)e->tsd, 4096, 3, e->tsd));
     set(u, UC_ARM64_REG_TPIDRRO_EL0, (uint64_t)e->tsd + 3);     /* the low bits hold a CPU number on real devices */
     set(u, UC_ARM64_REG_TPIDR_EL0, 0x1234);                     /* iOS changes this register under us: nothing may rely on it */
     uint32_t fp = 3 << 20; CHECK(uc_reg_write(u, UC_ARM64_REG_CPACR_EL1, &fp));
-    for (int i = 0; i < 31; i++) set(u, xreg(i), c->x[i]);
-    set(u, UC_ARM64_REG_X18, 0);
-    for (int i = 0; i < 32; i++) uc_reg_write(u, UC_ARM64_REG_Q0 + i, c->q[i]);
-    set(u, UC_ARM64_REG_SP, c->sp);
+    set_all(u, c);
     uc_hook h1, h2, h3;
     CHECK(uc_hook_add(u, &h1, UC_HOOK_CODE, on_trap, t, TRAP, TRAP + 16));
     CHECK(uc_hook_add(u, &h2, UC_HOOK_MEM_UNMAPPED, on_unmapped, t, 1, 0));
     CHECK(uc_hook_add(u, &h3, UC_HOOK_INTR, on_exception, t, 1, 0));
+    uc_hook h4;
+    if (getenv("HB_BLOCKS")) { if (!blocks) blocks = fopen(getenv("HB_BLOCKS"), "w"); CHECK(uc_hook_add(u, &h4, UC_HOOK_BLOCK, on_block, t, 1, 0)); }
     uint64_t pc = c->pc;
     while (!e->left && !t->proc->dying) {
         uc_err r = uc_emu_start(u, pc, 0, 0, 20000);
         if (e->left || t->proc->dying) break;
+        if (e->moved && !r) { e->moved = false; pc = e->next_pc; continue; }
         if (r || e->crashed) {
             if (getenv("HB_TRACE")) fprintf(stderr, "stopped: %s pc %#lx\n", uc_strerror(r), get(u, UC_ARM64_REG_PC));
             pthread_mutex_unlock(&turn);
@@ -194,9 +274,3 @@ void hb_port_enter(hb_thread *t, const hb_ctx *c)
 void hb_port_leave(hb_thread *t) { ((emu *)t->port)->left = true; }
 /* The slice loop looks at proc->dying by itself; a blocked call needs the signal. */
 void hb_port_interrupt(hb_thread *t) { pthread_kill(t->host, SIGUSR2); }
-
-uint64_t hb_port_resume_pc(const hb_frame *f)
-{
-    const uint32_t *b = (const uint32_t *)f->x[30] + 1;
-    return (uint64_t)b + (uint64_t)((int64_t)((uint64_t)*b << 38) >> 36);
-}

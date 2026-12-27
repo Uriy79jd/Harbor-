@@ -11,20 +11,35 @@ extern "C" {
 /* Text a program prints (fd 1 or 2). Called on the program's thread; several may call at once. */
 typedef void (*hb_output_fn)(void *user, int fd, const char *text, size_t len);
 
-/* Set up once, before anything runs. root_dir is what programs see as "/". */
-void hb_init(const char *root_dir, hb_output_fn out, void *user);
+/* Set up once, before anything runs. root_dir is what programs see as "/" and may write to; system_dir, which may be NULL, holds the
+ * read-only files under /system and /vendor. */
+void hb_init(const char *root_dir, const char *system_dir, hb_output_fn out, void *user);
 
-/* Make a converted program available to run, and to other programs, as guest_path (such as /system/bin/hello). */
-bool hb_add_program(const char *guest_path, const char *dylib_path, char *err, size_t errlen);
+/* Make a converted program or library known at guest_path (such as /system/bin/sh). It is loaded when first used. */
+void hb_add_program(const char *guest_path, const char *dylib_path);
+/* A symbolic link in the read-only part of the file system. */
+void hb_add_link(const char *guest_path, const char *target);
+/* Read both from a file: lines of "P <guest path> <name>" and "L <guest path> <target>". dylib_format has one %s or two for the name. */
+bool hb_add_list(const char *list_path, const char *dylib_format);
+/* Load it now, to find out whether iOS accepts it. */
+bool hb_check_program(const char *guest_path, char *err, size_t errlen);
 
-/*
- * Run a program and wait until it ends. Returns its exit code, 128 + the signal number if it crashed, or -1 with a reason in err.
- * After timeout_ms it is stopped and the result is 124.
- */
+/* Start a program. input is a file number of ours it reads from, or -1; Harbor closes it. Returns its number, or -1 with a reason. */
+int hb_start(const char *guest_path, int argc, const char *const *argv, int input, char *err, size_t errlen);
+/* Wait for it to end: its exit code, 128 + the signal number if it was stopped or crashed, or 124 when timeout_ms (if not 0) passed and
+ * it was stopped for that. */
+int hb_wait(int pid, int timeout_ms);
+void hb_signal(int pid, int sig);
+/* The shell's prompt is its current folder between these two, so that the app can tell it from output. */
+#define HB_PROMPT_START "\035"
+#define HB_PROMPT_END "#\036"           /* a root shell insists on a # in its prompt */
+/* Stop everything a terminal started, but not its shell. */
+void hb_interrupt_children(int pid);
+/* The two together. */
 int hb_run(const char *guest_path, int argc, const char *const *argv, int timeout_ms, char *err, size_t errlen);
 
 /* Facts for the report. */
-typedef struct { uint64_t syscalls, programs, threads, peak_programs, bytes_mapped; int live_programs; } hb_stats;
+typedef struct { uint64_t syscalls, programs, threads, peak_programs, bytes_mapped, libraries; int live_programs; } hb_stats;
 void hb_get_stats(hb_stats *s);
 /* System calls programs asked for that do not exist yet, as "123 291"; empty if none. */
 void hb_missing_calls(char *buf, size_t len);
@@ -33,6 +48,15 @@ void hb_missing_calls(char *buf, size_t len);
 #define HB_SCREEN_W 540
 #define HB_SCREEN_H 960
 bool hb_copy_frame(void *rgba, uint64_t *seen);
+
+/* The checks the app runs, in order (harbor_tasks.c). */
+typedef struct {
+    const char *id, *title, *detail;
+    const char *argv[8];
+    const char *expect;                     /* what the output has to contain, or NULL */
+} hb_task;
+int hb_task_count(void);
+const hb_task *hb_task_at(int i);
 
 #ifdef __cplusplus
 }

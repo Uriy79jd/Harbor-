@@ -2,6 +2,18 @@ import SwiftUI
 import UIKit
 
 struct ContentView: View {
+    @SceneStorage("tab") private var tab = "terminal"
+
+    var body: some View {
+        TabView(selection: $tab) {
+            TerminalView().tabItem { Label("Terminal", systemImage: "terminal") }.tag("terminal")
+            TestsView().tabItem { Label("Tests", systemImage: "checklist") }.tag("tests")
+        }
+        .onAppear { if ProcessInfo.processInfo.arguments.contains("--tests") { tab = "tests" } }
+    }
+}
+
+struct TestsView: View {
     @EnvironmentObject private var runner: Runner
     @State private var copied = false
 
@@ -33,7 +45,7 @@ struct ContentView: View {
                     if shows { withAnimation { proxy.scrollTo("screen", anchor: .bottom) } }
                 }
             }
-            .navigationTitle("Harbor")
+            .navigationTitle("Tests")
             .safeAreaInset(edge: .bottom) { buttons }
         }
     }

@@ -21,6 +21,9 @@
 void hb_enter(const hb_ctx *c, volatile uint64_t *saved_sp);
 void hb_leave_to(uint64_t saved_sp) __attribute__((noreturn));
 void hb_call_on(uint64_t sp, void (*fn)(void *), void *arg);
+void hb_jump(const hb_ctx *c) __attribute__((noreturn));
+void hb_return_to(uint64_t sp, uint64_t pc) __attribute__((noreturn));
+void hb_syscall(hb_frame *f);
 
 static pthread_key_t tls_key;   /* where a program thread's own register lives; the stubs read it straight from the thread's data block */
 static bool tls_ok;
@@ -56,12 +59,11 @@ static void on_crash(int sig, siginfo_t *info, void *ctx)
     if (t && !t->in_host && t->saved_sp) {
         t->in_host = true;
         ucontext_t *uc = ctx;
-        const hb_program *p = t->proc->mem->program;
-        uint64_t image = (uint64_t)t->proc->mem->image, pc = (uint64_t)arm_thread_state64_get_pc(uc->uc_mcontext->__ss) - image;
-        uint64_t lr = (uint64_t)arm_thread_state64_get_lr(uc->uc_mcontext->__ss) - image;
+        uint64_t pc = (uint64_t)arm_thread_state64_get_pc(uc->uc_mcontext->__ss), lr = (uint64_t)arm_thread_state64_get_lr(uc->uc_mcontext->__ss);
+        const hb_module *m = t->proc->mem ? hb_module_at(t->proc->mem, pc) : NULL, *from = t->proc->mem ? hb_module_at(t->proc->mem, lr) : NULL;
         /* In our own checked jump, the interesting place is where the jump came from. */
-        if (pc < p->seg[0].len) hb_say("[harbor] bad jump to %p, last call from %#llx in %s\n", info->si_addr, (unsigned long long)lr, p->guest_path);
-        else if (pc < p->span) hb_say("[harbor] at %#llx in %s, address %p\n", (unsigned long long)pc, p->guest_path, info->si_addr);
+        if (m) hb_say("[harbor] at %#llx in %s, address %p\n", (unsigned long long)(pc - m->at), m->program->guest_path, info->si_addr);
+        if (from) hb_say("[harbor] called from %#llx in %s\n", (unsigned long long)(lr - from->at), from->program->guest_path);
         hb_crash(sig == SIGBUS ? 7 : sig);
         leave_from_signal(uc, t);
         return;
@@ -88,62 +90,80 @@ static void setup(void)
 
 /* ---- programs ---- */
 
-bool hb_port_load(const char *path, hb_program *p, char *err, size_t errlen)
+bool hb_port_load(hb_program *p)
 {
     static pthread_once_t once = PTHREAD_ONCE_INIT;
     pthread_once(&once, setup);
-#define FAIL(...) do { snprintf(err, errlen, __VA_ARGS__); return false; } while (0)
+#define FAIL(...) do { snprintf(p->error, sizeof p->error, __VA_ARGS__); return false; } while (0)
     if (!tls_ok) FAIL("this iOS version keeps thread data somewhere new, and Harbor needs an update for it");
-    void *lib = dlopen(path, RTLD_NOW | RTLD_LOCAL);
+    void *lib = dlopen(p->dylib_path, RTLD_NOW | RTLD_LOCAL);
     if (!lib) FAIL("iOS would not load it: %s", dlerror());
     hb_manifest *m = dlsym(lib, "harbor_manifest");
     Dl_info info;
-    if (!m || m->magic != HB_MAGIC || !dladdr(m, &info)) FAIL("it was not made by Harbor's converter");
+    if (!m || m->magic != HB_MAGIC || !dladdr(m, &info)) FAIL("it was not made by this version of Harbor's converter");
+    p->info = *m;
+    p->code = (const uint8_t *)m + m->base_delta;
+    p->code_size = m->code_size;
+    p->span = m->span;
     const struct mach_header_64 *h = info.dli_fbase;
-    p->file_base = info.dli_fbase;
-    p->manifest_off = (uint64_t)((uint8_t *)m - p->file_base);
     const struct load_command *lc = (const void *)(h + 1);
     for (uint32_t i = 0; i < h->ncmds; i++, lc = (const void *)((const uint8_t *)lc + lc->cmdsize)) {
         const struct segment_command_64 *s = (const void *)lc;
-        if (lc->cmd != LC_SEGMENT_64 || !strcmp(s->segname, "__LINKEDIT")) continue;
-        if (p->nseg == 12) FAIL("it has too many segments");
-        hb_seg *g = &p->seg[p->nseg++];
-        *g = (hb_seg){ s->vmaddr, s->vmsize, s->initprot, NULL };
-        if (s->initprot & VM_PROT_WRITE) {
-            if (!(g->pristine = malloc(s->vmsize))) FAIL("not enough memory");
-            memcpy(g->pristine, p->file_base + s->vmaddr, s->vmsize);
-        }
-        if (s->vmaddr + s->vmsize > p->span) p->span = s->vmaddr + s->vmsize;
+        if (lc->cmd == LC_SEGMENT_64 && !strcmp(s->segname, "__HOS_W")) p->data_len = s->filesize < s->vmsize ? s->filesize : s->vmsize;
     }
+    if (!(p->data = malloc(p->data_len))) FAIL("not enough memory");
+    memcpy(p->data, m, p->data_len);
     return true;
 }
 
-uint8_t *hb_port_instance(const hb_program *p)
+bool hb_port_place(const hb_program *p, uint8_t *at)
 {
-    vm_address_t at = 0;
-    if (vm_allocate(mach_task_self(), &at, p->span, VM_FLAGS_ANYWHERE)) { errno = ENOMEM; return NULL; }
-    for (int i = 0; i < p->nseg; i++) {
-        const hb_seg *s = &p->seg[i];
-        if (s->pristine) { memcpy((uint8_t *)at + s->off, s->pristine, s->len); continue; }
-        vm_address_t to = at + s->off;
-        vm_prot_t cur = 0, max = 0;
-        kern_return_t k = vm_remap(mach_task_self(), &to, s->len, 0, VM_FLAGS_FIXED | VM_FLAGS_OVERWRITE, mach_task_self(),
-                                   (vm_address_t)p->file_base + s->off, FALSE, &cur, &max, VM_INHERIT_SHARE);
-        if (k || (cur & s->prot) != s->prot) {
-            hb_say("[harbor] iOS would not share the program's code pages (%d, protection %d)\n", k, cur);
-            vm_deallocate(mach_task_self(), at, p->span);
-            errno = EPERM;
-            return NULL;
-        }
-    }
-    hb_manifest *m = (hb_manifest *)((uint8_t *)at + p->manifest_off);
-    extern void hb_syscall(hb_frame *f);
-    m->syscall_fn = (uint64_t)hb_syscall;
-    m->tp_offset = (uint64_t)tls_key * 8;
-    return (uint8_t *)at;
+    vm_address_t to = (vm_address_t)at;
+    vm_prot_t cur = 0, max = 0;
+    kern_return_t k = vm_remap(mach_task_self(), &to, p->code_size, 0, VM_FLAGS_FIXED | VM_FLAGS_OVERWRITE, mach_task_self(),
+                               (vm_address_t)p->code, FALSE, &cur, &max, VM_INHERIT_SHARE);
+    if (!k && (cur & 5) == 5) return true;
+    hb_say("[harbor] iOS would not share the code of %s (%d, protection %d)\n", p->guest_path, k, cur);
+    return false;
 }
 
-void hb_port_free_instance(const hb_program *p, uint8_t *image) { vm_deallocate(mach_task_self(), (vm_address_t)image, p->span); }
+void hb_port_slots(hb_manifest *m)
+{
+    m->syscall_fn = (uint64_t)hb_syscall;
+    m->tp_offset = (uint64_t)tls_key * 8;
+}
+
+bool hb_port_writable(uint64_t at)
+{
+    vm_address_t a = (vm_address_t)at;
+    vm_size_t len;
+    vm_region_basic_info_data_64_t info;
+    mach_msg_type_number_t n = VM_REGION_BASIC_INFO_COUNT_64;
+    mach_port_t object = MACH_PORT_NULL;
+    return !vm_region_64(mach_task_self(), &a, &len, VM_REGION_BASIC_INFO_64, (vm_region_info_t)&info, &n, &object) && a <= at &&
+           info.protection & VM_PROT_WRITE;
+}
+
+/* Copies that share their pages until one side writes: quick, whatever the size. */
+void *hb_port_save(uint64_t at, uint64_t len)
+{
+    vm_address_t to = 0;
+    vm_prot_t cur = 0, max = 0;
+    kern_return_t k = vm_remap(mach_task_self(), &to, len, 0, VM_FLAGS_ANYWHERE, mach_task_self(), at, TRUE, &cur, &max, VM_INHERIT_COPY);
+    if (k) hb_say("[harbor] could not put memory aside (%d)\n", k);
+    return k ? NULL : (void *)to;
+}
+
+void hb_port_restore(void *saved, uint64_t at, uint64_t len)
+{
+    if (!saved) return;
+    vm_address_t to = at;
+    vm_prot_t cur = 0, max = 0;
+    kern_return_t k = vm_remap(mach_task_self(), &to, len, 0, VM_FLAGS_FIXED | VM_FLAGS_OVERWRITE, mach_task_self(), (vm_address_t)saved, FALSE,
+                               &cur, &max, VM_INHERIT_COPY);
+    if (k) hb_say("[harbor] could not put memory back (%d)\n", k);
+    vm_deallocate(mach_task_self(), (vm_address_t)saved, len);
+}
 
 /* ---- running ---- */
 
@@ -169,7 +189,6 @@ void hb_port_thread_end(hb_thread *t)
 }
 
 void hb_port_set_tls(hb_thread *t, uint64_t tls) { (void)t; pthread_setspecific(tls_key, (void *)tls); }
-
 uint64_t hb_port_get_tls(hb_thread *t) { (void)t; return (uint64_t)pthread_getspecific(tls_key); }
 
 /* Our own code runs with in_host set. It is cleared last on the way in and set first on the way out. */
@@ -182,12 +201,20 @@ void hb_port_enter(hb_thread *t, const hb_ctx *c)
     t->saved_sp = 0;
 }
 
-void hb_port_leave(hb_thread *t) { hb_leave_to(t->saved_sp); }
+void hb_port_leave(hb_thread *t) { t->in_host = true; hb_leave_to(t->saved_sp); }
 
-static void body(void *f)
+static void body(void *arg)
 {
-    hb_syscall_body(f);
-    if (hb_self->proc->dying) hb_port_leave(hb_self);
+    hb_thread *t = hb_self;
+    hb_frame *f = arg, *other = NULL;
+    hb_ctx c;
+    hb_next n = hb_syscall_body(f, &other, &c);
+    if (n == HB_GO_AWAY) hb_port_leave(t);
+    if (n == HB_GO_ON) return;
+    t->in_host = false;
+    if (t->proc->dying) hb_port_leave(t);
+    if (n == HB_GO_CTX) hb_jump(&c);
+    hb_return_to((uint64_t)other, hb_trampoline_tail(other));
 }
 
 /* Every system call of every program arrives here, on the program's stack. */
@@ -198,15 +225,8 @@ void hb_syscall(hb_frame *f)
     hb_call_on((t->saved_sp - 64) & ~15ull, body, f);
     t->in_host = false;
     /* A nudge that came while in_host was set did nothing, so look once more now that it is clear. */
-    if (t->proc->dying) { t->in_host = true; hb_port_leave(t); }
+    if (t->proc->dying) hb_port_leave(t);
 }
 
 void hb_port_interrupt(hb_thread *t) { pthread_kill(t->host, SIGUSR2); }
-
-/* The stub that made the call ends with a branch back into the program; that is where a new thread carries on. */
-uint64_t hb_port_resume_pc(const hb_frame *f)
-{
-    const uint32_t *b = (const uint32_t *)f->x[30] + 1;
-    return (uint64_t)b + (uint64_t)((int64_t)((uint64_t)*b << 38) >> 36);
-}
 #endif

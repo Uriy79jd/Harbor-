@@ -21,6 +21,10 @@ _hb_enter:
     str x9, [sp, #160]
     mov x9, sp
     str x9, [x1]
+
+/* void hb_jump(const hb_ctx *c): go there for good. */
+.globl _hb_jump
+_hb_jump:
     mov x16, x0
     add x9, x16, #272
     ldp q0,  q1,  [x9, #0]
@@ -77,6 +81,12 @@ _hb_leave_to:
     ldp d14, d15, [sp, #144]
     add sp, sp, #176
     ret
+
+/* void hb_return_to(uint64_t sp, uint64_t pc): the rest of the trampoline, for a frame that is not the newest. */
+.globl _hb_return_to
+_hb_return_to:
+    mov sp, x0
+    br x1
 
 /* void hb_call_on(uint64_t sp, void (*fn)(void *), void *arg): call fn on another stack. Program stacks can be very small. */
 .globl _hb_call_on

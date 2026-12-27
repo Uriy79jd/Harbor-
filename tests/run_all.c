@@ -1,62 +1,75 @@
-/* Runs the same tasks as the app, from a command line: on a real Apple Silicon Mac, or on the emulator port. */
+/* Runs programs from a command line: on a real Apple Silicon Mac, or on the emulator port.
+ *   run_all <list> <dylib format> <system folder> <root folder>                         the app's own tasks
+ *   run_all <list> <dylib format> <system folder> <root folder> /system/bin/x args...   one program, reading our input */
 #include <pthread.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 #include "../runtime/harbor.h"
 
-static void out(void *u, int fd, const char *s, size_t n) { (void)u; (void)fd; fwrite(s, 1, n, stdout); fflush(stdout); }
+static char seen[1 << 20];
+static size_t seen_n;
+static pthread_mutex_t seen_lock = PTHREAD_MUTEX_INITIALIZER;
+
+static void out(void *u, int fd, const char *s, size_t n)
+{
+    (void)u;
+    pthread_mutex_lock(&seen_lock);
+    if (seen_n + n < sizeof seen) { memcpy(seen + seen_n, s, n); seen_n += n; seen[seen_n] = 0; }
+    pthread_mutex_unlock(&seen_lock);
+    fwrite(s, 1, n, fd == 2 ? stderr : stdout);
+    fflush(stdout);
+}
 static void nothing(int s) { (void)s; }
 
 int main(int argc, char **argv)
 {
-    static const char *const all[] = { "basics", "threads", "programs", "network", "graphics", "crash" };
-    if (argc < 3) return 2;
-    signal(SIGUSR2, nothing);               /* the Apple port installs its own */
+    if (argc < 5) return 2;
     struct sigaction sa = { .sa_handler = nothing };
-    sigaction(SIGUSR2, &sa, NULL);
+    sigaction(SIGUSR2, &sa, NULL);          /* the Apple port installs its own */
+#ifdef __APPLE__
     sigset_t all_signals;                   /* threads of a real app can start with everything blocked */
     sigfillset(&all_signals);
-#ifdef __APPLE__
     pthread_sigmask(SIG_BLOCK, &all_signals, NULL);
 #endif
-    char err[512], path[1024];
+    char err[512];
     int bad = 0;
-    hb_init(argv[2], out, NULL);
-    static const char *const files[] = { "basics", "threads", "programs", "network", "graphics", "crash", "worker" };
-    for (int i = 0; i < 7; i++) {
-        char guest[64];
-        snprintf(guest, sizeof guest, "/system/bin/%s", files[i]);
-        snprintf(path, sizeof path, "%s/%s.dylib", argv[1], files[i]);
-        if (!hb_add_program(guest, path, err, sizeof err)) { printf("%s: %s\n", files[i], err); return 1; }
+    hb_init(argv[4], argv[3], out, NULL);
+    if (!hb_add_list(argv[1], argv[2])) { printf("no list\n"); return 2; }
+    if (argc > 5) {
+        int pid = hb_start(argv[5], argc - 5, (const char *const *)argv + 5, dup(0), err, sizeof err);
+        if (pid < 0) { fprintf(stderr, "%s\n", err); return 127; }
+        return hb_wait(pid, 0);
     }
-    for (int i = 0; i < 6; i++) {
-        bool wanted = argc == 3;
-        for (int k = 3; k < argc; k++) wanted |= !strcmp(argv[k], all[i]);
-        if (!wanted) continue;
-        char guest[64];
-        snprintf(guest, sizeof guest, "/system/bin/%s", all[i]);
-        const char *args[] = { guest, "from-harbor" };
-        printf("== %s\n", all[i]);
-        int r = hb_run(guest, 2, args, 60000, err, sizeof err);
-        printf("-> %s (%d) %s\n\n", r ? "FAILED" : "passed", r, err);
-        bad += r != 0;
+    for (int i = 0; i < hb_task_count(); i++) {
+        const hb_task *t = hb_task_at(i);
+        int n = 0;
+        while (n < 8 && t->argv[n]) n++;
+        printf("== %s\n", t->id);
+        seen_n = 0;
+        seen[0] = 0;
+        int r = hb_run(t->argv[0], n, t->argv, 60000, err, sizeof err);
+        bool ok = !r && (!t->expect || strstr(seen, t->expect));
+        printf("-> %s (%d) %s\n\n", ok ? "passed" : "FAILED", r, err);
+        bad += !ok;
     }
     const char *shot = getenv("HB_FRAME");      /* save the last picture drawn */
     static unsigned char rgba[HB_SCREEN_W * HB_SCREEN_H * 4];
-    uint64_t seen = 0;
-    if (shot && hb_copy_frame(rgba, &seen)) {
+    uint64_t frame = 0;
+    if (shot && hb_copy_frame(rgba, &frame)) {
         FILE *f = fopen(shot, "wb");
         fprintf(f, "P6 %d %d 255\n", HB_SCREEN_W, HB_SCREEN_H);
         for (int i = 0; i < HB_SCREEN_W * HB_SCREEN_H; i++) fwrite(rgba + i * 4, 1, 3, f);
         fclose(f);
     }
     hb_stats s;
+    char missing[512];
     hb_get_stats(&s);
-    hb_missing_calls(path, sizeof path);
-    printf("%llu system calls, %llu programs (%llu at once), %llu threads, %d still running, missing calls: %s\n",
+    hb_missing_calls(missing, sizeof missing);
+    printf("%llu system calls, %llu programs (%llu at once), %llu threads, %llu files loaded, %d still running, missing calls: %s\n",
            (unsigned long long)s.syscalls, (unsigned long long)s.programs, (unsigned long long)s.peak_programs,
-           (unsigned long long)s.threads, s.live_programs, path[0] ? path : "none");
+           (unsigned long long)s.threads, (unsigned long long)s.libraries, s.live_programs, missing[0] ? missing : "none");
     return bad || s.live_programs ? 1 : 0;
 }

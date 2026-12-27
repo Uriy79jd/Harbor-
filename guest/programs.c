@@ -9,7 +9,7 @@
 #include "check.h"
 
 extern char **environ;
-#define WORKER "/system/bin/worker"
+#define WORKER "/harbor/worker"
 
 /* Start the worker with its input and output on pipes. */
 static pid_t start(const char *what, int id, int *in, int *out)
@@ -61,7 +61,7 @@ int main(void)
     check("each has its own memory", good);
 
     char *argv[] = { "nothing", NULL };
-    check("a program that does not exist", posix_spawn(&p, "/system/bin/nothing", NULL, NULL, argv, environ) == ENOENT);
+    check("a program that does not exist", posix_spawn(&p, "/harbor/nothing", NULL, NULL, argv, environ) == ENOENT);
 
     p = start("sleep", 0, &in, &out);
     kill(p, SIGKILL);

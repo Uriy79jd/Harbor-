@@ -10,7 +10,7 @@ static int run(const char *what)
 {
     pid_t p;
     int st;
-    char *argv[] = { "/system/bin/worker", (char *)what, "0", NULL };
+    char *argv[] = { "/harbor/worker", (char *)what, "0", NULL };
     if (posix_spawn(&p, argv[0], NULL, NULL, argv, environ) || waitpid(p, &st, 0) != p) return -1;
     return WIFSIGNALED(st) ? WTERMSIG(st) : -2;
 }
