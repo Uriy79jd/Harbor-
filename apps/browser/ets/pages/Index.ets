@@ -64,6 +64,10 @@ struct Index {
     asker.tell('Downloading ' + (downloads.list[0]?.name ?? ''));
   }
 
+  onPageShow(): void {
+    this.icons();
+  }
+
   onBackPress(): boolean {
     if (asker.now) {
       asker.answer(false);
