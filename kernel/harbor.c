@@ -74,13 +74,13 @@ int harbor_boot(char *why, size_t room) {
 }
 
 /* Done by OpenHarmony's own tools beside its start. The time zone: it asks early, and its own is London. Its three buttons for back, home and
- * recent apps, since swiping up belongs to iOS: chosen once, as soon as there is a place to keep it, and only if nobody chose anything yet. */
+ * recent apps (0; its gestures are 1), since swiping up belongs to iOS: chosen once, as soon as there is a place to keep it, and only if nobody chose anything yet. */
 int harbor_settle(const char *zone, char *why, size_t room) {
     static const char script[] =
         "(sleep 2; param set persist.time.timezone \"$0\") & "
         "db=/data/app/el1/0/database/com.ohos.settingsdata/entry/rdb/settingsdata.db; t=USER_SETTINGSDATA_100; k=floatingNavigation; n=0; "
         "while [ $n -lt 1200 ]; do n=$((n+1)); [ -f $db ] && "
-        "sqlite3 $db \".timeout 2000\" \"insert into $t(KEYWORD, VALUE) select '$k', '1' where not exists (select 1 from $t where KEYWORD = '$k')\" 2>/dev/null && break; "
+        "sqlite3 $db \".timeout 2000\" \"insert into $t(KEYWORD, VALUE) select '$k', '0' where not exists (select 1 from $t where KEYWORD = '$k')\" 2>/dev/null && break; "
         "sleep 0.1; done; wait";
     const char *argv[] = { "/system/bin/sh", "-c", script, zone, NULL };
     return harbor_start(argv[0], argv, why, room);
