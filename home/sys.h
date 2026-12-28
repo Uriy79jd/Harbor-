@@ -3,6 +3,17 @@
 #include <stdint.h>
 #include <stddef.h>
 
+/* A value that two threads use. */
+template <class T> struct Shared {
+    T v;
+    operator T() const { return __atomic_load_n(&v, __ATOMIC_SEQ_CST); }
+    T operator=(T n) { __atomic_store_n(&v, n, __ATOMIC_SEQ_CST); return n; }
+    T operator++() { return __atomic_add_fetch(&v, 1, __ATOMIC_SEQ_CST); }
+    void operator++(int) { __atomic_add_fetch(&v, 1, __ATOMIC_SEQ_CST); }
+    void operator--(int) { __atomic_sub_fetch(&v, 1, __ATOMIC_SEQ_CST); }
+    T exchange(T n) { return __atomic_exchange_n(&v, n, __ATOMIC_SEQ_CST); }
+};
+
 double seconds();
 void say(const char *form, ...) __attribute__((format(printf, 1, 2)));    /* into the system's log */                                       /* a clock that only goes forward */
 bool read_file(const char *path, char *out, size_t cap);

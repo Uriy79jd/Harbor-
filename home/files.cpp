@@ -7,7 +7,6 @@
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
-#include <atomic>
 
 /* ---- Files ---- */
 
@@ -161,14 +160,14 @@ void files_draw()
 
 static char *screen;                                    /* all it has said */
 enum { screen_cap = 60000 };
-static std::atomic<int> screen_len;
-static std::atomic<bool> running;
+static Shared<int> screen_len;
+static Shared<bool> running;
 static char at_dir[400] = "/", command[400], past[20][400];
 static int npast;
 static Field prompt = { command, sizeof command, 0, 0 };
 static bool term_typing = true;
 static Scroll term_scroll;
-static std::atomic<int> child;
+static Shared<int> child;
 
 static void put_out(const char *s, int n)
 {
@@ -301,12 +300,12 @@ void terminal_closed() { if (child) kill(child, 9); }
 /* ---- Gallery: the phone's own photos ---- */
 
 #define PHOTOS HOMES "photos/"
-struct Thumb { std::atomic<int> state; unsigned image; Pixels got; int w, h; double seen; };      /* 0 nothing, 1 asked for, 2 read, 3 shown, 4 failed */
+struct Thumb { Shared<int> state; unsigned image; Pixels got; int w, h; double seen; };      /* 0 nothing, 1 asked for, 2 read, 3 shown, 4 failed */
 enum { most_photos = 400 };
 static Thumb thumbs[most_photos];
 static int nphotos, photo_state;                        /* 0 not asked, 1 asking, 2 there, 3 refused */
 static double photos_at;
-static std::atomic<int> loads;
+static Shared<int> loads;
 static Scroll grid_scroll;
 static int viewing = -1;
 static char single[800];
@@ -314,7 +313,7 @@ static Spring view_up(0, .40f, .90f, .001f), view_x(0, .36f, 1, .3f), view_y(0, 
 static Rect view_from;
 static unsigned big;
 static int big_w, big_h, big_of = -1;
-static std::atomic<int> big_state;                      /* 0, 1 reading, 2 read */
+static Shared<int> big_state;                      /* 0, 1 reading, 2 read */
 static Pixels big_got;
 static char big_path[800];
 static double told_at = -9;

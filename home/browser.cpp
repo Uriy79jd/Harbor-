@@ -3,7 +3,6 @@
 #include <ctype.h>
 #include <dlfcn.h>
 #include <stdlib.h>
-#include <atomic>
 
 /* ---- fetching ---- */
 
@@ -36,7 +35,7 @@ static bool find_curl()
     return curl.ok = curl.init && curl.set && curl.go && curl.info && curl.done;
 }
 
-struct Body { char *data; size_t n, cap, most; std::atomic<int> *wanted; int mine; };
+struct Body { char *data; size_t n, cap, most; Shared<int> *wanted; int mine; };
 static size_t receive(char *p, size_t a, size_t b, void *v)
 {
     Body &t = *(Body *)v;
@@ -118,7 +117,7 @@ static void host_of(char *out, size_t cap, const char *url)
 enum { style_plain, style_bold = 1, style_code = 2, style_quiet = 4 };
 struct Bit { int text, link, image; uint8_t style, head, list, quote, before; };        /* a word, or a picture; before: 1 space, 2 line, 3 paragraph */
 struct Placed { float x, y, w; };
-struct Picture { char *url; std::atomic<int> state; Pixels got; unsigned image; int w, h; };         /* 0, 1 loading, 2 there, 3 shown, 4 none */
+struct Picture { char *url; Shared<int> state; Pixels got; unsigned image; int w, h; };         /* 0, 1 loading, 2 there, 3 shown, 4 none */
 struct Doc {
     char *words; size_t nwords, cwords;
     Bit *bits; int nbits, cbits;
@@ -207,7 +206,7 @@ static const char *find_end(const char *p, const char *name)
 static void read_page(Doc &d, char *html, const char *type)
 {
     d.main_from = d.main_to = -1;
-    d.pictures = new Picture[most_pictures]();
+    d.pictures = (Picture *)calloc(most_pictures, sizeof(Picture));
     bool latin = strcasestr(type, "8859-1") || strcasestr(type, "1252");
     if (!latin) { const char *m = strcasestr(html, "charset="); if (m && m - html < 3000 && (!strncasecmp(m + 8, "iso-8859-1", 10) || !strncasecmp(m + 8, "\"iso-8859-1", 11) || !strncasecmp(m + 8, "windows-1252", 12))) latin = true; }
     if (latin) { size_t n = strlen(html); char *t = (char *)malloc(n * 2 + 1), *o = t; for (size_t i = 0; i < n; i++) o += letter_out(o, (uint8_t)html[i]); *o = 0; html = t; }
@@ -221,7 +220,7 @@ static void read_page(Doc &d, char *html, const char *type)
     };
     auto gap = [&](int n) { if (n > before) before = n; };
     const char *p = html;
-    static thread_local char t[4096];
+    char t[4096];
     while (*p && d.nbits < 60000) {
         if (*p != '<' || plain_text) {
             const char *e = p;
@@ -322,20 +321,20 @@ static void drop_page(Doc *d)
     for (int i = 0; i < d->npictures; i++) { if (d->pictures[i].state == 1) return; image_free(d->pictures[i].image); free(d->pictures[i].url); free(d->pictures[i].got.data); }       /* still loading: it is left alone */
     for (int i = 0; i < d->nlinks; i++) free(d->links[i]);
     free(d->links); free(d->words); free(d->bits); free(d->at);
-    delete[] d->pictures;
-    delete d;
+    free(d->pictures);
+    free(d);
 }
 
 /* ---- loading, on a thread of its own ---- */
 
-static std::atomic<int> wanted, picture_loads;          /* the number of the page that is wanted now */
-static std::atomic<Doc *> arrived;
+static Shared<int> wanted, picture_loads;          /* the number of the page that is wanted now */
+static Shared<Doc *> arrived;
 struct Order { char url[2000]; int mine; };
 
 static void load(void *v)
 {
     Order *o = (Order *)v;
-    Doc *d = new Doc();
+    Doc *d = (Doc *)calloc(1, sizeof(Doc));
     Body b = { nullptr, 0, 0, 12u << 20, &wanted, o->mine };
     long code = 0;
     char type[200] = "";
@@ -347,7 +346,7 @@ static void load(void *v)
             snprintf(d->error, sizeof d->error, "%s", e == 6 ? "There is no site with this name, or this iPhone is offline." : e == 7 || e == 28 ? "The site does not answer." : e == 60 || e == 35 ? "The connection to this site is not safe, so it was not opened." : curl.why ? curl.why(e) : "It could not be loaded.");
             say("the browser could not load a page: %d %s", e, curl.why ? curl.why(e) : "");
         } else if (!strncmp(type, "image/", 6)) {
-            d->pictures = new Picture[most_pictures]();
+            d->pictures = (Picture *)calloc(most_pictures, sizeof(Picture));
             Picture &q = d->pictures[d->npictures++];
             q.url = strdup(d->url);
             d->bits = (Bit *)calloc(1, sizeof(Bit));
