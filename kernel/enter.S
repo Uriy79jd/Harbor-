@@ -63,8 +63,17 @@ NAME(k_entry):
     mov x0, x16
     mov x29, #0
     bl NAME(k_syscall)
+leave:                                      /* x19: the thread; w0: whether it is over */
+    cbnz w0, over
+    add x9, x19, #808                       /* in_kernel, and next to it kicked: whoever sets that one looks at the first afterwards */
+    stlrb wzr, [x9]
+    .globl NAME(k_resume)
+NAME(k_resume):                             /* from here to k_resume_end the program's registers are all still in the thread */
+    add x9, x9, #1
+    ldarb w9, [x9]
+    cbnz w9, NAME(k_again_entry)
     mov x16, x19
-resume:                                     /* x16: the thread. x16 itself becomes the address to go on at, which no program can tell */
+                                            /* x16 itself becomes the address to go on at, which no program can tell */
     add x9, x16, #288
     ldp q0, q1, [x9]
     ldp q2, q3, [x9, #32]
@@ -106,6 +115,22 @@ resume:                                     /* x16: the thread. x16 itself becom
     ldp x29, x30, [x16, #232]
     ldr x16, [x16, #256]
     br x16
+    .globl NAME(k_resume_end)
+NAME(k_resume_end):
+
+/* Where a signal of the host puts a thread that ran program code: x19 is the thread, sp its host stack. */
+    .globl NAME(k_again_entry)
+NAME(k_again_entry):
+    mov w9, #1
+    strb w9, [x19, #808]
+    msr fpcr, xzr
+    mov x0, x19
+    mov x29, #0
+    bl NAME(k_again)
+    b leave
+over:
+    mov x0, x19
+    b NAME(k_leave)
 
     .globl NAME(k_enter)
     .p2align 4
@@ -123,8 +148,9 @@ NAME(k_enter):
     stp d14, d15, [sp, #144]
     mov x9, sp
     str x9, [x0, #800]
-    mov x16, x0
-    b resume
+    mov x19, x0
+    mov w0, #0
+    b leave
 
     .globl NAME(k_leave)
     .p2align 4

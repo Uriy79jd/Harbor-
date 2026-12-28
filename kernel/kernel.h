@@ -69,9 +69,12 @@ struct k_thread {
     uint64_t host_sp;                       /* where our own stack continues while the program runs */
     /* ---- */
     _Atomic bool in_kernel;
-    _Atomic bool kicked;
+    _Atomic bool kicked;                    /* something wants its attention before it runs more of the program */
+    bool full;                              /* every register counts on the way out, not only those a call keeps */
+    /* ---- */
     int held;                               /* locks */
-    jmp_buf bad_address;
+    jmp_buf *bad_address;                   /* where to go on when memory of the program turns out not to be there */
+    int fault_sig, fault_code; uint64_t fault_at;
     k_process *proc;
     int tid;
     pthread_t host;
@@ -81,14 +84,12 @@ struct k_thread {
     _Atomic uint64_t blocked, pending;      /* signals: bit n-1 */
     uint64_t saved_mask; bool has_saved_mask;
     uint64_t alt_sp, alt_size; uint32_t alt_flags;
-    bool full;                              /* every register counts on the way out, not only those a call keeps */
     bool over;
     int64_t info[65][4];                    /* si_code and what follows, per signal */
     char name[16];
-    pthread_mutex_t m; pthread_cond_t c; bool woken;
+    pthread_mutex_t m; pthread_cond_t c; bool woken, asleep;      /* asleep: it touches no memory of the program until k_sleep returns */
     uint64_t token, first_token; bool own_token;
     struct k_binder_thread *binder;
-    int calls_out;
     uint64_t last_call;
     void *signal_stack;
     k_thread *next;                         /* of the same process */
@@ -213,8 +214,11 @@ struct k_process {
     k_thread *threads; int nthreads;
     _Atomic bool dying;
     _Atomic(k_thread *) freezer; int parked;      /* everybody but this thread stands still */
-    bool zombie, borrows, stopped;
+    bool zombie, released, stopped, replaced;       /* released: it no longer uses its parent's memory. replaced: it runs another program now */
+    bool kernel_only;
     int status;
+    int end_signal;                               /* what its parent gets when it ends */
+    int parent_dies;                              /* and it, when its parent ends */
     k_queue children, ended;
     char comm[16]; char *exe, *cmdline; size_t cmdline_len;
     char oom[8]; uint64_t started;
@@ -231,16 +235,21 @@ extern k_queue k_task_changed;
 k_process *k_process_find(int pid);         /* with k_tasks held */
 int64_t k_clone(k_thread *t);
 int64_t k_execve(const char *path, char *const *argv, char *const *envp);
-void k_exit_process(k_process *p, int status);
-int64_t k_wait(int pid, int *status, int options, void *info);
+void k_exit_process(k_process *p, int status);              /* with k_tasks held */
+typedef struct { int pid, uid, status; } k_ended;
+int64_t k_wait(int pid, int options, k_ended *out);
+int64_t k_exit_thread(int status);
+int k_task_id(void);
 int64_t k_kill(int pid, int tid, int sig, int code, uint64_t value);
 void k_signal_process(k_process *p, int sig, const int64_t info[4]);     /* with k_tasks held */
 void k_signal_thread(k_thread *t, int sig, const int64_t info[4]);
 void k_fault(k_thread *t, int sig, uint64_t address, int code);          /* the program did something it may not; its registers are in t->r */
 int64_t k_sigreturn(k_thread *t);
-void k_way_out(k_thread *t, int64_t result);                             /* signals, stopping, and the call's result */
-void k_after_interrupt(k_thread *t);
-void k_restart_check(void);
+int k_way_out(k_thread *t, bool call, int64_t result);                   /* signals, stopping, and the call's result; 1 if it is over */
+void k_park(k_thread *t);                                                 /* while somebody else has the process to itself */
+bool k_freeze(k_process *p);                                              /* everybody else stands still until k_thaw; false: we are to end */
+void k_thaw(k_process *p);
+void k_interrupt(k_thread *t);                                            /* look at yourself: kicks it, or wakes it */
 
 /* ---- the kinds of files there are ---- */
 int64_t k_pipe_call(uint64_t nr, const uint64_t *a, bool *mine);         /* pipe.c: pipes and local sockets */
@@ -263,7 +272,10 @@ void k_missing(const char *what, uint64_t a, uint64_t b);                /* once
 extern int k_verbose;
 
 /* ---- calls ---- */
-void k_syscall(k_thread *t);                /* from enter.S */
+int k_syscall(k_thread *t);                 /* from enter.S; 1 if the thread is over */
+int k_again(k_thread *t);
+extern char k_resume[], k_resume_end[], k_again_entry[];
+bool k_copy(void *to, const void *from, uint64_t n);         /* to or from a program; false if it is not there. Works with locks held */
 int64_t k_dispatch(k_thread *t);
 
 /* ---- the port: what differs between Apple systems and Linux ---- */

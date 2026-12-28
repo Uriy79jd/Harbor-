@@ -6,7 +6,8 @@ SYSTEM has system/, vendor/ and links.txt (system/get_system.sh). OUT gets:
     packN.dylib   the code of all programs and libraries, one after the other. A few large files instead of 3,300, because iOS checks and
                   opens each one. With --linux: plain files, to try the kernel on an ordinary Linux machine.
     data.bin      how each one's own data starts out
-    index         what is where, a line each:  P path pack code_at code_size data_at data_size span entry   or  L path target
+    index         what is where, a line each:  P path pack code_at code_size data_at data_size span entry   for a program,
+                  L path target   for a link,   F path size mode   for another file,   D path   for a folder
     files/        everything that is not a program, untouched
 """
 import hashlib
@@ -92,12 +93,13 @@ def main():
     source, out = args
     shutil.rmtree(out, ignore_errors=True)
     os.makedirs(f"{out}/files")
-    programs, others, seen = [], 0, {}
+    programs, index, others, seen = [], [], 0, {}
     for part in ("system", "vendor"):
         for folder, folders, names in os.walk(f"{source}/{part}"):
             folders.sort()
             rel = os.path.relpath(folder, source)
             os.makedirs(f"{out}/files/{rel}", exist_ok=True)
+            index.append(f"D /{rel}")
             for name in sorted(names):
                 full = f"{folder}/{name}"
                 if os.path.islink(full):
@@ -106,8 +108,10 @@ def main():
                     programs.append((f"/{rel}/{name}", full))
                 else:
                     shutil.copyfile(full, f"{out}/files/{rel}/{name}")
+                    info = os.stat(full)
+                    index.append(f"F /{rel}/{name} {info.st_size} {info.st_mode & 0o777:o}")
                     others += 1
-    index, pack, at, n, data_at = [], None, 0, 0, 0
+    pack, at, n, data_at = None, 0, 0, 0
 
     def finish():
         if pack and not linux:
@@ -139,10 +143,10 @@ def main():
             data_at += image.up(len(start))
         finish()
     with open(f"{source}/links.txt") as f:
-        index += ["L " + line.strip() for line in f if line.strip()]
+        links = ["L " + line.strip() for line in f if line.strip()]
     with open(f"{out}/index", "w") as f:
-        f.write("\n".join(index) + "\n")
-    print(f"{len(programs)} programs in {n + 1} packs, {others} other files, {len(index) - len(programs)} links")
+        f.write("\n".join(index + links) + "\n")
+    print(f"{len(programs)} programs in {n + 1} packs, {others} other files, {len(links)} links")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,81 @@
+/* The port to Linux: for trying the kernel on an ordinary machine. The phone uses port_apple.c. */
+#ifdef __linux__
+#define _GNU_SOURCE
+#include "kernel.h"
+#include <errno.h>
+#include <fcntl.h>
+#include <stdio.h>
+#include <sys/mman.h>
+#include <unistd.h>
+
+/* The first thing in our thread-local memory, 16 bytes from the thread register: where converted code looks (convert/image.py). */
+static __thread struct { uint64_t tls; void (*entry)(void); k_thread *thread; } slots __attribute__((tls_model("local-exec"), aligned(16)));
+static int packs[64];
+void k_port_signals(void);
+void k_port_signal_stack(k_thread *t);
+void k_port_signal_stack_end(k_thread *t);
+
+k_thread *k_self(void) { return slots.thread; }
+
+bool k_port_init(void) {
+    uint64_t base; __asm__("mrs %0, tpidr_el0" : "=r"(base));
+    if ((uint64_t)&slots != base + 16) { fprintf(stderr, "thread-local memory is laid out differently: %#lx\n", (uint64_t)&slots - base); return false; }
+    k_port_signals();
+    return true;
+}
+void k_port_thread_begin(k_thread *t) { k_port_signal_stack(t); slots.entry = k_entry; slots.thread = t; }
+void k_port_thread_end(k_thread *t) { slots.thread = NULL; k_port_signal_stack_end(t); }
+void k_port_set_tls(uint64_t v) { slots.tls = v; }
+uint64_t k_port_tls(void) { return slots.tls; }
+
+bool k_port_packs(const char *dir) {
+    for (int i = 0; i < 64; i++) {
+        char p[1200]; snprintf(p, sizeof p, "%s/pack%d.bin", dir, i);
+        if ((packs[i] = open(p, O_RDONLY | O_CLOEXEC)) < 0) return i > 0;
+    }
+    return true;
+}
+
+#define NEVER (MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE)
+void *k_port_reserve(uint64_t at, uint64_t len) {
+    if (at) {
+        void *p = mmap((void *)at, len, PROT_NONE, NEVER | MAP_FIXED_NOREPLACE, -1, 0);
+        if (p == MAP_FAILED) return NULL;
+        if ((uint64_t)p != at) { munmap(p, len); return NULL; }
+        return p;
+    }
+    char *p = mmap(NULL, len + PAGE, PROT_NONE, NEVER, -1, 0);
+    if (p == MAP_FAILED) return NULL;
+    char *q = (char *)UP(p);
+    if (q > p) munmap(p, (size_t)(q - p));
+    munmap(q + len, (size_t)(p + PAGE - q));
+    return q;
+}
+bool k_port_code(uint64_t at, int pack, uint64_t off, uint64_t len) {
+    return mmap((void *)at, len, PROT_READ | PROT_EXEC, MAP_PRIVATE | MAP_FIXED, packs[pack], (off_t)off) != MAP_FAILED;
+}
+void k_port_read_code(int pack, uint64_t off, void *to, uint64_t len) {
+    while (len) { ssize_t n = pread(packs[pack], to, len, (off_t)off); if (n <= 0) return; to = (char *)to + n, off += (uint64_t)n, len -= (uint64_t)n; }
+}
+int64_t k_port_shm_new(uint64_t size) {
+    int fd = memfd_create("harbor", MFD_CLOEXEC);
+    if (fd >= 0 && ftruncate(fd, (off_t)size)) { close(fd); return -1; }
+    return fd;
+}
+void k_port_shm_free(int64_t h) { close((int)h); }
+bool k_port_shm_map(int64_t h, uint64_t at, uint64_t len, uint64_t off, int prot) {
+    return mmap((void *)at, len, prot, MAP_SHARED | MAP_FIXED, (int)h, (off_t)off) != MAP_FAILED;
+}
+void *k_port_copy(uint64_t at, uint64_t len) {
+    char *p = mmap(NULL, len, PROT_READ | PROT_WRITE, NEVER, -1, 0);
+    if (p == MAP_FAILED) return NULL;
+    static const char zero[4096];
+    for (uint64_t i = 0; i < len; i += 4096) if (memcmp((char *)at + i, zero, 4096)) memcpy(p + i, (char *)at + i, 4096);
+    return p;
+}
+void k_port_copy_back(void *copy, uint64_t at, uint64_t len) {
+    for (uint64_t i = 0; i < len; i += 4096) if (memcmp((char *)at + i, (char *)copy + i, 4096)) memcpy((char *)at + i, (char *)copy + i, 4096);
+    munmap(copy, len);
+}
+uint64_t k_port_trim(uint64_t len) { return len; }
+#endif

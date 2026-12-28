@@ -1,0 +1,101 @@
+/* The port to iOS, and to macOS on the same processors, where it is tested. */
+#ifdef __APPLE__
+#include "kernel.h"
+#include <dlfcn.h>
+#include <errno.h>
+#include <mach/mach.h>
+#include <mach-o/dyld.h>
+#include <mach-o/loader.h>
+#include <stdio.h>
+#include <sys/mman.h>
+#include <unistd.h>
+
+/* On iOS these three are private; the plain ones do the same within one task. */
+#define ME mach_task_self()
+void k_port_signals(void);
+void k_port_signal_stack(k_thread *t);
+void k_port_signal_stack_end(k_thread *t);
+enum { TLS = 700, ENTRY, THREAD };
+static const char *packs[64];
+
+static inline uint64_t *slots(void) { uint64_t v; __asm__("mrs %0, tpidrro_el0" : "=r"(v)); return (uint64_t *)(v & ~7ull); }
+k_thread *k_self(void) { return (k_thread *)slots()[THREAD]; }
+
+bool k_port_init(void) {
+    /* Converted code reads three slots of a thread's keys directly. Make keys until those three are ours, and give the others back. */
+    pthread_key_t k, other[2048]; int n = 0, got = 0;
+    while (got < 3 && n < 2048 && !pthread_key_create(&k, NULL)) {
+        if (k >= TLS && k <= THREAD) got++; else other[n++] = k;
+        if (k > THREAD) break;
+    }
+    while (n) pthread_key_delete(other[--n]);
+    if (got < 3) { fprintf(stderr, "the thread slots are taken\n"); return false; }
+    pthread_setspecific(TLS, (void *)0x5150);
+    if (slots()[TLS] != 0x5150) { fprintf(stderr, "thread slots are somewhere else\n"); return false; }
+    pthread_setspecific(TLS, NULL);
+    k_port_signals();
+    return true;
+}
+void k_port_thread_begin(k_thread *t) {
+    k_port_signal_stack(t);
+    pthread_setspecific(TLS, NULL), pthread_setspecific(ENTRY, (void *)k_entry), pthread_setspecific(THREAD, t);
+}
+void k_port_thread_end(k_thread *t) {
+    pthread_setspecific(THREAD, NULL), pthread_setspecific(TLS, NULL);
+    k_port_signal_stack_end(t);
+}
+void k_port_set_tls(uint64_t v) { slots()[TLS] = v; }
+uint64_t k_port_tls(void) { return slots()[TLS]; }
+
+bool k_port_packs(const char *dir) {
+    for (int i = 0; i < 64; i++) {
+        char p[1200], end[64];
+        snprintf(p, sizeof p, "%s/pack%d.dylib", dir, i);
+        if (access(p, R_OK)) snprintf(p, sizeof p, "%s/pack%d.framework/pack%d", dir, i, i);
+        if (access(p, R_OK)) return i > 0;
+        if (!dlopen(p, RTLD_NOW | RTLD_LOCAL)) { fprintf(stderr, "%s\n", dlerror()); return false; }
+        snprintf(end, sizeof end, "/%s", strrchr(p, '/') + 1);
+        for (uint32_t k = _dyld_image_count(); k-- && !packs[i];) {
+            const char *name = _dyld_get_image_name(k);
+            size_t a = name ? strlen(name) : 0, b = strlen(end);
+            if (a > b && !strcmp(name + a - b, end)) packs[i] = (const char *)_dyld_get_image_header(k) + PAGE;
+        }
+        if (!packs[i]) return false;
+    }
+    return true;
+}
+
+void *k_port_reserve(uint64_t at, uint64_t len) {
+    vm_address_t a = at;
+    if (vm_allocate(ME, &a, len, at ? VM_FLAGS_FIXED : VM_FLAGS_ANYWHERE)) return NULL;
+    vm_protect(ME, a, len, FALSE, VM_PROT_NONE);
+    return (void *)a;
+}
+static bool share(uint64_t at, const void *from, uint64_t len, boolean_t copy) {
+    vm_address_t a = at; vm_prot_t now, most;
+    return !vm_remap(ME, &a, len, 0, VM_FLAGS_FIXED | VM_FLAGS_OVERWRITE, ME, (vm_address_t)from, copy, &now, &most, VM_INHERIT_NONE);
+}
+bool k_port_code(uint64_t at, int pack, uint64_t off, uint64_t len) { return share(at, packs[pack] + off, len, FALSE); }
+void k_port_read_code(int pack, uint64_t off, void *to, uint64_t len) { memcpy(to, packs[pack] + off, len); }
+
+int64_t k_port_shm_new(uint64_t size) {
+    mach_port_t h = MACH_PORT_NULL; memory_object_size_t n = size;
+    if (mach_make_memory_entry_64(ME, &n, 0, MAP_MEM_NAMED_CREATE | VM_PROT_READ | VM_PROT_WRITE, &h, MACH_PORT_NULL)) return -1;
+    return h;
+}
+void k_port_shm_free(int64_t h) { mach_port_deallocate(ME, (mach_port_t)h); }
+bool k_port_shm_map(int64_t h, uint64_t at, uint64_t len, uint64_t off, int prot) {
+    vm_address_t a = at;
+    return !vm_map(ME, &a, len, 0, VM_FLAGS_FIXED | VM_FLAGS_OVERWRITE, (mach_port_t)h, off, FALSE, prot, VM_PROT_READ | VM_PROT_WRITE, VM_INHERIT_NONE);
+}
+void *k_port_copy(uint64_t at, uint64_t len) {
+    vm_address_t a = 0; vm_prot_t now, most;
+    if (vm_remap(ME, &a, len, 0, VM_FLAGS_ANYWHERE, ME, at, TRUE, &now, &most, VM_INHERIT_NONE)) return NULL;
+    return (void *)a;
+}
+void k_port_copy_back(void *copy, uint64_t at, uint64_t len) {
+    if (!share(at, copy, len, TRUE)) memcpy((void *)at, copy, len);
+    vm_deallocate(ME, (vm_address_t)copy, len);
+}
+uint64_t k_port_trim(uint64_t len) { return len; }
+#endif
