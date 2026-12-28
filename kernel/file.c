@@ -1,5 +1,4 @@
 /* Open files: the table each process has of them, and the calls that work on any kind. */
-#define _GNU_SOURCE
 #include "kernel.h"
 #include <errno.h>
 #include <fcntl.h>

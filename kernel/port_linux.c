@@ -1,6 +1,5 @@
 /* The port to Linux: for trying the kernel on an ordinary machine. The phone uses port_apple.c. */
 #ifdef __linux__
-#define _GNU_SOURCE
 #include "kernel.h"
 #include <errno.h>
 #include <fcntl.h>

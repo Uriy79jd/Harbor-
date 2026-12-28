@@ -3,7 +3,6 @@
  *   /proc, /sys, devices       made up on the spot (proc_fs.c, dev.c)
  *   what programs wrote        a file of the app below k_root. Its owner, mode and kind as OpenHarmony means them are in an attribute of it
  *   the system as delivered    never changes; its names are all in memory, its files below k_system, its programs in the packs */
-#define _GNU_SOURCE
 #include "kernel.h"
 #include <dirent.h>
 #include <errno.h>
@@ -944,4 +943,12 @@ bool k_files_init(const char *system, const char *root) {
     static const char *const gone[] = { "/.mounts", "/dev", "/mnt", "/run", "/tmp", "/storage", "/config", "/var" };
     for (size_t i = 0; i < LEN(gone); i++) { snprintf(p, sizeof p, "%s%s", k_root, gone[i]); clear(p); }
     return find("/system/bin/init") != NULL;
+}
+
+int64_t k_real_name(uint64_t path, char real[NAME]) {
+    k_place p;
+    int64_t r = at_place(-100, path, 0, true, &p);
+    if (r < 0 || !p.kind) return r < 0 ? r : -L_ENOENT;
+    strcpy(real, p.real);
+    return 0;
 }

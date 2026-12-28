@@ -1,6 +1,5 @@
 /* Memory of programs. All of them share the app's one address space, so an address is good for every program; what belongs to whom is only
  * written down here, to give it back at the end and to answer /proc/self/maps. */
-#define _GNU_SOURCE
 #include "kernel.h"
 #include <errno.h>
 #include <fcntl.h>
@@ -317,6 +316,22 @@ int64_t k_load(k_memory *m, const k_program *g) {
     if (g->span > g->code_size) note(m, (k_region){ .at = at + g->code_size, .len = g->span - g->code_size, .off = g->code_size, .prot = 3, .obj = g, .name = strdup(g->path) });
     unlock(&m->l);
     return (int64_t)at;
+}
+
+int64_t k_madvise(uint64_t at, uint64_t len, int what) {
+    if (what != 4) return 0;                /* advice, except this one: "gone, and zero when I look again" */
+    k_memory *m = PROC->mem;
+    uint64_t a = UP(at), b = DOWN(at + len);
+    if (a > at) { k_region r; if (k_region_find(m, at, &r) && (r.prot & 3) == 3 && !r.obj) memset((void *)at, 0, MIN(a, at + len) - at); }
+    lock(&m->l);
+    for (int i = first_after(m, a); i < m->n && m->r[i].at < b; i++) {
+        k_region *r = &m->r[i];
+        if (r->obj || (r->name && *r->name == '/')) continue;
+        uint64_t x = MAX(a, r->at), y = MIN(b, r->at + r->len);
+        zero(x, y - x, (int)(r->prot & 3));
+    }
+    unlock(&m->l);
+    return 0;
 }
 
 /* ---- shared memory: ashmem, memfd, dma-buf ---- */
