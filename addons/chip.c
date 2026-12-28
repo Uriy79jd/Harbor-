@@ -8,12 +8,19 @@ enum { CHANNEL_OPEN = 2, CHANNEL_CLOSE, INIT, IDLE_TIME, O_RDWR = 2, O_CLOEXEC =
 
 int open(const char *path, int flags, ...);
 int close(int fd);
+int usleep(unsigned us);
+int pthread_create(unsigned long *t, const void *how, void *(*run)(void *), void *with);
+int pthread_detach(unsigned long t);
 
 static const callbacks *system_;
 static int fd = -1;
+static _Atomic unsigned long opened;        /* goes up with every opening and closing */
 
 static int init(const callbacks *c, unsigned char *address) { system_ = c; return 0; }
-static void channel_close(void) { if (fd >= 0) close(fd); fd = -1; }
+static void channel_close(void) { opened++; if (fd >= 0) close(fd); fd = -1; }
+/* The system sets an alarm of five seconds only after it has asked for this, and stops it when it hears "ready": told at once, it would
+   end its Bluetooth service five seconds later. */
+static void *start(void *when) { usleep(500000); if (opened == (unsigned long)when) system_->ready(0); return NULL; }
 static int op(int what, void *p) {
     switch (what) {
     case CHANNEL_OPEN:
@@ -22,7 +29,7 @@ static int op(int what, void *p) {
         *(int *)p = fd;
         return fd >= 0 ? 1 : -1;
     case CHANNEL_CLOSE: channel_close(); break;
-    case INIT: system_->ready(0); break;
+    case INIT: { unsigned long t; if (pthread_create(&t, NULL, start, (void *)opened)) return -1; pthread_detach(t); break; }
     case IDLE_TIME: *(uint32_t *)p = 60000; break;          /* it never sleeps */
     }
     return 0;

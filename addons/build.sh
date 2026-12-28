@@ -4,7 +4,7 @@ set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); to=$1/system/lib64 vendor=$1/vendor/lib64
 [ -d "$to/appspawn/common" ] || { echo "no appspawn there"; exit 1; }
 library() {     # SOURCE FILE
-    aarch64-linux-gnu-gcc -O2 -fPIC -shared -nostdlib -ffixed-x18 -fno-stack-protector -Wall -Wl,--hash-style=both -Wl,-z,max-page-size=65536 \
+    aarch64-linux-gnu-gcc -O2 -fPIC -shared -nostdlib -ffixed-x18 -mno-outline-atomics -fno-stack-protector -Wall -Wl,--hash-style=both -Wl,-z,max-page-size=65536 \
         -Wl,-soname,"$(basename "$2")" -o "$2" "$here/$1"
 }
 library coldstart.c "$to/appspawn/common/libharbor_coldstart.z.so"
