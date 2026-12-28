@@ -295,7 +295,8 @@ static int64_t pcm_work(k_file *f, uint32_t nr, uint64_t *b) {
 static int64_t call(k_file *f, uint64_t cmd, uint64_t arg, char kind, int64_t (*work)(k_file *, uint32_t, uint64_t *)) {
     uint64_t b[160] = { 0 }; uint64_t n = cmd >> 16 & 0x3FFF; uint32_t way = cmd >> 30 & 3;
     if ((char)(cmd >> 8) != kind || n > sizeof b) return -L_ENOTTY;
-    if (n && !k_copy(b, (void *)arg, n)) return -L_EFAULT;      /* also where only an answer is expected: one of them says there where it was */
+    if (kind == 'A' && (cmd & 0xFF) == 0x45) b[0] = (uint32_t)arg;          /* a pause: the value itself, not where it is */
+    else if (n && !k_copy(b, (void *)arg, n)) return -L_EFAULT;      /* also where only an answer is expected: one of them says there where it was */
     int64_t r = work(f, cmd & 0xFF, b);
     if (r >= 0 && (way & 2) && !k_copy((void *)arg, b, n)) return -L_EFAULT;
     if (kind == 'A' && (cmd & 0xFF) == 0x50 && r >= 0 && !k_copy((void *)arg, b, 8)) return -L_EFAULT;
