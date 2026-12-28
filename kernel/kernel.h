@@ -300,6 +300,8 @@ void *k_shm_surface(k_file *f);                                          /* its 
 int64_t k_input_open(int which, k_file **out);                           /* input.c */
 bool k_camera_there(void);                                               /* camera.c */
 int64_t k_camera_open(int which, k_file **out);
+bool k_bluetooth_there(void);                                            /* bluetooth.c */
+int64_t k_bluetooth_open(k_file **out);
 void k_input_size(int width, int height);
 int64_t k_drm_open(int minor, k_file **out);                                        /* display.c */
 void k_drawn(uint64_t from, uint64_t to);            /* how long the GPU took for a picture */

@@ -1,0 +1,42 @@
+"""The image's service for USB cameras tells apps that every camera is at the back and that its sensor stands upright. Those of a phone do not: apps
+expect the sensor turned by 90 degrees, as in any phone, and one of the two cameras at the front. This sets both properties in the library.
+cameras.py LIBRARY OUT"""
+import struct
+import sys
+
+CHANGES = {
+    # AddDefaultCameraPosition: from the number of cameras known so far, the first is at the back (1) and the second at the front (0). The room for it
+    # comes from the check of the return address, which is left out.
+    0x1685c: ((0x9000008f, 0xf94759ef, 0xca1d01ef, 0xca1e01ef),
+              (0xa945240f,                                  # ldp x15, x9, [x0, #0x50]: where the list begins and ends
+               0xcb0f012f,                                  # sub x15, x9, x15
+               0xf100a1ff,                                  # cmp x15, #40, the size of one
+               0xd503201f)),                                # nop
+    0x168a8: ((0x52800034,), (0x1a9f17f4,)),                # cset w20, eq
+    0x1693c: ((0xb400004f,), (0x14000002,)),                # b, over the check
+    # AddDefaultSensorOrientation: 90 instead of 0, by a way round through the room of the same check.
+    0x16e4c: ((0xb800441f,), (0x1400001c,)),                # b to the mov below
+    0x16eb8: ((0x90000089, 0xf9475929, 0xca1d0129, 0xca1e0129),
+              (0xd65f03c0,                                  # ret
+               0x52800b48,                                  # mov w8, #90
+               0xb8004408,                                  # str w8, [x0], #4
+               0x17ffffe3)),                               # b back
+}
+
+
+def main(library, out):
+    data = bytearray(open(library, "rb").read())
+    head = struct.unpack_from("<Q", data, 32)[0]
+    size, count = struct.unpack_from("<HH", data, 54)
+    parts = [struct.unpack_from("<IIQQQQ", data, head + i * size) for i in range(count)]
+    for at, (old, new) in CHANGES.items():
+        place = next(at - p[3] + p[2] for p in parts if p[0] == 1 and p[3] <= at < p[3] + p[5])
+        if struct.unpack_from(f"<{len(old)}I", data, place) != old:
+            raise SystemExit(f"{library}: not the library this was made for, at {at:x}")
+        struct.pack_into(f"<{len(new)}I", data, place, *new)
+    with open(out, "wb") as f:
+        f.write(data)
+
+
+if __name__ == "__main__":
+    main(*sys.argv[1:])

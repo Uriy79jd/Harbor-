@@ -24,7 +24,7 @@ static void save_picture(const char *path) {
     harbor_frame_put(&f);
 }
 
-/* A camera that sees a circle, an arrow that points up, and a line that moves; the front one sees it dark. */
+/* A camera that sees a circle, an arrow that points up with a spot to its right, and a line that moves; the front one sees it dark. */
 static struct { volatile int w, h, fps; bool runs; } film[2];
 static void *film_it(void *arg) {
     int which = (int)(size_t)arg;
@@ -34,8 +34,8 @@ static void *film_it(void *arg) {
         uint8_t *y = malloc((size_t)(w * h * 3 / 2)), *uv = y + w * h; int m = w < h ? w : h;
         memset(uv, 128, (size_t)(w * h / 2));
         for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) {
-            int dx = i - w / 2, dy = j - h / 2, d = dx * dx + dy * dy, up = dy + m / 4;
-            bool ring = d > m * m * 4 / 25 && d < m * m * 5 / 25, arrow = (up > 0 && up < m / 5 && abs(dx) < up) || (up >= m / 5 && up < m / 2 && abs(dx) < m / 20);
+            int dx = h / 2 - j, dy = i - w / 2, d = dx * dx + dy * dy, up = dy + m / 4;
+            bool ring = d > m * m * 4 / 25 && d < m * m * 5 / 25, arrow = (up > 0 && up < m / 5 && abs(dx) < up) || (up >= m / 5 && up < m / 2 && abs(dx) < m / 20) || (abs(dy) < m / 20 && dx > m / 4 && dx < m / 3);
             y[j * w + i] = ring || arrow ? 230 : i / 8 == n % (w / 8) ? 16 : which ? 60 : 120;
             if (arrow) uv[j / 2 * w + (i & ~1) + 1] = 220;
         }
@@ -50,6 +50,23 @@ static void camera_switch(int which, int w, int h, int fps) {
     film[which].h = h, film[which].fps = fps, film[which].w = w;
     if (!film[which].runs) { pthread_t t; film[which].runs = true; pthread_create(&t, NULL, film_it, (void *)(size_t)which); pthread_detach(t); }
 }
+
+/* A Bluetooth device that measures a heart; it answers at once. */
+static const uint8_t heart[6] = { 0x11, 0x22, 0x33, 0x44, 0x55, 0xC6 };
+static volatile bool looks, tells;
+#define UUID(v) { 0xFB, 0x34, 0x9B, 0x5F, 0x80, 0, 0, 0x80, 0, 0x10, 0, 0, (v) & 0xFF, (v) >> 8, 0, 0 }
+static const harbor_gatt offers[] = { { 1, 0, UUID(0x1800) }, { 2, 2, UUID(0x2A00) }, { 1, 0, UUID(0x180D) }, { 2, 0x10, UUID(0x2A37) }, { 3, 0, UUID(0x2902) }, { 2, 8, UUID(0x2A39) } };
+static void *beat(void *arg) {
+    static const uint8_t ad[] = { 2, 1, 6, 3, 2, 0x0D, 0x18, 11, 9, 'T', 'e', 's', 't', ' ', 'h', 'e', 'a', 'r', 't' };
+    for (uint8_t v[2] = { 0, 60 };; usleep(300000)) { if (looks) harbor_radio_seen(heart, true, -50, ad, sizeof ad); if (tells) v[1]++, harbor_radio_news(heart, 3, v, 2); }
+    return NULL;
+}
+static void radio_scan(bool on) { static bool runs; printf("==== radio: looking %d\n", on); looks = on; if (!runs) { pthread_t t; runs = true; pthread_create(&t, NULL, beat, NULL); pthread_detach(t); } }
+static void radio_connect(const uint8_t a[6]) { printf("==== radio: connect\n"); if (memcmp(a, heart, 6)) harbor_radio_gone(a); else harbor_radio_connected(a, offers, 6); }
+static void radio_disconnect(const uint8_t a[6]) { printf("==== radio: disconnect\n"); tells = false; }
+static void radio_read(const uint8_t a[6], int e) { printf("==== radio: read %d\n", e); harbor_radio_answer(a, e, e == 1 ? 0 : 2, (const uint8_t *)"Test heart", 10); }
+static void radio_write(const uint8_t a[6], int e, const uint8_t *d, size_t n, bool answer) { printf("==== radio: write %d, %zu bytes, first %d\n", e, n, n ? *d : -1); if (answer) harbor_radio_answer(a, e, 0, NULL, 0); }
+static void radio_notify(const uint8_t a[6], int e, bool on) { printf("==== radio: notify %d %d\n", e, on); tells = on; harbor_radio_answer(a, e, 0, NULL, 0); }
 
 /* A hand from outside: while the system runs, a file named by HARBOR_HAND can say what to do, a line each: "drag X Y X2 Y2 MS", "button CODE",
  * "picture", "list", or "run PROGRAM ARGUMENTS". It is removed once it is read. */
@@ -89,6 +106,8 @@ int main(int argc, char **argv) {
         int w, h;
         if (getenv("HARBOR_SCREEN") && sscanf(getenv("HARBOR_SCREEN"), "%dx%d", &w, &h) == 2) harbor_screen(w, h, 60);
         if (getenv("HARBOR_CAMERA")) harbor_cameras(camera_switch);
+        static const harbor_radio radio = { radio_scan, radio_connect, radio_disconnect, radio_read, radio_write, radio_notify };
+        if (getenv("HARBOR_BLUETOOTH")) harbor_bluetooth(&radio);
         const char *first[] = { "/system/bin/toybox", "uname", "-a", NULL };       /* as the app does */
         int pid = harbor_start(first[0], first, why, sizeof why);
         printf("==== the first program ended with %d\n", pid < 0 ? pid : harbor_wait(pid, 20000));

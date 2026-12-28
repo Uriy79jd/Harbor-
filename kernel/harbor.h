@@ -39,10 +39,27 @@ void harbor_drawing(double of[3]);           /* of the last pictures: millisecon
 void harbor_touch(int finger, int phase, int x, int y);     /* 0 down, 1 moved, 2 up */
 void harbor_button(int code, bool pressed);                 /* 114 volume down, 115 volume up, 116 power, 158 back, 172 home, 640 recent apps */
 /* The cameras: 0 at the back, 1 at the front. Before booting, say how to turn one on, with the size and pictures a second that are wanted, or off
- * (width 0); without this there are none. Then give pictures, upright: brightness, and colour (blue, red) for each 2 by 2 pixels. Any size does. */
+ * (width 0); without this there are none. Then give pictures as the sensor of a phone held upright sees them, the top at the left: brightness, and colour (blue, red) for each 2 by 2 pixels. Any size does. */
 typedef void (*harbor_camera_switch)(int which, int width, int height, int fps);
 void harbor_cameras(harbor_camera_switch f);
 void harbor_camera_picture(int which, const uint8_t *y, size_t y_stride, const uint8_t *uv, size_t uv_stride, int width, int height);
+/* Bluetooth, as far as iOS lets an app use it: low-energy devices, each with an address that we give it. Before booting, say how to use it; without
+ * this there is none. What is asked is answered with the functions below, from any thread, also at once. */
+typedef struct { uint8_t kind, properties, uuid[16]; } harbor_gatt;      /* what a device offers, in order: 1 service, 2 characteristic, 3 descriptor; the identifier begins with its last byte */
+typedef struct {
+    void (*scan)(bool on);
+    void (*connect)(const uint8_t address[6]);              /* and find out what it offers */
+    void (*disconnect)(const uint8_t address[6]);           /* or stop trying to connect */
+    void (*read)(const uint8_t address[6], int entry);
+    void (*write)(const uint8_t address[6], int entry, const uint8_t *data, size_t n, bool answer);
+    void (*notify)(const uint8_t address[6], int entry, bool on);
+} harbor_radio;
+void harbor_bluetooth(const harbor_radio *r);
+void harbor_radio_seen(const uint8_t address[6], bool connectable, int rssi, const uint8_t *advertisement, size_t n);       /* at most 31 bytes */
+void harbor_radio_connected(const uint8_t address[6], const harbor_gatt *offers, int n);
+void harbor_radio_gone(const uint8_t address[6]);           /* or it could not be connected */
+void harbor_radio_answer(const uint8_t address[6], int entry, int error, const uint8_t *data, size_t n);       /* to read, write and notify; error: 0, or of the ATT protocol */
+void harbor_radio_news(const uint8_t address[6], int entry, const uint8_t *data, size_t n);
 #ifdef __cplusplus
 }
 #endif

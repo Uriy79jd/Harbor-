@@ -40,13 +40,14 @@ static NSString *start(int which, int width, int height, int fps) {
     out.videoSettings = @{ (id)kCVPixelBufferPixelFormatTypeKey: @(kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange) };
     out.alwaysDiscardsLateVideoFrames = YES;
     [s beginConfiguration];
-    AVCaptureSessionPreset wish = MAX(width, height) > 640 ? AVCaptureSessionPreset1280x720 : AVCaptureSessionPreset640x480;
+    AVCaptureSessionPreset wish = height > 720 ? AVCaptureSessionPreset1920x1080 : height > 480 ? AVCaptureSessionPreset1280x720 : AVCaptureSessionPreset640x480;
     if ([s canSetSessionPreset:wish]) s.sessionPreset = wish;
     if (![s canAddInput:in] || ![s canAddOutput:out]) { [s commitConfiguration]; return @"iOS does not let it film"; }
     [s addInput:in], [s addOutput:out];
     AVCaptureConnection *c = [out connectionWithMediaType:AVMediaTypeVideo];
-    if (@available(iOS 17, *)) { if ([c isVideoRotationAngleSupported:90]) c.videoRotationAngle = 90; }
-    else if (c.isVideoOrientationSupported) c.videoOrientation = AVCaptureVideoOrientationPortrait;
+    if (@available(iOS 17, *)) { if ([c isVideoRotationAngleSupported:0]) c.videoRotationAngle = 0; }        /* as the sensor sees it */
+    else if (c.isVideoOrientationSupported) c.videoOrientation = AVCaptureVideoOrientationLandscapeRight;
+    if (c.isVideoMirroringSupported) c.automaticallyAdjustsVideoMirroring = NO, c.videoMirrored = NO;
     [s commitConfiguration];
     for (AVFrameRateRange *r in d.activeFormat.videoSupportedFrameRateRanges) if (fps >= r.minFrameRate && fps <= r.maxFrameRate && [d lockForConfiguration:nil]) {
         d.activeVideoMinFrameDuration = d.activeVideoMaxFrameDuration = CMTimeMake(1, fps);

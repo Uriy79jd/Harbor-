@@ -1,5 +1,5 @@
 /* The cameras: /dev/video0 and video1, as cameras at a USB port look to programs. The system's own service for USB cameras drives them. What they see
- * comes from the app, upright, and only while a program films. */
+ * comes from the app, turned as the sensor of a phone is (system/cameras.py), and only while a program films. */
 #include "kernel.h"
 #include "harbor.h"
 #include <stdlib.h>
@@ -18,7 +18,7 @@ static struct { opened *films; } cameras[CAMERAS];
 static harbor_camera_switch turn;
 static k_lock l = K_LOCK_INIT;              /* over cameras and what is opened */
 static k_lock turning = K_LOCK_INIT;        /* over calls to the app, so that they come in order */
-static const struct { int w, h; } sizes[] = { { 640, 480 }, { 1280, 720 }, { 480, 640 }, { 720, 1280 } };
+static const struct { int w, h; } sizes[] = { { 640, 480 }, { 1440, 1080 }, { 1280, 720 }, { 1920, 1080 } };
 static const int rates[] = { 30, 15 };
 static const char *const names[] = { "Back camera", "Front camera" };
 
