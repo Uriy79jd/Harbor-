@@ -391,7 +391,7 @@ static void drop(Rect r, const char *label, float k)
 
 void keyboard_for(Field *f, int k, const char *enter) { asked = f; asked_kind = k; asked_enter = enter; }
 bool keyboard_entered() { bool e = entered; entered = false; return e; }
-float keyboard_top() { return H - up.value * (H - nav_top + 270); }
+float keyboard_top() { return H - up.value * (H - nav_top + 298); }
 bool keyboard_hide() { if (!asked && !field) return false; hidden = true; return up.target > .5f; }
 void keyboard_show() { hidden = false; }
 void keyboard_forget() { nknown = 0; known_changed = false; nrecent = 0; undone[0] = 0; }
@@ -399,7 +399,7 @@ void keyboard_forget() { nknown = 0; known_changed = false; nrecent = 0; undone[
 static void letters_layer(float y, float wide, float left, const Look &l)
 {
     static const char *const rows[3][3] = { { "qwertyuiop", "asdfghjkl", "zxcvbnm" }, { "1234567890", "-/:;()$&@\"", ".,?!'" }, { "[]{}#%^*+=", "_\\|~<>`@&\"", ".,?!'" } };
-    float gap = 6, one = (wide - gap * 9) / 10, tall = 43, step = 54;
+    float gap = 6, one = (wide - gap * 9) / 10, tall = 49, step = 60;
     static char label[40][2];
     int id = 0, down = -1;
     Rect at[40];
@@ -435,7 +435,7 @@ static void letters_layer(float y, float wide, float left, const Look &l)
 static void faces_layer(float y, float wide, float left, const Look &l)
 {
     load_recent();
-    float tall = 54 * 3, cell = wide / 8;
+    float tall = 60 * 3, cell = wide / 8;
     Rect view = { 0, y - 4, W, tall };
     State was = now;
     now.clip = { now.ox + view.x, now.oy + view.y, view.w, view.h };
@@ -466,17 +466,17 @@ static void faces_layer(float y, float wide, float left, const Look &l)
     now = was;
     if (hit[0]) { field_insert(*field, hit); use_face(hit); buzz("light"); }
     /* The groups, each by its first face. */
-    float y3 = y + 54 * 2 + 58, w = (wide - 2 * 52 - 12) / (float)(emoji_ngroups + 1);
+    float y3 = y + 60 * 3 + 4, w = (wide - 2 * 52 - 12) / (float)(emoji_ngroups + 1);
     p = emoji_all;
     for (int g = 0; g <= emoji_ngroups; g++) {
         float x = left + 58 + w * (float)g;
-        if (g == chosen) box({ x + w / 2 - 16, y3 + 5, 32, 32 }, 16, l.dim);
-        if (!g) symbol(sym_clock, { x + w / 2, y3 + 21 }, 20, l.quiet);
-        else { char one[8]; const char *q = p; next(q); memcpy(one, p, (size_t)(q - p)); one[q - p] = 0; text(Regular, 18, x + w / 2 - 11, y3 + 27, with(l.text, g == chosen ? 1 : .62f), one); for (int i = 0; i < emoji_groups[g - 1]; i++) next(p); }
-        if (button(KEY(key_group + g), { x, y3, w, 43 })) { face_scroll.y = fminf(group_y[g], face_scroll.most); face_scroll.v = 0; }
+        if (g == chosen) box({ x + w / 2 - 16, y3 + 8, 32, 32 }, 16, l.dim);
+        if (!g) symbol(sym_clock, { x + w / 2, y3 + 24 }, 20, l.quiet);
+        else { char one[8]; const char *q = p; next(q); memcpy(one, p, (size_t)(q - p)); one[q - p] = 0; text(Regular, 18, x + w / 2 - 11, y3 + 30, with(l.text, g == chosen ? 1 : .62f), one); for (int i = 0; i < emoji_groups[g - 1]; i++) next(p); }
+        if (button(KEY(key_group + g), { x, y3, w, 49 })) { face_scroll.y = fminf(group_y[g], face_scroll.most); face_scroll.v = 0; }
     }
-    if (key(key_layer, { left, y3, 52, 43 }, "abc", sym_dot, l, true, false, 16)) { layer = 0; after_change(); }
-    if (key(key_erase, { left + wide - 52, y3, 52, 43 }, nullptr, sym_erase, l, true)) { rub_out(); buzz("light"); }
+    if (key(key_layer, { left, y3, 52, 49 }, "abc", sym_dot, l, true, false, 16)) { layer = 0; after_change(); }
+    if (key(key_erase, { left + wide - 52, y3, 52, 49 }, nullptr, sym_erase, l, true)) { rub_out(); buzz("light"); }
 }
 
 bool keyboard_draw()
@@ -543,12 +543,12 @@ bool keyboard_draw()
     if (layer == 3) faces_layer(y, wide, left, l);
     else {
         letters_layer(y, wide, left, l);
-        float y3 = y + 54 * 3, a = 46, gap = 6, e = 92;
-        if (key(key_layer, { left, y3, a, 43 }, layer ? "abc" : "123", sym_dot, l, true, false, 16)) { layer = layer ? 0 : 1; after_change(); }
-        if (key(key_emoji, { left + a + gap, y3, a, 43 }, nullptr, sym_smile, l, true)) { layer = 3; face_scroll = Scroll(); }
-        if (key(key_space, { left + 2 * (a + gap), y3, wide - 2 * (a + gap) - e - gap, 43 }, "space", sym_dot, l, false, false, 16)) type(" ");
+        float y3 = y + 60 * 3, a = 46, gap = 6, e = 92;
+        if (key(key_layer, { left, y3, a, 49 }, layer ? "abc" : "123", sym_dot, l, true, false, 16)) { layer = layer ? 0 : 1; after_change(); }
+        if (key(key_emoji, { left + a + gap, y3, a, 49 }, nullptr, sym_smile, l, true)) { layer = 3; face_scroll = Scroll(); }
+        if (key(key_space, { left + 2 * (a + gap), y3, wide - 2 * (a + gap) - e - gap, 49 }, "space", sym_dot, l, false, false, 16)) type(" ");
         bool lines = kind == type_text;
-        if (key(key_enter, { left + wide - e, y3, e, 43 }, lines ? nullptr : enter_word, sym_enter, l, true, !lines, 16)) { if (lines) type("\n"); else { if (kind == type_line) finish_word(); entered = true; } buzz("light"); }
+        if (key(key_enter, { left + wide - e, y3, e, 49 }, lines ? nullptr : enter_word, sym_enter, l, true, !lines, 16)) { if (lines) type("\n"); else { if (kind == type_line) finish_word(); entered = true; } buzz("light"); }
     }
     now = was;
     return true;
