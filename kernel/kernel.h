@@ -172,6 +172,7 @@ int64_t k_munmap(k_memory *m, uint64_t at, uint64_t len);
 int64_t k_mprotect(uint64_t at, uint64_t len, uint64_t prot);
 int64_t k_mremap(uint64_t at, uint64_t old, uint64_t len, uint64_t flags, uint64_t to);
 bool k_region_find(k_memory *m, uint64_t at, k_region *out);
+void k_region_add(k_memory *m, uint64_t at, uint64_t len, int prot, const char *name);
 void k_region_name(uint64_t at, uint64_t len, const char *name);
 int64_t k_load(k_memory *m, const k_program *p);             /* a whole program at a new place: its address */
 k_file *k_shm_new(const char *name, uint64_t size);

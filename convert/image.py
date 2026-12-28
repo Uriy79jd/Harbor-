@@ -167,7 +167,8 @@ class Image:
         self.code()                                         # what is added does not depend on how far data moves, except for two kinds
         far = up(self.added_at + 4 * len(self.added), 16)
         self.table_at = far
-        self.code_size = up(far + 24 * len(table) + 16)
+        self.sections_at = far + 24 * len(table)            # the linker looks for the names' table in the list of sections
+        self.code_size = up(self.sections_at + 128)
         self.shift = self.code_size - self.d0
         mem = self.mem = bytearray(self.old)
         for at, make in self.patches.items():
@@ -186,6 +187,9 @@ class Image:
         tail = bytearray(self.code_size - self.code_end)
         tail[self.added_at - self.code_end:self.added_at - self.code_end + len(added)] = added
         tail[far - self.code_end:far - self.code_end + len(packed)] = packed
+        if 5 in self.dyn:
+            names = self.moved(self.dyn[5])
+            struct.pack_into("<IIQQQQIIQQ", tail, self.sections_at + 64 - self.code_end, 0, 3, 2, names, names, self.dyn.get(10, 0), 0, 0, 1, 0)
         self.code_bytes = bytes(mem[:self.code_end]) + bytes(tail)
         self.data_bytes = bytes(mem[self.d0:self.d1_file])
         self.span = up(self.code_size + self.d1 - self.d0)
@@ -451,5 +455,5 @@ class Image:
         out += [[0] * 8] * (len(self.ph) - len(out))
         for i, p in enumerate(out):
             struct.pack_into("<IIQQQQQQ", self.mem, 64 + 56 * i, *p)
-        struct.pack_into("<Q", self.mem, 40, 0)             # no section table
-        struct.pack_into("<HH", self.mem, 60, 0, 0)
+        struct.pack_into("<Q", self.mem, 40, self.sections_at)
+        struct.pack_into("<HHH", self.mem, 58, 64, 2, 0)

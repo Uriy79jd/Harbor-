@@ -73,8 +73,14 @@ bool k_region_find(k_memory *m, uint64_t at, k_region *out) {
     unlock(&m->l);
     return ok;
 }
+void k_region_add(k_memory *m, uint64_t at, uint64_t len, int prot, const char *name) {
+    lock(&m->l);
+    note(m, (k_region){ .at = at, .len = len, .prot = (uint32_t)prot, .name = strdup(name) });
+    unlock(&m->l);
+}
 void k_region_name(uint64_t at, uint64_t len, const char *name) {
     k_memory *m = PROC->mem;
+    len = UP(at + len) - DOWN(at), at = DOWN(at);
     lock(&m->l);
     int i = first_after(m, at);
     if (i < m->n && m->r[i].at < at) { k_region w = m->r[i]; m->r[i] = part(&w, w.at, at - w.at); insert(m, i + 1, part(&w, at, w.at + w.len - at)); drop(&w); i++; }

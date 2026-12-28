@@ -7,6 +7,7 @@
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <limits.h>
 #include <stdio.h>
 #include <sys/stat.h>
 #include <sys/statvfs.h>
@@ -912,7 +913,9 @@ static void clear(const char *path) {       /* what a restart of a real device c
 
 bool k_files_init(const char *system, const char *root) {
     snprintf(k_system, sizeof k_system, "%s", system);
-    if (!realpath(root, k_root)) return false;
+    char full[PATH_MAX];
+    if (!realpath(root, full) || strlen(full) >= sizeof k_root) return false;
+    strcpy(k_root, full);
     char p[NAME * 2], line[4096];
     snprintf(p, sizeof p, "%s/data.bin", k_system);
     if ((k_data_file = open(p, O_RDONLY | O_CLOEXEC)) < 0) return false;

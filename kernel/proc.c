@@ -510,8 +510,7 @@ int64_t k_execve(const char *path, char *const *argv, char *const *envp) {
         return 0;
     }
     p->mem = m;
-    k_mmap(stack, STACK, 3, 0x32, NULL, 0);
-    k_region_name(stack, STACK, "[stack]");
+    k_region_add(m, stack, STACK, 3, "[stack]");
     uint64_t top = stack + STACK - 16;
     char *sp = (char *)top - strlen(first) - 1, *execfn = sp;
     strcpy(sp, first);

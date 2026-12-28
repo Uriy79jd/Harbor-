@@ -8,7 +8,7 @@
 #include <unistd.h>
 
 /* The first thing in our thread-local memory, 16 bytes from the thread register: where converted code looks (convert/image.py). */
-static __thread struct { uint64_t tls; void (*entry)(void); k_thread *thread; } slots __attribute__((tls_model("local-exec"), aligned(16)));
+static __thread struct { uint64_t tls; void (*entry)(void); k_thread *thread; } slots __attribute__((tls_model("local-exec"), aligned(16))) = { .tls = 1 };       /* with a value: such memory comes first */
 static int packs[64];
 void k_port_signals(void);
 void k_port_signal_stack(k_thread *t);

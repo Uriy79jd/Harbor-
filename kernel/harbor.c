@@ -1,0 +1,106 @@
+/* The app's side of the kernel: starting it, starting programs, and what it says. */
+#include "kernel.h"
+#include "harbor.h"
+#include <stdarg.h>
+#include <stdio.h>
+#include <sys/resource.h>
+#include <sys/stat.h>
+
+int k_verbose;
+static harbor_output out; static void *out_user;
+extern const k_ops k_console_ops;
+k_process *k_process_new(k_process *from);
+int k_start(k_process *p, const char *path, char *const *argv, char *const *envp, int64_t *why);
+
+void k_out(int fd, const char *s, size_t n) { if (out) out(out_user, fd, s, n); }
+void k_say(const char *fmt, ...) {
+    char b[2048]; va_list a;
+    int n = snprintf(b, sizeof b, "[%8.3f] kernel: ", (double)k_now() / 1e9);
+    va_start(a, fmt); n += vsnprintf(b + n, sizeof b - (size_t)n - 1, fmt, a); va_end(a);
+    if (n > (int)sizeof b - 2) n = sizeof b - 2;
+    b[n++] = '\n';
+    k_out(3, b, (size_t)n);
+}
+
+static struct { char what[64]; uint64_t a, b; int n; char who[16]; } missing[512]; static int n_missing; static k_lock missing_l = K_LOCK_INIT;
+void k_missing(const char *what, uint64_t a, uint64_t b) {
+    lock(&missing_l);
+    int i = 0;
+    while (i < n_missing && !(missing[i].a == a && missing[i].b == b && !strncmp(missing[i].what, what, 63))) i++;
+    bool new = i == n_missing && i < (int)LEN(missing);
+    if (new) { n_missing++; snprintf(missing[i].what, 64, "%s", what); missing[i].a = a, missing[i].b = b; if (k_self()) memcpy(missing[i].who, PROC->comm, 16); }
+    if (i < n_missing) missing[i].n++;
+    unlock(&missing_l);
+    if (new) k_say("not there: %s %#llx %#llx, asked by %s", what, (unsigned long long)a, (unsigned long long)b, missing[i].who);
+}
+void harbor_missing(char *text, size_t room) {
+    size_t at = 0; *text = 0;
+    for (int i = 0; i < n_missing && at < room; i++) at += (size_t)snprintf(text + at, room - at, "%s %#llx %#llx: %d times, first %s\n", missing[i].what, (unsigned long long)missing[i].a, (unsigned long long)missing[i].b, missing[i].n, missing[i].who);
+}
+
+bool harbor_init(const char *system, const char *root, harbor_output o, void *user, char *why, size_t room) {
+    out = o, out_user = user;
+    const char *v = getenv("HARBOR_VERBOSE");
+    k_verbose = v ? atoi(v) : 0;
+    struct rlimit l;
+    if (!getrlimit(RLIMIT_NOFILE, &l)) { l.rlim_cur = MIN(l.rlim_max, 10240); setrlimit(RLIMIT_NOFILE, &l); }
+    mkdir(root, 0700);
+    if (!k_port_init()) { snprintf(why, room, "This device keeps thread data in an unknown way."); return false; }
+    if (!k_files_init(system, root)) { snprintf(why, room, "The system's files are not complete."); return false; }
+    if (!k_port_packs(system)) { snprintf(why, room, "The system's programs could not be opened."); return false; }
+    return true;
+}
+
+static char *const environment[] = { "PATH=/usr/local/bin:/bin:/usr/bin", "HOME=/", "TERM=linux", NULL };
+static int start(const char *path, const char *const *argv, char *const *envp, char *why, size_t room) {
+    k_process *p = k_process_new(NULL);
+    for (int i = 0; i < 3; i++) p->fd[i] = k_file_new(&k_console_ops, (void *)(uint64_t)(i ? i : 1), 2);
+    int64_t e;
+    int pid = k_start(p, path, (char *const *)argv, envp, &e);
+    if (pid < 0) snprintf(why, room, "%s: error %lld", path, (long long)-e);
+    return pid;
+}
+int harbor_start(const char *path, const char *const *argv, char *why, size_t room) { return start(path, argv, environment, why, room); }
+
+int harbor_boot(char *why, size_t room) {
+    /* What the first stage of init, which only mounts the real device's partitions, hands to the second. */
+    char now[32]; snprintf(now, sizeof now, "%llu", (unsigned long long)(k_now() / 1000));
+    const char *argv[] = { "/system/bin/init", "--second-stage", now, NULL };
+    return start("/system/bin/init", argv, environment, why, room);
+}
+
+int harbor_wait(int pid, int ms) {
+    int status = -1; uint64_t end = ms ? k_now() + (uint64_t)ms * 1000000 : 0;
+    for (;;) {
+        k_lock_host(&k_tasks);
+        k_process *p = k_process_find(pid);
+        if (!p) status = 0; else if (p->zombie) status = p->status;
+        k_unlock_host(&k_tasks);
+        if (status >= 0) return status & 127 ? 128 + (status & 127) : status >> 8;
+        if (end && k_now() > end) { k_kill(pid, 0, 9, 0, 0); return 124; }
+        struct timespec s = { 0, 2000000 }; nanosleep(&s, NULL);
+    }
+}
+void harbor_shutdown(void) {
+    k_lock_host(&k_tasks);
+    for (k_process *p = k_processes; p; p = p->next) if (!p->zombie) k_exit_process(p, 9);
+    k_unlock_host(&k_tasks);
+}
+int harbor_running(void) {
+    int n = 0;
+    k_lock_host(&k_tasks);
+    for (k_process *p = k_processes; p; p = p->next) n += !p->zombie;
+    k_unlock_host(&k_tasks);
+    return n;
+}
+void harbor_list(char *text, size_t room) {
+    size_t at = 0; *text = 0;
+    k_lock_host(&k_tasks);
+    for (k_process *p = k_processes; p && at < room; p = p->next) {
+        uint64_t n = 0;
+        if (p->mem) { k_lock_host(&p->mem->l); for (int i = 0; i < p->mem->n; i++) if ((p->mem->r[i].prot & 2) && !p->mem->r[i].shared) n += p->mem->r[i].len; k_unlock_host(&p->mem->l); }
+        at += (size_t)snprintf(text + at, room - at, "%5d %5d %3d threads %6llu MB %s %s%s\n", p->pid, p->ppid, p->nthreads, (unsigned long long)n >> 20, p->zombie ? "Z" : " ", p->comm, p->cmdline && p->cmdline_len > 1 ? "" : "");
+        if (k_verbose) for (k_thread *t = p->threads; t && at < room; t = t->next) at += (size_t)snprintf(text + at, room - at, "        %d %s: %s %llu(%#llx, %#llx)\n", t->tid, t->name, t->in_kernel ? "in call" : "running, last", (unsigned long long)t->last_call, (unsigned long long)t->x0, (unsigned long long)t->r.x[1]);
+    }
+    k_unlock_host(&k_tasks);
+}
