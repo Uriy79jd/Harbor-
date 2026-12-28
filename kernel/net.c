@@ -281,16 +281,17 @@ int64_t k_net_call(uint64_t nr, k_file *f, const uint64_t *a) {
 }
 
 /* ---- netlink: questions about the network, and news of devices ---- */
-typedef struct answer { struct answer *next; size_t n; uint8_t data[]; } answer;
-typedef struct netlink { k_lock l; k_queue q; answer *first, **last; int proto; uint32_t pid, groups; struct netlink *next; } netlink;
+typedef struct answer { struct answer *next; size_t n; uint32_t group; uint8_t data[]; } answer;
+typedef struct netlink { k_lock l; k_queue q; answer *first, **last; int proto; uint32_t pid, groups; bool sender; struct netlink *next; } netlink;
 static netlink *listeners;
 static k_lock listeners_l = K_LOCK_INIT;
-static void answer_with(netlink *s, const void *p, size_t n) {
+static void news_for(netlink *s, const void *p, size_t n, uint32_t group) {
     answer *a = malloc(sizeof *a + n);
-    a->next = NULL, a->n = n; memcpy(a->data, p, n);
+    a->next = NULL, a->n = n, a->group = group; memcpy(a->data, p, n);
     lock(&s->l); *s->last = a, s->last = &a->next; unlock(&s->l);
     k_wake(&s->q);
 }
+static void answer_with(netlink *s, const void *p, size_t n) { news_for(s, p, n, 0); }
 struct nlhead { uint32_t len; uint16_t type, flags; uint32_t seq, pid; };
 static size_t attribute(uint8_t *b, size_t at, int type, const void *p, size_t n) { uint16_t h[2] = { (uint16_t)(4 + n), (uint16_t)type }; memcpy(b + at, h, 4), memcpy(b + at + 4, p, n); return (at + 4 + n + 3) & ~3ull; }
 static size_t link_words(uint8_t *b, int i, uint32_t seq, uint32_t pid, uint16_t flags) {
@@ -316,7 +317,7 @@ static size_t address_words(uint8_t *b, int i, uint32_t ip, bool there, uint32_t
 }
 static void tell(uint32_t group, const uint8_t *b, size_t n) {
     lock(&listeners_l);
-    for (netlink *s = listeners; s; s = s->next) if (!s->proto && s->groups & group) answer_with(s, b, n);
+    for (netlink *s = listeners; s; s = s->next) if (!s->proto && s->groups & group) news_for(s, b, n, group);
     unlock(&listeners_l);
 }
 static void link_news(int i) { uint8_t b[256]; tell(1, b, link_words(b, i, 0, 0, 0)); }
@@ -360,20 +361,21 @@ static void question(netlink *s, const uint8_t *p, size_t n) {
         p += step, n -= step;
     }
 }
-static int64_t nl_get(k_file *f, const struct iovec *v, uint64_t nv, uint64_t flags, int *trunc) {
+static int64_t nl_get(k_file *f, const struct iovec *v, uint64_t nv, uint64_t flags, int *trunc, uint32_t *group) {
     netlink *s = f->p;
     while (!s->first) { if (!k_blocking(f) || (flags & 0x40)) return -L_EAGAIN; if (K_WAIT(&s->q, 0, s->first) < 0) return -RESTART_AGAIN; }
     lock(&s->l);
     answer *a = s->first; size_t done = 0;
     if (a) for (uint64_t i = 0; i < nv && done < a->n; i++) { size_t k = MIN(a->n - done, v[i].iov_len); if (!k_copy(v[i].iov_base, a->data + done, k)) break; done += k; }
     int64_t r = (int64_t)done;
+    if (a && group) *group = a->group;
     if (a && done < a->n) { if (trunc) *trunc = 0x20; if (flags & 0x20) r = (int64_t)a->n; }
     if (a && !(flags & 2)) { if (!(s->first = a->next)) s->last = &s->first; } else a = NULL;
     unlock(&s->l);
     free(a);
     return r;
 }
-static int64_t nl_read(k_file *f, void *to, uint64_t n, int64_t at) { struct iovec v = { to, n }; return nl_get(f, &v, 1, 0, NULL); }
+static int64_t nl_read(k_file *f, void *to, uint64_t n, int64_t at) { struct iovec v = { to, n }; return nl_get(f, &v, 1, 0, NULL, NULL); }
 static int64_t nl_write(k_file *f, const void *p, uint64_t n, int64_t at) { question(f->p, p, n); return (int64_t)n; }
 static int nl_poll(k_file *f, k_poll *w) { netlink *s = f->p; if (w) w->add(w, &s->q); return P_OUT | (s->first ? P_IN : 0); }
 static void nl_close(k_file *f) {
@@ -388,19 +390,26 @@ int64_t k_netlink(int type, int proto) {
     lock(&listeners_l); s->next = listeners, listeners = s; unlock(&listeners_l);
     return k_fd_new(k_file_new(&k_netlink_ops, s, 2 | ((uint32_t)type & O_L_NONBLOCK)), type & O_L_CLOEXEC, 0);
 }
-static void nl_name(uint64_t at, uint64_t len, uint32_t pid) { uint32_t n[3] = { 16, pid, 0 }; if (at && len) memcpy((void *)at, n, MIN(12, *(uint32_t *)len)), *(uint32_t *)len = 12; }
+static void nl_name(uint64_t at, uint64_t len, uint32_t pid, uint32_t group) { uint32_t n[3] = { 16, pid, group }; if (at && len) memcpy((void *)at, n, MIN(12, *(uint32_t *)len)), *(uint32_t *)len = 12; }
 int64_t k_netlink_call(uint64_t nr, k_file *f, const uint64_t *a) {
-    netlink *s = f->p; int t = 0;
+    netlink *s = f->p; int t = 0; uint32_t g = 0;
     switch (nr) {
     case 200: if (((uint32_t *)a[1])[1]) s->pid = ((uint32_t *)a[1])[1]; s->groups = ((uint32_t *)a[1])[2]; return 0;
     case 203: return 0;
-    case 208: if (a[1] == 270 && (a[2] == 1 || a[2] == 2) && a[3]) { int g = *(int *)a[3]; if (g > 0 && g <= 32) { if (a[2] == 1) s->groups |= 1u << (g - 1); else s->groups &= ~(1u << (g - 1)); } } return 0;
-    case 204: nl_name(a[1], a[2], s->pid); return 0;
+    case 208: if (a[1] == 1 && a[2] == 16 && a[3]) s->sender = *(int *)a[3];
+        if (a[1] == 270 && (a[2] == 1 || a[2] == 2) && a[3]) { int g = *(int *)a[3]; if (g > 0 && g <= 32) { if (a[2] == 1) s->groups |= 1u << (g - 1); else s->groups &= ~(1u << (g - 1)); } } return 0;
+    case 204: nl_name(a[1], a[2], s->pid, s->groups); return 0;
     case 206: question(s, (void *)a[1], a[2]); return (int64_t)a[2];
-    case 207: { struct iovec v = { (void *)a[1], a[2] }; int64_t r = nl_get(f, &v, 1, a[3], &t); if (r >= 0) nl_name(a[4], a[5], 0); return r; }
+    case 207: { struct iovec v = { (void *)a[1], a[2] }; int64_t r = nl_get(f, &v, 1, a[3], &t, &g); if (r >= 0) nl_name(a[4], a[5], 0, g); return r; }
     case 209: *(int *)a[3] = a[2] == 7 || a[2] == 8 ? 212992 : 0; return 0;
     case 211: { struct l_msghdr h = *(struct l_msghdr *)a[1]; int64_t n = 0; for (uint64_t i = 0; i < h.nv; i++) { question(s, h.v[i].iov_base, h.v[i].iov_len); n += (int64_t)h.v[i].iov_len; } return n; }
-    case 212: { struct l_msghdr *h = (void *)a[1]; int64_t r = nl_get(f, h->v, h->nv, a[2], &t); if (r >= 0) { nl_name(h->name, h->name ? (uint64_t)&h->name_n : 0, 0); h->control_n = 0, h->flags = t; } return r; }
+    case 212: { struct l_msghdr *h = (void *)a[1]; int64_t r = nl_get(f, h->v, h->nv, a[2], &t, &g); if (r < 0) return r;
+        nl_name(h->name, h->name ? (uint64_t)&h->name_n : 0, 0, g);
+        /* Who sent it, for those that want to know: the kernel, which is process 0 of root. */
+        uint32_t from[8] = { 28, 0, 1, 2, 0, 0, 0, 0 }; bool fits = s->sender && h->control && h->control_n >= 28;
+        if (fits) memcpy((void *)h->control, from, h->control_n = MIN(h->control_n, 32));
+        else h->control_n = 0, t |= s->sender ? 8 : 0;
+        h->flags = t; return r; }
     }
     return -L_EOPNOTSUPP;
 }
