@@ -25,8 +25,9 @@ jobs:
           bash system/get_system.sh stock
           HARBOR_PLATFORM=2 ../py/bin/python convert/pack.py stock packs
           du -sh packs
+      - run: tar -czf packs.tgz packs
       - uses: actions/upload-artifact@v4
-        with: { name: packs, path: packs, compression-level: 1, retention-days: 1, include-hidden-files: true }
+        with: { name: packs, path: packs.tgz, compression-level: 0, retention-days: 1 }
   compile:
     runs-on: ${{ matrix.mac }}
     strategy: { fail-fast: false, matrix: { mac: [macos-15, macos-14] } }
@@ -52,10 +53,12 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { name: app }
       - uses: actions/download-artifact@v4
-        with: { name: packs, path: packs }
+        with: { name: packs }
       - name: Put the app together
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
+          set -e
+          tar -xzf packs.tgz && rm packs.tgz
           mkdir Payload && tar -C Payload -xf app.tar
           python3 app/bundle.py packs Payload/Harbor.app
           zip -qr -4 Harbor.ipa Payload && ls -la Harbor.ipa
