@@ -50,7 +50,7 @@ void k_futex_wake(uint64_t at, int n) {
 
 static bool read32(uint64_t at, uint32_t *v) { return k_copy(v, (void *)at, 4); }
 
-static int64_t wait(uint64_t at, uint32_t val, uint32_t bits, uint64_t deadline, bool private) {
+static int64_t wait_at(uint64_t at, uint32_t val, uint32_t bits, uint64_t deadline, bool private) {
     k_thread *t = k_self();
     key k = key_of(at, private);
     waiter w = { .obj = k.obj, .at = k.at, .bits = bits, .t = t };
@@ -92,7 +92,7 @@ static int64_t lock_pi(uint64_t at, uint64_t deadline, bool try, bool private) {
         if (!(v & 0x3FFFFFFF)) { if (atomic_compare_exchange_strong(w, &v, me | (v & OWNED))) return 0; continue; }
         if (try) return -L_EAGAIN;
         if (!(v & OWNED) && !atomic_compare_exchange_strong(w, &v, v | OWNED)) continue;
-        int64_t r = wait(at, v | OWNED, ~0u, deadline, private);
+        int64_t r = wait_at(at, v | OWNED, ~0u, deadline, private);
         if (r && r != -L_EAGAIN) return r;
     }
 }
@@ -124,8 +124,8 @@ int64_t k_futex(uint64_t at, uint64_t op, uint64_t val, uint64_t arg, uint64_t a
         }
     }
     switch (cmd) {
-    case 0: return wait(at, (uint32_t)val, ~0u, deadline, private);
-    case 9: return wait(at, (uint32_t)val, (uint32_t)val3, deadline, private);
+    case 0: return wait_at(at, (uint32_t)val, ~0u, deadline, private);
+    case 9: return wait_at(at, (uint32_t)val, (uint32_t)val3, deadline, private);
     case 1: return wake(key_of(at, private), (int)val, ~0u);
     case 10: return val3 ? wake(key_of(at, private), (int)val, (uint32_t)val3) : -L_EINVAL;
     case 3: case 4: {                       /* requeue */

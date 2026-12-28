@@ -43,5 +43,5 @@ jobs:
       - name: Keep the logs
         if: always()
         run: |
-          git config user.name harbor-ci; git config user.email ci@users.noreply.github.com
+          mkdir -p logs; date > logs/when; git config user.name harbor-ci; git config user.email ci@users.noreply.github.com
           git checkout -q --orphan fresh-logs && git rm -rfq --cached . && git add -f logs && git commit -qm "Logs of ${GITHUB_SHA}" && git push -qf origin fresh-logs

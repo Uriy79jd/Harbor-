@@ -1,11 +1,12 @@
 /* /proc and /sys: made up when somebody looks. */
 #include "kernel.h"
 #include <stdio.h>
-#include <sys/sysinfo.h>
 #include <unistd.h>
 #ifdef __APPLE__
 #include <mach/mach.h>
 #include <sys/sysctl.h>
+#else
+#include <sys/sysinfo.h>
 #endif
 
 /* What stays the same, or is only remembered. Folders follow from the names. */
