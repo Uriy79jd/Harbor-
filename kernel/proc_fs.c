@@ -12,6 +12,9 @@
 /* What stays the same, or is only remembered. Folders follow from the names. */
 #define INPUT "/sys/devices/virtual/input/input"
 static struct { const char *path, *text; char *now; } fixed[] = {
+    { "/sys/devices/platform/harbor/uevent", "DRIVER=harbor\nOF_NAME=gpu\nOF_FULLNAME=/harbor\nOF_COMPATIBLE_0=harbor,screen\nOF_COMPATIBLE_N=1\nMODALIAS=of:Ngpu\n" },
+    { "/sys/devices/platform/harbor/drm/card0/uevent", "MAJOR=226\nMINOR=0\nDEVNAME=dri/card0\nDEVTYPE=drm_minor\n" },
+    { "/sys/devices/platform/harbor/drm/renderD128/uevent", "MAJOR=226\nMINOR=128\nDEVNAME=dri/renderD128\nDEVTYPE=drm_minor\n" },
     { INPUT "0/uevent", "PRODUCT=6/4842/1/1\nNAME=\"Harbor touch screen\"\nPHYS=\"harbor/input0\"\nPROP=2\nEV=b\nKEY=400 0 0 0 0 0\nABS=260800000000003\n" }, { INPUT "0/name", "Harbor touch screen\n" },
     { INPUT "0/event0/uevent", "MAJOR=13\nMINOR=64\nDEVNAME=input/event0\n" }, { INPUT "0/event0/dev", "13:64\n" },
     { INPUT "1/uevent", "PRODUCT=6/4842/2/1\nNAME=\"Harbor buttons\"\nPHYS=\"harbor/input1\"\nPROP=0\nEV=3\nKEY=1c000000000000 0\n" }, { INPUT "1/name", "Harbor buttons\n" },
@@ -108,6 +111,9 @@ static const char *const sys_links[][2] = {
     { "/sys/dev/char/13:64", "../../devices/virtual/input/input0/event0" }, { "/sys/dev/char/13:65", "../../devices/virtual/input/input1/event1" },
     { "/sys/class/input/event0", "../../devices/virtual/input/input0/event0" }, { "/sys/class/input/event1", "../../devices/virtual/input/input1/event1" },
     { "/sys/class/input/input0", "../../devices/virtual/input/input0" }, { "/sys/class/input/input1", "../../devices/virtual/input/input1" },
+    { "/sys/dev/char/226:0", "../../devices/platform/harbor/drm/card0" }, { "/sys/dev/char/226:128", "../../devices/platform/harbor/drm/renderD128" },
+    { "/sys/devices/platform/harbor/drm/card0/device", "../../../harbor" }, { "/sys/devices/platform/harbor/drm/renderD128/device", "../../../harbor" },
+    { "/sys/devices/platform/harbor/subsystem", "../../../bus/platform" },
     { INPUT "0/subsystem", "../../../../class/input" }, { INPUT "1/subsystem", "../../../../class/input" }, { INPUT "0/event0/subsystem", "../../../../../class/input" }, { INPUT "1/event1/subsystem", "../../../../../class/input" },
 };
 

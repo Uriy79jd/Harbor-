@@ -278,7 +278,7 @@ void k_futex_wake(uint64_t at, int n);
 int64_t k_gpu(uint64_t n, const uint64_t *a);
 int64_t k_input_open(int which, k_file **out);                           /* input.c */
 void k_input_size(int width, int height);
-int64_t k_drm_open(k_file **out);                                        /* display.c */
+int64_t k_drm_open(int minor, k_file **out);                                        /* display.c */
 void k_fence_open(k_file **out);                                         /* a finished fence */
 
 /* ---- saying things ---- */

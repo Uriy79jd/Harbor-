@@ -38,7 +38,7 @@ static uint64_t values[P_COUNT] = { [P_TYPE] = 1, [P_BRIGHTNESS] = 200 };
 
 typedef struct { uint32_t id, width, height, format, pitch, offset; k_file *memory; } fb;
 typedef struct blob { struct blob *next; uint32_t id, n; uint8_t data[]; } blob;
-typedef struct { k_file *memory[4096]; } card;            /* what one opening of the device calls its buffers: handle - 1 */
+typedef struct { k_file *memory[4096]; int minor; } card;            /* what one opening of the device calls its buffers: handle - 1 */
 static k_lock l = K_LOCK_INIT;
 static fb fbs[256]; static uint32_t next_fb = FIRST_FB, next_blob = FIRST_BLOB;
 static blob *blobs;
@@ -381,7 +381,7 @@ static int64_t card_read(k_file *f, void *to, uint64_t n, int64_t at) {
     return ok ? 32 : -L_EFAULT;
 }
 static int card_poll(k_file *f, k_poll *w) { opened *o = f->p; if (w) w->add(w, &o->q); return o->first ? P_IN : 0; }
-static void card_stat(k_file *f, struct l_stat *s) { s->mode = 020666, s->dev = 5, s->rdev = 226 << 8; }
+static void card_stat(k_file *f, struct l_stat *s) { s->mode = 020666, s->dev = 5, s->rdev = 226 << 8 | (uint64_t)((opened *)f->p)->c.minor; }
 static void card_close(k_file *f) {
     opened *o = f->p;
     lock(&l);
@@ -392,12 +392,13 @@ static void card_close(k_file *f) {
     free(o);
 }
 static const k_ops card_ops = { .name = "/dev/dri/card0", .read = card_read, .poll = card_poll, .ioctl = card_ioctl, .map = card_map, .stat = card_stat, .close = card_close };
-int64_t k_drm_open(k_file **out) {
+int64_t k_drm_open(int minor, k_file **out) {
     opened *o = calloc(1, sizeof *o);
     k_queue_init(&o->q);
+    o->c.minor = minor;
     *out = k_file_new(&card_ops, o, 2);
     lock(&l);
-    if (!master) master = *out;
+    if (!master && !minor) master = *out;
     unlock(&l);
     return 0;
 }
