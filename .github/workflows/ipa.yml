@@ -23,7 +23,7 @@ jobs:
         run: |
           python3 -m venv ../py && ../py/bin/pip -q install numpy
           bash system/get_system.sh stock
-          sudo apt-get -qq update && sudo apt-get -qq install -y gcc-aarch64-linux-gnu libegl-dev >/dev/null
+          sudo apt-get -qq update && sudo apt-get -qq install -y gcc-aarch64-linux-gnu libegl-dev libgles-dev >/dev/null
           bash gpu/build.sh stock
           bash addons/build.sh stock
           python3 apps/build.py haps && python3 apps/install.py stock haps

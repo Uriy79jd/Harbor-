@@ -1,0 +1,24 @@
+{
+  "string": [
+    {
+      "name": "app_name",
+      "value": "Weather"
+    },
+    {
+      "name": "form_square",
+      "value": "Weather now"
+    },
+    {
+      "name": "form_wide",
+      "value": "Weather in the next hours"
+    },
+    {
+      "name": "form_round",
+      "value": "Temperature"
+    },
+    {
+      "name": "form_pill",
+      "value": "Weather today"
+    }
+  ]
+}
