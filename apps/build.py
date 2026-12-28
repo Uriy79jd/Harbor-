@@ -67,6 +67,39 @@ def know_components():
             f.write(code.replace(start, more + start))
 
 
+def open_kits(folder):
+    """The system knows no module '@kit.AbilityKit': a kit is only a list of names for the compiler, and the way we call it does not look them up.
+    So each import from a kit becomes imports from the modules behind it, on the same line."""
+    kits = {}
+
+    def one(found):
+        kit = found[2]
+        if kit not in kits:
+            with open(f"{SDK}/ets/build-tools/ets-loader/kit_configs/{kit}.json") as f:
+                kits[kit] = json.load(f)["symbols"]
+        lines = []
+        for part in filter(None, (p.strip() for p in re.sub(r"//.*|/\*.*?\*/", "", found[1]).split(","))):
+            name, _, own = part.removeprefix("type ").partition(" as ")
+            name, own = name.strip(), own.strip() or name.strip()
+            if name not in kits[kit]:
+                raise SystemExit(f"{kit} has no {name}")
+            source, real = re.sub(r"\.d\.e?ts$", "", kits[kit][name]["source"]), kits[kit][name]["bindings"]
+            lines.append(f"import {own} from '{source}';" if real == "default" else f"import {{ {real if real == own else f'{real} as {own}'} }} from '{source}';")
+        return " ".join(lines) + "\n" * found[0].count("\n")
+
+    for at, _, names in os.walk(folder):
+        for name in names:
+            if name.endswith((".ets", ".ts")):
+                with open(f"{at}/{name}") as f:
+                    text = f.read()
+                new = re.sub(r"import\s+(?:type\s+)?\{([^}]*)\}\s*from\s*['\"](@kit\.\w+)['\"];?", one, text)
+                if re.search(r"""from\s*['"]@kit\.""", new):
+                    raise SystemExit(f"{name}: write imports from a kit as import {{ name }} from '@kit...'")
+                if new != text:
+                    with open(f"{at}/{name}", "w") as f:
+                        f.write(new)
+
+
 def sign(hap, out, bundle, apl="normal", feature="hos_normal_app", acls=(), restricted=()):
     """Sign with OpenHarmony's public release key, which the stock system trusts."""
     lib = f"{SDK}/toolchains/lib"
@@ -108,6 +141,7 @@ def build(name, out):
     shutil.copytree(f"{HERE}/{name}", f"{work}/src")
     if os.path.isdir(f"{HERE}/common"):
         shutil.copytree(f"{HERE}/common", f"{work}/src/ets/common", dirs_exist_ok=True)
+    open_kits(f"{work}/src/ets")
     about = json.load(open(f"{work}/src/app.json"))
     signing = about.pop("sign", {})
     about["app"] = {**APP, **about["app"]}
