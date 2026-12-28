@@ -359,7 +359,7 @@ static void addr_out(const struct sockaddr_storage *s, socklen_t have, void *g, 
 /* Sockets with names in the file system (or, starting with a zero, outside it). iOS allows only short names, and everybody who could
  * use one is in this app anyway, so the names are kept here. A datagram name is the sending end of a pair whose receiving end is the
  * bound socket. A stream name is the writing end of a queue: who connects puts one end of a new pair in, and accept takes it out. */
-typedef struct named { char name[108]; size_t len; int end; int owner; bool stream; struct named *next; } named;
+typedef struct named { char name[108]; size_t len; int end; const hb_file *file; bool stream; struct named *next; } named;    /* file: the bound socket; NULL for ours */
 static named *names;
 static pthread_mutex_t names_lock = PTHREAD_MUTEX_INITIALIZER;
 
@@ -390,7 +390,18 @@ static int become_pair(int h, int type)
     return p[1];
 }
 
-static int64_t local_bind(int h, const uint8_t *g, uint64_t len)
+/* A socket has been closed for the last time, and its name is free again. */
+void hb_name_forget(const hb_file *f)
+{
+    pthread_mutex_lock(&names_lock);
+    for (named **q = &names; *q;) {
+        named *o = *q;
+        if (o->file == f) { *q = o->next; close(o->end); free(o); } else q = &o->next;
+    }
+    pthread_mutex_unlock(&names_lock);
+}
+
+static int64_t local_bind(int h, hb_file *f, const uint8_t *g, uint64_t len)
 {
     named *n = calloc(1, sizeof *n);
     int type;
@@ -398,18 +409,18 @@ static int64_t local_bind(int h, const uint8_t *g, uint64_t len)
     if (!n || !local_name(g, len, n->name, &n->len)) { free(n); return -L_EINVAL; }
     getsockopt(h, SOL_SOCKET, SO_TYPE, &type, &tl);
     pthread_mutex_lock(&names_lock);
-    for (named **q = &names; *q;) {
+    for (named **q = &names; *q; q = &(*q)->next) {
         named *o = *q;
-        struct pollfd p = { o->end, POLLOUT, 0 };
-        if (o->len == n->len && !memcmp(o->name, n->name, n->len)) {
-            if (o->owner && poll(&p, 1, 0) >= 0 && !(p.revents & (POLLHUP | POLLERR | POLLNVAL))) { pthread_mutex_unlock(&names_lock); free(n); return -L_EADDRINUSE; }
-            *q = o->next;       /* whoever had it is gone */
-            close(o->end);
-            free(o);
-        } else q = &o->next;
+        if (o->len != n->len || memcmp(o->name, n->name, n->len)) continue;
+        if (o->file) { pthread_mutex_unlock(&names_lock); free(n); return -L_EADDRINUSE; }
+        *q = o->next;           /* our stand-in gives way to the real service */
+        close(o->end);
+        free(o);
+        break;
     }
     n->stream = type != SOCK_DGRAM;
-    n->owner = hb_self->proc->pid;
+    n->file = f;
+    f->named = true;
     n->end = become_pair(h, SOCK_DGRAM);
     int64_t r = n->end < 0 ? linux_errno(errno) : 0;
     if (!r) { n->next = names; names = n; } else free(n);
@@ -470,14 +481,7 @@ static int64_t local_connect(int h, const uint8_t *g, uint64_t len)
     pthread_mutex_lock(&names_lock);
     if (!strcmp(name, "/dev/unix/socket/hilogInput")) {         /* nobody there, or not any more: we listen */
         bool there = false;
-        for (named **q = &names; *q;) {
-            named *o = *q;
-            if (o->len == n && !memcmp(o->name, name, n)) {
-                if (o->owner && (send(o->end, "", 0, MSG_DONTWAIT) < 0 && errno != EAGAIN && errno != ENOBUFS)) { *q = o->next; close(o->end); free(o); continue; }
-                there = true;
-            }
-            q = &o->next;
-        }
+        for (named *o = names; o; o = o->next) if (o->len == n && !memcmp(o->name, name, n)) there = true;
         if (!there) start_log();
     }
     for (named *o = names; o; o = o->next)
@@ -689,12 +693,11 @@ static int64_t net_call(uint64_t nr, const uint64_t *a)
     if ((nr == 200 || nr == 203) && P(1) && a[2] >= 2) memcpy(&family, P(1), 2);
     if (family == 1) {
         if (nr == 203) return local_connect(h, P(1), a[2]);
-        int64_t b = local_bind(h, P(1), a[2]);
-        if (!b && ((const char *)P(1))[2] == '/') {         /* getsockname is asked for it later */
-            hb_file *f = hb_file_get(a[0]);
-            if (f && !f->path) f->path = strndup((const char *)P(1) + 2, a[2] - 2 < 107 ? a[2] - 2 : 107);
-            hb_file_put(f);
-        }
+        hb_file *f = hb_file_get(a[0]);
+        int64_t b = f ? local_bind(h, f, P(1), a[2]) : -L_EBADF;
+        if (!b && ((const char *)P(1))[2] == '/' && !f->path)            /* getsockname is asked for it later */
+            f->path = strndup((const char *)P(1) + 2, a[2] - 2 < 107 ? a[2] - 2 : 107);
+        hb_file_put(f);
         return b;
     }
     if (is_local(h)) {

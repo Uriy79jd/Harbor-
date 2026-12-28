@@ -265,6 +265,7 @@ void hb_file_put(hb_file *f)
     pthread_mutex_unlock(&files_lock);
     if (!last) return;
     hb_event_forget(f);
+    if (f->named) hb_name_forget(f);
     if (f->binder) hb_binder_close(f);
     if (f->host >= 0 && f->kind == HB_HOST) close(f->host);
     free(f->text);

@@ -47,7 +47,15 @@ int main(int argc, char **argv)
         hb_run(ps[0], 4, ps, 10000, err, sizeof err);
         hb_shutdown();
         printf("stopped: %d\n", hb_wait(1, 10000));
-        return 0;
+        for (int i = 0; i < 50 && hb_services(); i++) usleep(100000);
+        printf("== booting again, with %d services left\n", hb_services());
+        if (hb_boot(err, sizeof err) < 0) { printf("%s\n", err); return 1; }
+        sleep(argc > 6 ? (unsigned)atoi(argv[6]) : 10);
+        printf("== after the second boot: %d services running, init %s\n", hb_services(), hb_booted() ? "is running" : "ended");
+        bool up = hb_booted();
+        hb_shutdown();
+        hb_wait(1, 10000);
+        return !up;
     }
     if (argc > 5) {
         int pid = hb_start(argv[5], argc - 5, (const char *const *)argv + 5, dup(0), err, sizeof err);

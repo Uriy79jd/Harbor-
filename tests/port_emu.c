@@ -153,7 +153,12 @@ static bool on_unmapped(uc_engine *u, uc_mem_type type, uint64_t addr, int size,
         printf("the program ran code at %#lx, where there is none: iOS would have closed the app\n", addr);
         exit(9);
     }
-    if (getenv("HB_TRACE")) fprintf(stderr, "bad access %d at %#lx pc %#lx\n", type, addr, get(u, UC_ARM64_REG_PC));
+    if (getenv("HB_TRACE")) {
+        fprintf(stderr, "bad access %d at %#lx pc %#lx lr %#lx\n", type, addr, get(u, UC_ARM64_REG_PC), get(u, UC_ARM64_REG_X30));
+        for (int i = 0; i < 31; i++) fprintf(stderr, "x%d=%#lx%s", i, get(u, xreg(i)), i % 6 == 5 ? "\n" : " ");
+        fprintf(stderr, "\nmapped here: %d, found len %#lx\n", hb_region_owned(m, page, 4096), len);
+        for (int i = 0; i < m->nmodules; i++) fprintf(stderr, "  %#lx +%#lx (code %#lx) %s\n", m->modules[i].at, m->modules[i].program->span, m->modules[i].program->code_size, m->modules[i].program->guest_path);
+    }
     return false;
 }
 

@@ -88,6 +88,7 @@ typedef struct {
     char *text;                             /* HB_TEXT: contents. HB_DIR: names, each after a type byte, ended by an empty one */
     size_t text_len;
     char *path;                             /* as the program would name it */
+    bool named;                             /* a socket that others find by name */
     bool stream;                            /* reading can wait: a pipe or a socket */
     bool nonblock;                          /* for the kinds below, which have no host file */
     hb_binder *binder;                      /* HB_BINDER (harbor_binder.c) */
@@ -152,6 +153,7 @@ int64_t hb_binder_ioctl(hb_file *f, uint64_t cmd, void *arg);
 bool hb_binder_ready(hb_file *f);
 void hb_binder_close(hb_file *f);
 int64_t hb_fd_give(hb_process *from, uint32_t fd, hb_process *to);  /* the same open file, as a number of the other program */
+void hb_name_forget(const hb_file *f);
 int64_t hb_events_call(uint64_t nr, const uint64_t *a);         /* harbor_events.c; or HB_NOT_MINE */
 int64_t hb_event_read(hb_file *f, void *to, uint64_t len);
 int64_t hb_event_write(hb_file *f, const void *from, uint64_t len);

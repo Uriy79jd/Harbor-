@@ -10,6 +10,7 @@
 #include "harbor_internal.h"
 
 #include <errno.h>
+#include <dirent.h>
 #include <fcntl.h>
 #include <signal.h>
 #include <stdio.h>
@@ -934,10 +935,28 @@ void hb_shutdown(void)
     pthread_mutex_unlock(&hb_lock);
 }
 
+/* Everything in one folder of ours; links are removed, not followed. */
+static void empty_folder(const char *path)
+{
+    DIR *d = opendir(path);
+    if (!d) return;
+    for (struct dirent *x; (x = readdir(d));) {
+        char h[1400];
+        struct stat s;
+        if (!strcmp(x->d_name, ".") || !strcmp(x->d_name, "..") || snprintf(h, sizeof h, "%s/%s", path, x->d_name) >= (int)sizeof h || lstat(h, &s)) continue;
+        if (S_ISDIR(s.st_mode)) { empty_folder(h); rmdir(h); } else unlink(h);
+    }
+    closedir(d);
+}
+
 int hb_boot(char *err, size_t errlen)
 {
     static const char *const init[] = { "/system/bin/init", "--second-stage", NULL };
     if (hb_booted()) { snprintf(err, errlen, "it is already running"); return -1; }
+    /* A device starts with an empty /dev. What was there refers to the last boot: the table of settings has addresses in it. */
+    char dev[1100];
+    snprintf(dev, sizeof dev, "%s/dev", hb_root);
+    empty_folder(dev);
     /* What the first stage of init, which looks for disks, would have left behind. */
     static const char *const dirs[] = { "dev", "dev/unix", "dev/unix/socket", "dev/pts", "dev/__parameters__", "dev/block", "data", "data/log", "storage", "mnt", "config",
                                         "sys", "tmp" };
