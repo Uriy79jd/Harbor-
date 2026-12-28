@@ -161,10 +161,16 @@ def main():
                         for program, copy, line in inside(full, f"/{rel}/{name}", tmp.name):
                             programs.append((program, copy))
                             packed.append(line)
-    ours = "system/etc/param/ohos_const/harbor.para"        # Harbor's own settings of the stock system
-    os.makedirs(os.path.dirname(f"{out}/files/{ours}"), exist_ok=True)
-    shutil.copyfile(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../system/harbor.para"), f"{out}/files/{ours}")
-    index.append(f"F /{ours} {os.path.getsize(f'{out}/files/{ours}')} 500")
+    here = os.path.dirname(os.path.abspath(__file__))
+    ours = [("system/etc/param/ohos_const/harbor.para", "../system/harbor.para", "500"),                        # Harbor's own settings of the stock system
+            *((f"system/etc/{f}", f"../system/files/system/etc/{f}", "644") for f in ("communication/netmanager_ext/ethernet_interfaces.json",))]
+    for name, source, mode in ours:
+        os.makedirs(os.path.dirname(f"{out}/files/{name}"), exist_ok=True)
+        if os.path.lexists(f"{out}/files/{name}"):
+            os.remove(f"{out}/files/{name}")
+        shutil.copyfile(os.path.join(here, source), f"{out}/files/{name}")
+        index[:] = [line for line in index if not line.startswith(f"F /{name} ")]
+        index.append(f"F /{name} {os.path.getsize(f'{out}/files/{name}')} {mode}")
     pack, at, n, data_at = None, 0, 0, 0
 
     def finish():

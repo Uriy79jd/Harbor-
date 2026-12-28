@@ -9,6 +9,9 @@
 #include <mach/mach.h>
 #include <mach-o/dyld.h>
 #include <mach-o/loader.h>
+#include <arpa/nameser.h>
+#include <netinet/in.h>
+#include <resolv.h>
 #include <stdio.h>
 #include <sys/mman.h>
 #include <unistd.h>
@@ -170,4 +173,21 @@ bool k_port_move(uint64_t from, uint64_t to, uint64_t len) {
     return true;
 }
 uint64_t k_port_trim(uint64_t len) { return len; }
+/* The first name server of the phone that speaks IPv4. The resolver's library is asked for by name, so that nothing depends on it. */
+uint32_t k_port_name_server(void) {
+    static int (*start)(res_state); static int (*servers)(res_state, union res_sockaddr_union *, int); static void (*stop)(res_state);
+    if (!start) {
+        void *l = dlopen("/usr/lib/libresolv.9.dylib", RTLD_LAZY);
+        if (!l) return 0;
+        start = (int (*)(res_state))dlsym(l, "res_9_ninit"), servers = (int (*)(res_state, union res_sockaddr_union *, int))dlsym(l, "res_9_getservers"), stop = (void (*)(res_state))dlsym(l, "res_9_ndestroy");
+    }
+    if (!start || !servers || !stop) return 0;
+    struct __res_state r; memset(&r, 0, sizeof r);
+    union res_sockaddr_union u[8]; uint32_t ip = 0;
+    if (start(&r)) return 0;
+    int n = servers(&r, u, 8);
+    for (int i = 0; i < n && !ip; i++) if (u[i].sin.sin_family == AF_INET) ip = u[i].sin.sin_addr.s_addr;
+    stop(&r);
+    return ip;
+}
 #endif

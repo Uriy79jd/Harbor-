@@ -84,4 +84,10 @@ void k_port_copy_back(void *copy, uint64_t at, uint64_t len) {
 }
 bool k_port_move(uint64_t from, uint64_t to, uint64_t len) { return mremap((void *)from, len, len, MREMAP_MAYMOVE | MREMAP_FIXED, (void *)to) != MAP_FAILED; }
 uint64_t k_port_trim(uint64_t len) { return len; }
+uint32_t k_port_name_server(void) {
+    FILE *f = fopen("/etc/resolv.conf", "r"); char line[256]; unsigned a, b, c, d; uint32_t r = 0;
+    while (f && !r && fgets(line, sizeof line, f)) if (sscanf(line, "nameserver %u.%u.%u.%u", &a, &b, &c, &d) == 4) r = a | b << 8 | c << 16 | d << 24;
+    if (f) fclose(f);
+    return r;
+}
 #endif

@@ -1,0 +1,14 @@
+{
+  "config_ethernet_interfaces": [
+    {
+      "iface": "eth0",
+      "caps": [],
+      "ip": "10.0.2.15",
+      "gateway": "10.0.2.2",
+      "dns": "10.0.2.3",
+      "netmask": "255.255.255.0",
+      "route": "0.0.0.0",
+      "routemask": "0.0.0.0"
+    }
+  ]
+}

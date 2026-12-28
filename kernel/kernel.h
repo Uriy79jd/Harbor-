@@ -327,6 +327,7 @@ void k_port_shm_free(int64_t h);
 bool k_port_shm_map(int64_t h, uint64_t at, uint64_t len, uint64_t off, int prot);
 void *k_port_copy(uint64_t at, uint64_t len);        /* the memory as it is now */
 void k_port_copy_back(void *copy, uint64_t at, uint64_t len);
+uint32_t k_port_name_server(void);          /* an IPv4 address as it goes over the wire, or 0 */
 bool k_port_move(uint64_t from, uint64_t to, uint64_t len);     /* in one step: who reads there sees the old or the new, never nothing */
 uint64_t k_port_trim(uint64_t len);         /* how much of a large empty reservation to really set aside */
 void k_enter(k_thread *t);                  /* enter.S: runs the program from t->r until k_leave */
