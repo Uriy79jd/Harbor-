@@ -5,12 +5,12 @@ import struct
 import sys
 
 CHANGES = {
-    # AddDefaultCameraPosition: from the number of cameras known so far, the first is at the back (1) and the second at the front (0). The room for it
+    # AddDefaultCameraPosition: from the length of the list of cameras so far, the first is at the back (1) and the second at the front (0). The room for it
     # comes from the check of the return address, which is left out.
     0x1685c: ((0x9000008f, 0xf94759ef, 0xca1d01ef, 0xca1e01ef),
               (0xa945240f,                                  # ldp x15, x9, [x0, #0x50]: where the list begins and ends
                0xcb0f012f,                                  # sub x15, x9, x15
-               0xf100a1ff,                                  # cmp x15, #40, the size of one
+               0xf101e1ff,                                  # cmp x15, #120: a camera has three entries of 40 bytes
                0xd503201f)),                                # nop
     0x168a8: ((0x52800034,), (0x1a9f17f4,)),                # cset w20, eq
     0x1693c: ((0xb400004f,), (0x14000002,)),                # b, over the check
