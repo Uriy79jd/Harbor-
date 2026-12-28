@@ -16,6 +16,7 @@ void k_port_signal_stack_end(k_thread *t);
 
 k_thread *k_self(void) { return slots.thread; }
 
+const bool k_port_new_code = true;
 bool k_port_init(void) {
     uint64_t base; __asm__("mrs %0, tpidr_el0" : "=r"(base));
     if ((uint64_t)&slots != base + 16) { fprintf(stderr, "thread-local memory is laid out differently: %#lx\n", (uint64_t)&slots - base); return false; }

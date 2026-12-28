@@ -1,5 +1,6 @@
 /* The port to iOS, and to macOS on the same processors, where it is tested. */
 #ifdef __APPLE__
+#include <TargetConditionals.h>
 #include "kernel.h"
 #include <dlfcn.h>
 #include <errno.h>
@@ -23,6 +24,7 @@ static const char *packs[64];
 static inline uint64_t *slots(void) { uint64_t v; __asm__("mrs %0, tpidrro_el0" : "=r"(v)); return (uint64_t *)(v & ~7ull); }
 k_thread *k_self(void) { return (k_thread *)slots()[THREAD]; }
 
+const bool k_port_new_code = TARGET_OS_OSX;       /* a Mac lets a program that is signed without further rules do it */
 bool k_port_init(void) {
     /* Converted code reads four slots of a thread's keys directly. Make keys until those are ours, and give the others back. */
     pthread_key_t k, other[2048]; int n = 0, got = 0;

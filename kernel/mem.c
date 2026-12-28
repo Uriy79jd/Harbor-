@@ -225,7 +225,7 @@ int64_t k_mmap(uint64_t at, uint64_t len, uint64_t p, uint64_t flags, k_file *f,
     k_region r = { .at = base, .len = len, .off = off, .prot = (uint32_t)prot, .shared = shared };
     int64_t e = 0;
     if (anon && !shared) {
-        if (!zero(base, len, prot)) e = -L_ENOMEM;
+        if (!zero(base, len, prot | (p & 4 && k_port_new_code ? PROT_EXEC : 0))) e = -L_ENOMEM;
         r.off = 0;
     } else if (anon) {
         k_file *s = k_shm_new("anon", len);
@@ -312,7 +312,7 @@ int64_t k_mprotect(uint64_t at, uint64_t len, uint64_t p) {
         }
         int want = odd ? prot | (int)(r->prot & 3) : prot;
         if (p & 4) want |= PROT_READ;
-        if (mprotect((void *)x, y - x, want)) { e = -L_EACCES; continue; }
+        if (mprotect((void *)x, y - x, want | (p & 4 && k_port_new_code ? PROT_EXEC : 0))) { e = -L_EACCES; continue; }
         if (r->at == x && r->at + r->len == y) r->prot = (uint32_t)want;
         else {
             k_region w = *r, n = part(&w, x, y - x);

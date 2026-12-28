@@ -315,6 +315,8 @@ void k_port_kick(k_thread *t);              /* interrupts whatever its host thre
 void k_port_full(k_thread *t);              /* leave with every register from t->r */
 bool k_port_packs(const char *dir);
 uint64_t k_port_top(void);
+extern const bool k_port_new_code;         /* may programs make machine code while they run? not on iOS; the test machine is faster with it */
+extern const bool k_port_new_code;         /* may programs make machine code while they run? Not on iOS; elsewhere it makes trying things faster */
 void *k_port_reserve(uint64_t at, uint64_t len);     /* exactly there if at is not 0; NULL if something is there. No access yet */
 bool k_port_code(uint64_t at, int pack, uint64_t off, uint64_t len);
 void k_port_read_code(int pack, uint64_t off, void *to, uint64_t len);

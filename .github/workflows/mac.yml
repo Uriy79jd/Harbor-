@@ -43,13 +43,14 @@ jobs:
       - name: Run
         run: |
           mkdir -p logs root1 root2
-          export HARBOR_VERBOSE=1
+          export HARBOR_VERBOSE=1 HARBOR_PICTURE=logs/screen.ppm
           set +e
           out/run packs root1 -t 20 /system/bin/toybox echo it works > logs/echo.txt 2>&1; echo "echo: $?"
           tail -20 logs/echo.txt
           out/run packs root1 -t 30 /system/bin/sh -c 'uname -a; id; (sleep 0.2; echo b) & echo a; wait; ls / | cat; ps -A' > logs/shell.txt 2>&1; echo "shell: $?"
           tail -40 logs/shell.txt
           out/run packs root2 -t 100 boot > logs/boot.txt 2>&1; echo "boot: $?"
+          sips -s format png logs/screen.ppm --out logs/screen.png || true; gzip -f logs/screen.ppm; true
           grep -a -A400 '^==== running' logs/boot.txt | grep threads
           cp ~/Library/Logs/DiagnosticReports/run* logs/ 2>/dev/null; true
       - name: Keep the logs
