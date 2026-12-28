@@ -81,7 +81,7 @@ static void set_ip(int i, uint32_t ip, int prefix) {
     if (ip) address_news(i, ip, true);
 }
 static int interface(const char *name) { for (int i = 0; i < (int)LEN(interfaces); i++) if (!strncmp(name, interfaces[i].name, 16)) return i; return -1; }
-static int64_t interface_ioctl(uint64_t cmd, uint8_t *r) {
+int64_t k_interface_ioctl(uint64_t cmd, uint8_t *r) {      /* any kind of socket may ask */
     if (cmd == 0x8912) {                    /* all that have an address */
         int32_t *n = (int32_t *)r, room = *n, at = 0; uint8_t *to = *(uint8_t **)(r + 8);
         for (int i = 0; i < (int)LEN(interfaces); i++) {
@@ -118,7 +118,7 @@ static int64_t interface_ioctl(uint64_t cmd, uint8_t *r) {
 
 static int64_t net_ioctl(k_file *f, uint64_t cmd, uint64_t arg) {
     if (cmd == 0x541B) { int n = 0; ioctl(NET(f)->fd, FIONREAD, &n); *(int *)arg = n; return 0; }
-    return interface_ioctl(cmd, (uint8_t *)arg);
+    return k_interface_ioctl(cmd, (uint8_t *)arg);
 }
 static void net_stat(k_file *f, struct l_stat *s) { s->mode = 0140777, s->dev = 9; }
 static void net_close(k_file *f) { close(NET(f)->fd); /* the news thread may have it in hand: it stays */ }
@@ -377,12 +377,13 @@ static int64_t nl_get(k_file *f, const struct iovec *v, uint64_t nv, uint64_t fl
 }
 static int64_t nl_read(k_file *f, void *to, uint64_t n, int64_t at) { struct iovec v = { to, n }; return nl_get(f, &v, 1, 0, NULL, NULL); }
 static int64_t nl_write(k_file *f, const void *p, uint64_t n, int64_t at) { question(f->p, p, n); return (int64_t)n; }
+static int64_t nl_ioctl(k_file *f, uint64_t cmd, uint64_t arg) { return cmd >> 8 == 0x89 ? k_interface_ioctl(cmd, (uint8_t *)arg) : -L_ENOTTY; }
 static int nl_poll(k_file *f, k_poll *w) { netlink *s = f->p; if (w) w->add(w, &s->q); return P_OUT | (s->first ? P_IN : 0); }
 static void nl_close(k_file *f) {
     netlink *s = f->p;
     lock(&listeners_l); netlink **q = &listeners; while (*q && *q != s) q = &(*q)->next; if (*q) *q = s->next; unlock(&listeners_l);
     while (s->first) { answer *a = s->first; s->first = a->next; free(a); } free(s); }
-const k_ops k_netlink_ops = { .name = "socket", .read = nl_read, .write = nl_write, .poll = nl_poll, .stat = net_stat, .close = nl_close };
+const k_ops k_netlink_ops = { .name = "socket", .read = nl_read, .write = nl_write, .poll = nl_poll, .ioctl = nl_ioctl, .stat = net_stat, .close = nl_close };
 int64_t k_netlink(int type, int proto) {
     netlink *s = calloc(1, sizeof *s);
     k_lock l = K_LOCK_INIT; s->l = l; s->last = &s->first; k_queue_init(&s->q);

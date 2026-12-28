@@ -220,7 +220,9 @@ static int sock_poll(k_file *f, k_poll *w) {
     unref(to);
     return r;
 }
+int64_t k_interface_ioctl(uint64_t cmd, uint8_t *r);
 static int64_t sock_ioctl(k_file *f, uint64_t cmd, uint64_t arg) {
+    if (cmd >> 8 == 0x89 && f->ops == &k_sock_ops) return k_interface_ioctl(cmd, (uint8_t *)arg);
     sock *s = SOCK(f);
     if (cmd == 0x541B) { lock(&s->l); int n = (int)(packets(s) ? (s->first ? s->first->n : 0) : s->bytes); unlock(&s->l); *(int *)arg = n; return 0; }
     if (cmd == 0x5411) { *(int *)arg = 0; return 0; }
