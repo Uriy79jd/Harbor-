@@ -22,7 +22,7 @@ export struct EventCard {
 
   build() {
     Row({ space: 12 }) {
-      Column().width(4).height('100%').borderRadius(2).backgroundColor(this.item.color)
+      Column().width(4).alignSelf(ItemAlign.Stretch).borderRadius(2).backgroundColor(this.item.color)
       Column({ space: 3 }) {
         Text(this.item.title).fontSize(17).fontWeight(FontWeight.Medium).fontColor($r('app.color.text')).maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis })
         Text((this.withDate ? `${mediumDay(dayOf(this.item.start))} · ` : '') + timesOf(this.item, this.day)).fontSize(14).fontColor($r('app.color.quiet'))
@@ -35,7 +35,6 @@ export struct EventCard {
       }
     }
     .width('100%')
-    .height('auto')
     .constraintSize({ minHeight: 60 })
     .padding({ left: 14, right: 14, top: 11, bottom: 11 })
     .borderRadius(20)
