@@ -13,7 +13,15 @@ BAR = re.compile(rb"\x62\xa0\x0a\x00\x00\x7c.\x62(\x1e\x00\x00\x00)\x7c.\x62\xc8
 HEIGHT = 48
 
 
-def main(app, out):
+def raise_bar(code):
+    found = list(BAR.finditer(code))
+    if len(found) != 1:
+        raise SystemExit(f"the height of the bar was found {len(found)} times")
+    struct.pack_into("<i", code, found[0].start(1), HEIGHT)
+
+
+def main(app, out, change=raise_bar):
+    """Writes the app with its program code changed in place."""
     data = bytearray(open(app, "rb").read())
     with zipfile.ZipFile(app) as z:
         entry, start = z.getinfo(CODE), z.start_dir
@@ -22,11 +30,11 @@ def main(app, out):
     n, extra = struct.unpack_from("<HH", data, entry.header_offset + 26)
     at = entry.header_offset + 30 + n + extra
     code = data[at:at + entry.file_size]
-    found = list(BAR.finditer(code))
-    if len(found) != 1:
-        raise SystemExit(f"{app}: the height of the bar was found {len(found)} times")
-    struct.pack_into("<i", code, found[0].start(1), HEIGHT)
-    if struct.unpack_from("<I", data, at + 8)[0] == zlib.adler32(data[at + 12:at + entry.file_size]):
+    summed = struct.unpack_from("<I", code, 8)[0] == zlib.adler32(code[12:])
+    change(code)
+    if len(code) != entry.file_size:
+        raise SystemExit("the code must keep its size")
+    if summed:
         struct.pack_into("<I", code, 8, zlib.adler32(code[12:]))
     data[at:at + entry.file_size] = code
     crc, name = struct.pack("<I", zlib.crc32(code)), CODE.encode()
