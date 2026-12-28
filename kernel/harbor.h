@@ -44,6 +44,16 @@ void harbor_button(int code, bool pressed);                 /* 114 volume down, 
 typedef void (*harbor_camera_switch)(int which, int width, int height, int fps);
 void harbor_cameras(harbor_camera_switch f);
 void harbor_camera_picture(int which, const uint8_t *y, size_t y_stride, const uint8_t *uv, size_t uv_stride, int width, int height);
+/* Sound: samples of 16 bits, those of one moment together. Before booting, say how to begin to play or to record at a rate, or to stop (rate 0);
+ * without this there is no sound card. From then on take what is to be heard, or give what the microphone hears, as fast as time goes; NULL only
+ * lets time go. Neither ever waits. */
+typedef void (*harbor_sound_switch)(int record, int rate, int channels);
+void harbor_sound(harbor_sound_switch f);
+void harbor_sound_take(int16_t *to, int frames, int channels);
+void harbor_sound_give(const int16_t *from, int frames, int channels);
+/* Vibration: for so many milliseconds (0: stop), its strength and sharpness from 0 to 100. Set before booting. */
+typedef void (*harbor_vibrate)(int ms, int strength, int sharpness);
+void harbor_vibrator(harbor_vibrate f);
 /* Bluetooth, as far as iOS lets an app use it: low-energy devices, each with an address that we give it. Before booting, say how to use it; without
  * this there is none. What is asked is answered with the functions below, from any thread, also at once. */
 typedef struct { uint8_t kind, properties, uuid[16]; } harbor_gatt;      /* what a device offers, in order: 1 service, 2 characteristic, 3 descriptor; the identifier begins with its last byte */

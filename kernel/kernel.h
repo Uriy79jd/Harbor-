@@ -305,6 +305,10 @@ bool k_camera_there(void);                                               /* came
 int64_t k_camera_open(int which, k_file **out);
 bool k_bluetooth_there(void);                                            /* bluetooth.c */
 int64_t k_bluetooth_open(k_file **out);
+bool k_sound_there(void);                                                /* sound.c */
+int64_t k_sound_open(int which, k_file **out);
+bool k_vibrator_there(void);                                             /* vibrator.c */
+int64_t k_vibrator_open(k_file **out);
 void k_input_size(int width, int height);
 int64_t k_drm_open(int minor, k_file **out);                                        /* display.c */
 void k_drawn(uint64_t from, uint64_t to);            /* how long the GPU took for a picture */
