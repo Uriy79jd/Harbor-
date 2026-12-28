@@ -10,7 +10,7 @@
 extern int k_data_file;                     /* data.bin */
 #define ANON (MAP_PRIVATE | MAP_ANON | MAP_FIXED | MAP_NORESERVE)
 
-typedef struct { int64_t handle; uint64_t size; void *view; _Atomic int refs; char name[64]; k_lock l; uint32_t seals, prot; void *surface; } k_shm;
+typedef struct { int64_t handle; uint64_t size; void *view; _Atomic int refs; char name[64]; k_lock l; uint32_t seals, prot; bool device; void *surface; } k_shm;
 
 /* ---- the list ---- */
 static int first_after(k_memory *m, uint64_t at) {          /* the first region that ends behind at */
@@ -369,6 +369,7 @@ k_file *k_shm_new(const char *name, uint64_t size) {
     k_shm *s = calloc(1, sizeof *s);
     k_lock l = K_LOCK_INIT; s->l = l, s->refs = 1, s->handle = -1, s->prot = 7;
     snprintf(s->name, sizeof s->name, "%s", name);
+    s->device = !strcmp(name, "dev/ashmem");
     k_file *f = k_file_new(&k_shm_ops, s, 2);
     if (size && k_shm_resize(f, size)) { k_put(f); return NULL; }
     return f;
@@ -448,7 +449,10 @@ static int64_t shm_seek(k_file *f, int64_t off, int how) {
     int64_t p = off + (how == 1 ? f->pos : how == 2 ? (int64_t)f->size : 0);
     return p < 0 ? -L_EINVAL : (f->pos = p);
 }
-static void shm_stat(k_file *f, struct l_stat *s) { s->mode = 0100777, s->size = (int64_t)f->size, s->ino = (uint64_t)f->p >> 4; }
+static void shm_stat(k_file *f, struct l_stat *s) {
+    if (((k_shm *)f->p)->device) { s->mode = 020666, s->dev = 5, s->ino = 10 * 256 + 61, s->rdev = 10 << 8 | 61; return; }     /* programs look whether it is one */
+    s->mode = 0100777, s->size = (int64_t)f->size, s->ino = (uint64_t)f->p >> 4;
+}
 int64_t k_shm_ioctl(k_file *f, uint64_t cmd, uint64_t arg);         /* dev.c: ashmem's */
 static void shm_close(k_file *f) { k_shm *s = f->p; if (atomic_fetch_sub(&s->refs, 1) == 1) shm_free(s); }
 const k_ops k_shm_ops = { .name = "/dev/ashmem", .read = shm_read, .write = shm_write, .map = shm_map, .seek = shm_seek, .stat = shm_stat, .ioctl = k_shm_ioctl, .close = shm_close };

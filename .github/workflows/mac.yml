@@ -5,7 +5,7 @@ on:
     branches: [claude/fresh-harbor]
     paths: ['kernel/**', 'convert/**', 'system/**', 'test/**', 'Makefile', '.github/workflows/mac.yml']
   workflow_dispatch:
-concurrency: { group: mac, cancel-in-progress: true }
+concurrency: { group: mac, cancel-in-progress: false }
 permissions: { contents: write }
 jobs:
   boot:
