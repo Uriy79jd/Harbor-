@@ -47,20 +47,15 @@ def get_sdk():
         for z in $(find dl -name '*.zip'); do unzip -qo $z; done; rm -rf dl""", "-", SDK)
 
 
-def mend(loader):
-    """The compiler's settings for modules (tsconfig.esm.json) are out of date in this SDK: with them no Row or ListItem can stand in a ForEach, and there is
-    no SymbolGlyph. Its other settings are complete, so ours are those, with the two lines in which the two are meant to differ."""
-    with open(f"{loader}/tsconfig.json") as f:
-        text = f.read()
-    for old, new in (('"module": "commonjs"', '"module": "es2020"'), ('"importsNotUsedAsValues": "preserve"', '"importsNotUsedAsValues": "remove"')):
-        if text.count(old) != 1:
-            raise SystemExit(f"{loader}/tsconfig.json: {old} is not there once")
-        text = text.replace(old, new)
-    path = f"{loader}/tsconfig.esm.json"
-    if open(path).read() != text:
-        with open(f"{path}.{os.getpid()}", "w") as f:
-            f.write(text)
-        os.replace(f"{path}.{os.getpid()}", path)
+def know_components():
+    """The compiler has two lists of ArkUI's components, and the one for modules (tsconfig.esm.json) was left behind: no SymbolGlyph, no words in
+    a ForEach. It gets the other one's."""
+    loader = f"{SDK}/ets/build-tools/ets-loader"
+    full, modules = (json.loads(re.sub(r",(\s*[\]}])", r"\1", open(f"{loader}/{n}.json").read())) for n in ("tsconfig", "tsconfig.esm"))
+    if modules["compilerOptions"].get("ets") != full["compilerOptions"]["ets"]:
+        modules["compilerOptions"]["ets"] = full["compilerOptions"]["ets"]
+        with open(f"{loader}/tsconfig.esm.json", "w") as f:
+            json.dump(modules, f, indent=2)
 
 
 def sign(hap, out, bundle, apl="normal", feature="hos_normal_app", acls=(), restricted=()):
@@ -118,7 +113,6 @@ def build(name, out):
         "-r", f"{work}/ResourceTable.txt", "-f")
     # ArkTS
     loader = f"{SDK}/ets/build-tools/ets-loader"
-    mend(loader)
     config = {"projectRootPath": f"{work}/src", "modulePathMap": {module: f"{work}/src"}, "moduleName": module}
     with open(f"{work}/build.json", "w") as f:
         json.dump(config, f)
@@ -153,6 +147,7 @@ if __name__ == "__main__":
     if len(sys.argv) < 3:
         raise SystemExit(__doc__)
     get_sdk()
+    know_components()
     os.makedirs(sys.argv[1], exist_ok=True)
     for each in sys.argv[2:]:
         build(each.strip("/").split("/")[-1], os.path.abspath(sys.argv[1]))
