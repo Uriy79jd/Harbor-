@@ -1,10 +1,12 @@
 """The image's service for USB cameras tells apps that every camera is at the back and that its sensor stands upright. Those of a phone do not: apps
 expect the sensor turned by 90 degrees, as in any phone, and one of the two cameras at the front. This sets both properties in the library.
+Its other library turns a photo as the phone was held only if both sides are multiples of 16, as 1080 is not; it is told to leave out the few lines too many.
 cameras.py LIBRARY OUT"""
+import os
 import struct
 import sys
 
-CHANGES = {
+CHANGES = {"libusb_camera_device_manager.z.so": {
     # AddDefaultCameraPosition: from the length of the list of cameras so far, the first is at the back (1) and the second at the front (0). The room for it
     # comes from the check of the return address, which is left out.
     0x1685c: ((0x9000008f, 0xf94759ef, 0xca1d01ef, 0xca1e01ef),
@@ -21,7 +23,10 @@ CHANGES = {
                0x52800b48,                                  # mov w8, #90
                0xb8004408,                                  # str w8, [x0], #4
                0x17ffffe3)),                               # b back
-}
+}, "libusb_camera_pipeline_core.z.so": {
+    # RotJpegImg: "perfect" and "trim" of jpeg_transform_info, 1 and 0, become 0 and not 0.
+    0x27f34: ((0xfd408d00,), (0x2f07e600,)),                # movi d0, #0xffffffff00000000
+}}
 
 
 def main(library, out):
@@ -29,7 +34,7 @@ def main(library, out):
     head = struct.unpack_from("<Q", data, 32)[0]
     size, count = struct.unpack_from("<HH", data, 54)
     parts = [struct.unpack_from("<IIQQQQ", data, head + i * size) for i in range(count)]
-    for at, (old, new) in CHANGES.items():
+    for at, (old, new) in CHANGES[os.path.basename(library)].items():
         place = next(at - p[3] + p[2] for p in parts if p[0] == 1 and p[3] <= at < p[3] + p[5])
         if struct.unpack_from(f"<{len(old)}I", data, place) != old:
             raise SystemExit(f"{library}: not the library this was made for, at {at:x}")
