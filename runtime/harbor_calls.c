@@ -773,9 +773,9 @@ static int64_t net_call(uint64_t nr, const uint64_t *a)
 
 static int64_t sys_ppoll(struct pollfd *g, uint64_t n, const struct timespec *t, const uint64_t *mask)
 {
-    hb_file *f[256];                                            /* struct pollfd and the common event bits are the same on both */
-    short want[256], got[256];
-    if (n > 256) return -L_EINVAL;
+    hb_file *f[1024];                                           /* struct pollfd and the common event bits are the same on both */
+    short want[1024], got[1024];
+    if (n > 1024) return -L_EINVAL;
     int bad = 0;
     for (uint64_t i = 0; i < n; i++) {
         f[i] = g[i].fd < 0 ? NULL : hb_file_get((uint64_t)g[i].fd);
@@ -789,6 +789,33 @@ static int64_t sys_ppoll(struct pollfd *g, uint64_t n, const struct timespec *t,
     if (mask) hb_self->blocked = was;
     for (uint64_t i = 0; i < n; i++) { if (f[i] && r > 0) g[i].revents = got[i]; hb_file_put(f[i]); }
     return r < 0 && !bad ? r : (r < 0 ? 0 : r) + bad;
+}
+
+/* pselect6: the same with sets of bits. */
+static int64_t sys_pselect(uint64_t n, uint64_t *r, uint64_t *w, uint64_t *e, const struct timespec *t, const uint64_t *const *mask)
+{
+    struct pollfd p[1024];
+    uint64_t k = 0;
+    if (n > HB_FDS) return -L_EINVAL;
+    for (uint64_t i = 0; i < n; i++) {
+        uint64_t bit = 1ull << (i & 63);
+        short want = (short)((r && r[i / 64] & bit ? 1 : 0) | (w && w[i / 64] & bit ? 4 : 0) | (e && e[i / 64] & bit ? 2 : 0));
+        if (!want) continue;
+        if (k == 1024) return -L_EINVAL;
+        p[k++] = (struct pollfd){ (int)i, want, 0 };
+    }
+    int64_t got = sys_ppoll(p, k, t, mask ? mask[0] : NULL);
+    if (got < 0) return got;
+    for (uint64_t i = 0; i < (n + 63) / 64; i++) { if (r) r[i] = 0; if (w) w[i] = 0; if (e) e[i] = 0; }
+    got = 0;
+    for (uint64_t i = 0; i < k; i++) {
+        uint64_t at = (uint64_t)p[i].fd / 64, bit = 1ull << (p[i].fd & 63);
+        if (p[i].revents & 0x20) return -L_EBADF;
+        if (p[i].events & 1 && p[i].revents & 0x19) { r[at] |= bit; got++; }
+        if (p[i].events & 4 && p[i].revents & 0xc) { w[at] |= bit; got++; }
+        if (p[i].events & 2 && p[i].revents & 2) { e[at] |= bit; got++; }
+    }
+    return got;
 }
 
 /* ---- the screen: a Linux framebuffer ---- */
@@ -906,7 +933,7 @@ static int64_t sys_prlimit(uint64_t which, uint64_t *old)
     if (!old) return 0;
     old[0] = old[1] = INF;
     if (which == 3) old[0] = 8u << 20;                               /* stack */
-    if (which == 7) old[0] = old[1] = 256;                           /* open files */
+    if (which == 7) old[0] = old[1] = HB_FDS;                          /* open files */
     if (which == 4) old[0] = old[1] = 0;                             /* core dumps */
     return 0;
 }
@@ -933,6 +960,7 @@ int64_t hb_dispatch(hb_frame *f)
     if (done == HB_NOT_MINE) done = hb_events_call(nr, a);
     if (done != HB_NOT_MINE) return done;
     switch (nr) {
+    case 72: return sys_pselect(a[0], P(1), P(2), P(3), P(4), P(5));
     case 73: return sys_ppoll(P(0), a[1], P(2), P(3));
     case 90: {                                                       /* capget: none */
         if (P(1)) memset(P(1), 0, 24);

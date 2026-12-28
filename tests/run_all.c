@@ -43,6 +43,8 @@ int main(int argc, char **argv)
         sleep(argc > 6 ? (unsigned)atoi(argv[6]) : 10);
         hb_missing_calls(seen, sizeof seen);
         printf("\n== after boot: %d services running, init %s, missing calls: %s\n", hb_services(), hb_booted() ? "is running" : "ended", seen);
+        static const char *const who[] = { "/system/bin/param", "get", "const.product.name", NULL };
+        hb_run(who[0], 3, who, 10000, err, sizeof err);
         static const char *const ps[] = { "/system/bin/ps", "-A", "-o", "PID,PPID,NAME,ARGS", NULL };
         hb_run(ps[0], 4, ps, 10000, err, sizeof err);
         hb_shutdown();

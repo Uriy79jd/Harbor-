@@ -1,0 +1,7 @@
+# What this device calls itself. Read before the image's own values, and the first value of a const setting is the one that counts.
+const.product.name=Huawei Mate 90
+const.product.model=Huawei Mate 90
+const.product.brand=HUAWEI
+const.product.manufacturer=HUAWEI
+const.product.devicetype=phone
+const.build.characteristics=phone

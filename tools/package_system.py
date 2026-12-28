@@ -30,6 +30,8 @@ def main():
     ap.add_argument("system"), ap.add_argument("own"), ap.add_argument("out"), ap.add_argument("platform"), ap.add_argument("--app")
     a = ap.parse_args()
     jobs, lines, plain, names = [], [], [], set()
+    # Settings of our own go beside the image's files.
+    shutil.copytree(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "overlay"), a.system, dirs_exist_ok=True)
 
     def add(src, guest):
         name = "H_" + re.sub(r"[^A-Za-z0-9]", "_", os.path.basename(guest))

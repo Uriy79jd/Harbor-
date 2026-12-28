@@ -7,6 +7,9 @@ HarmonyOS's service manager and call each other (binder). There is also a termin
 phone's own processor: pipes and scripts, toybox, OpenSSL, SQLite and C++ programs, loaded by HarmonyOS's own dynamic linker. A second tab
 runs a set of checks and makes a report to copy.
 
+The drawing service (render_service) starts too, and waits for a graphics driver. `overlay/` holds the few settings that are ours, such as
+the device's name.
+
 It is not HarmonyOS itself: there is no home screen, no HarmonyOS apps (.hap) and no AppGallery yet.
 
 ## How it works

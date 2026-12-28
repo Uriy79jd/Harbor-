@@ -563,7 +563,7 @@ class Image:
             struct.pack_into("<IIQQQQQQ", self.mem, 64 + 56 * i, *p)
         # HarmonyOS's linker reads the names of the libraries a file needs before it maps it, and finds them as a section.
         dyn = dict(self.dynamic)
-        sections = self.manifest + 2048 if 5 in dyn and 10 in dyn else 0
+        sections = self.manifest + PAGE - 256 if 5 in dyn and 10 in dyn else 0
         struct.pack_into("<QQQ", self.mem, 24, self.entry, 64, sections)
         struct.pack_into("<HHH", self.mem, 58, 64 if sections else 0, 2 if sections else 0, 0)
 
@@ -571,9 +571,9 @@ class Image:
         struct.pack_into("<QQQqQQQQQQQ", man, 0, MAGIC, 0, 0, -self.manifest, self.entry, 64, len(new), self.span,
                          self.manifest, int(self.has_interp), len(self.raw))
         if sections:
-            struct.pack_into("<IIQQQQIIQQ", man, 2048 + 64, 0, 3, 2, dyn[5], dyn[5], dyn[10], 0, 0, 1, 0)
+            struct.pack_into("<IIQQQQIIQQ", man, PAGE - 256 + 64, 0, 3, 2, dyn[5], dyn[5], dyn[10], 0, 0, 1, 0)
         if self.packed:
-            need(len(self.dynamic) < 100, "a very long dynamic table")
+            need(256 + 16 * (len(self.dynamic) + 1) <= PAGE - 256, "a very long dynamic table")
             for i, e in enumerate(self.dynamic):
                 struct.pack_into("<QQ", man, 256 + 16 * i, *e)
         self.w = man + bytes(self.data_at - self.manifest - PAGE) + self.data

@@ -275,7 +275,7 @@ void hb_file_put(hb_file *f)
 
 hb_file *hb_file_get(uint64_t fd)
 {
-    if (fd >= 256) return NULL;
+    if (fd >= HB_FDS) return NULL;
     pthread_mutex_lock(&hb_lock);
     hb_file *f = hb_file_hold(hb_self->proc->fds[fd]);
     pthread_mutex_unlock(&hb_lock);
@@ -287,7 +287,7 @@ int64_t hb_fd_new(hb_file *f, bool cloexec, int from)
     if (!f) return -L_ENOMEM;
     hb_process *p = hb_self->proc;
     pthread_mutex_lock(&hb_lock);
-    for (int i = from; i < 256; i++)
+    for (int i = from; i < HB_FDS; i++)
         if (!p->fds[i]) {
             p->fds[i] = f;
             p->cloexec[i] = cloexec;
@@ -301,10 +301,10 @@ int64_t hb_fd_new(hb_file *f, bool cloexec, int from)
 
 int64_t hb_fd_give(hb_process *from, uint32_t fd, hb_process *to)
 {
-    if (fd >= 256 || !from || !to) return -L_EBADF;
+    if (fd >= HB_FDS || !from || !to) return -L_EBADF;
     pthread_mutex_lock(&hb_lock);
     int64_t r = from->fds[fd] && !to->zombie ? -L_EMFILE : -L_EBADF;
-    for (int i = 0; r == -L_EMFILE && i < 256; i++)
+    for (int i = 0; r == -L_EMFILE && i < HB_FDS; i++)
         if (!to->fds[i]) { to->fds[i] = hb_file_hold(from->fds[fd]); to->cloexec[i] = 1; r = i; }
     pthread_mutex_unlock(&hb_lock);
     return r;
@@ -320,7 +320,7 @@ int hb_fd_host(uint64_t fd)
 
 static int64_t fd_close(uint64_t fd)
 {
-    if (fd >= 256) return -L_EBADF;
+    if (fd >= HB_FDS) return -L_EBADF;
     pthread_mutex_lock(&hb_lock);
     hb_file *f = hb_self->proc->fds[fd];
     hb_self->proc->fds[fd] = NULL;
@@ -333,7 +333,7 @@ static int64_t fd_close(uint64_t fd)
 
 static int64_t sys_dup3(uint64_t from, uint64_t to, uint64_t flags)
 {
-    if (to >= 256) return -L_EBADF;
+    if (to >= HB_FDS) return -L_EBADF;
     if (from == to) return -L_EINVAL;
     hb_file *f = hb_file_get(from);
     if (!f) return -L_EBADF;
@@ -711,7 +711,7 @@ static int64_t sys_fcntl(uint64_t fd, uint64_t cmd, uint64_t arg)
     if (!f) return -L_EBADF;
     int64_t r = -L_EINVAL;
     switch (cmd) {
-    case 0: case 1030: return arg > 255 ? (hb_file_put(f), -L_EINVAL) : hb_fd_new(f, cmd == 1030, (int)arg);
+    case 0: case 1030: return arg >= HB_FDS ? (hb_file_put(f), -L_EINVAL) : hb_fd_new(f, cmd == 1030, (int)arg);
     case 1: r = hb_self->proc->cloexec[fd]; break;
     case 2: hb_self->proc->cloexec[fd] = arg & 1; r = 0; break;
     case 3:
@@ -1009,7 +1009,7 @@ int64_t hb_files_call(uint64_t nr, const uint64_t *a)
     case 166: { unsigned was = hb_self->proc->umask; hb_self->proc->umask = (unsigned)a[0] & 0777; return was; }
     case 291: return sys_statx(a[0], P(1), a[2], P(4));
     case 436:                                                        /* close_range */
-        for (uint64_t i = a[0]; i <= a[1] && i < 256; i++) { if (a[2] & 4) hb_self->proc->cloexec[i] = 1; else fd_close(i); }
+        for (uint64_t i = a[0]; i <= a[1] && i < HB_FDS; i++) { if (a[2] & 4) hb_self->proc->cloexec[i] = 1; else fd_close(i); }
         return 0;
     }
     return HB_NOT_MINE;

@@ -17,5 +17,5 @@ run() {
 run /system/bin/sh -c 'echo a | sort'
 run /system/bin/sh -c 'for i in 3 1 2; do echo line $i; done | sort | head -1; n=$(ls /system/bin | wc -l); echo $n; (cd /system/etc; pwd); echo $((6*7))'
 for i in $(seq 20); do run /system/bin/sh -c 'for i in 3 1 2; do echo line $i; done | sort | head -1' > /tmp/one; grep -q "=> 0" /tmp/one || cat /tmp/one; done; echo "20 more done"
-limit=80 show=100 run boot 40
+limit=140 show=100 run boot 40
 grep -v "le_epoll\|HISYSEVENT\|HitraceMeter" build/out.log | grep "^.harbor\|== after\|^ *[0-9]* *[0-9]* \|CRASH" | head -150

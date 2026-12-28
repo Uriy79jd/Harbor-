@@ -95,13 +95,14 @@ typedef struct {
     hb_event *event;                        /* HB_EVENT, HB_TIMER, HB_SIGNALS, HB_EPOLL (harbor_events.c) */
 } hb_file;
 
+#define HB_FDS 4096                         /* open files a program can have */
 typedef struct { uint64_t handler, flags, restorer, mask; } hb_action;
 
 typedef struct hb_process {
     int pid, ppid, pgid;
     hb_memory *mem;
-    hb_file *fds[256];
-    uint8_t cloexec[256];
+    hb_file *fds[HB_FDS];
+    uint8_t cloexec[HB_FDS];
     char cwd[512];
     char *cmdline;                          /* the arguments, each ended by a zero */
     size_t cmdline_len;

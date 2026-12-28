@@ -14,6 +14,7 @@
 #include <fcntl.h>
 #include <signal.h>
 #include <stdio.h>
+#include <sys/resource.h>
 #include <sys/stat.h>
 #include <string.h>
 #include <sys/mman.h>
@@ -43,6 +44,11 @@ void hb_init(const char *root, const char *system, hb_output_fn out, void *user)
     hb_out = out;
     hb_out_user = user;
     signal(SIGPIPE, SIG_IGN);
+    struct rlimit files;                                /* iOS starts an app with room for 256; ask for what it may have */
+    if (!getrlimit(RLIMIT_NOFILE, &files)) {
+        files.rlim_cur = files.rlim_max < 65536 ? files.rlim_max : 65536;
+        if (setrlimit(RLIMIT_NOFILE, &files)) { files.rlim_cur = 10240; setrlimit(RLIMIT_NOFILE, &files); }
+    }
 }
 
 void hb_get_stats(hb_stats *s)
@@ -250,7 +256,7 @@ static hb_memory *prepare(const hb_program *p, char *const *argv, char *const *e
 
 static void close_files(hb_process *p, bool only_cloexec)
 {
-    for (int i = 0; i < 256; i++)
+    for (int i = 0; i < HB_FDS; i++)
         if (p->fds[i] && (!only_cloexec || p->cloexec[i])) {
             hb_file_put(p->fds[i]);
             p->fds[i] = NULL;
@@ -691,7 +697,7 @@ int64_t hb_clone(hb_frame *f)
     p->mem = me->mem;
     p->mem->refs++;
     p->borrows = true;
-    for (int i = 0; i < 256; i++) {
+    for (int i = 0; i < HB_FDS; i++) {
         p->cloexec[i] = me->cloexec[i];
         p->fds[i] = hb_file_hold(me->fds[i]);
     }
