@@ -1,0 +1,975 @@
+[pid=1][Init][INFO][init.c:227]Init fd holder socket done
+[pid=1][Init][ERROR][init.c:79]prelink list not found
+[pid=1][BEGET][INFO][init_utils.c:849]GetParameterFromCmdLine: ret=-1,paramName=bootgroup,value=device.boot.group
+[pid=1][BEGET][ERROR][fstab.c:323]Failed to get fstab item from mount point " /misc "
+[pid=1][BEGET][INFO][fstab.c:513]Mount point not found, try to get path by device name.
+[pid=1][BEGET][ERROR][reboot_misc.c:77]Failed to get misc path
+[pid=1][Init][INFO][init_group_manager.c:235]boot start device.boot.group
+[pid=1][Init][INFO][init.c:342]Executing hook [0:0] cost [106]us, result 0.
+[pid=1][Init][INFO][init.c:342]Executing hook [0:0] cost [57]us, result 0.
+[pid=1][Init][INFO][init.c:342]Executing hook [0:0] cost [2]us, result 0.   (more like this are left out)
+[pid=1][BEGET][INFO][init_utils.c:839]GetExactParameterFromCmdLine: ret=-1,paramName=ohos.boot.root_package,value=
+[pid=1][Init][INFO][init_group_manager.c:102]Parse group config /system/etc/device.boot.group.cfg
+[pid=1][Init][INFO][init.c:463]boot stage: init finish.
+[pid=1][PARAM][WARNING][param_server.c:393]Failed to open file '/sys_prod/etc/param/ohos.para.size' error:2 
+[pid=1][Init][ERROR][init_utils.c:554]Read dir :/proc/dsmm/developer failed.2
+[pid=1][Init][ERROR][init_utils.c:554]Read dir :/proc/dsmm/developer failed.2
+[pid=1][PARAM][ERROR][param_dac.c:238]Read dir :/proc/dsmm/developer failed.2
+[pid=1][Init][ERROR][init_utils.c:554]Read dir :/proc/dsmm/dsl failed.2
+[pid=1][Init][ERROR][init_utils.c:554]Read dir :/proc/dsmm/dsl failed.2
+[pid=1][PARAM][ERROR][param_dac.c:238]Read dir :/proc/dsmm/dsl failed.2
+[pid=1][PARAM][WARNING][param_server.c:408]Set param 'const.build.characteristics' error:107 with only add mode
+[pid=1][PARAM][WARNING][param_server.c:408]Set param 'const.product.model' error:107 with only add mode
+[pid=1][PARAM][WARNING][param_server.c:408]Set param 'const.product.name' error:107 with only add mode
+[pid=1][PARAM][WARNING][param_server.c:408]Set param 'const.product.devicetype' error:107 with only add mode
+[pid=1][PARAM][WARNING][param_server.c:408]Set param 'const.product.manufacturer' error:107 with only add mode
+[pid=1][PARAM][WARNING][param_server.c:408]Set param 'const.product.brand' error:107 with only add mode
+[pid=1][PARAM][WARNING][param_server.c:408]Set param 'persist.ace.darkmode' error:107 with only add mode
+[pid=1][PARAM][WARNING][param_dac.c:170]Invalid dac for 'persist.ace.darkmode' gid -1 uid -1
+[pid=1][PARAM][WARNING][param_dac.c:170]Invalid dac for 'persist.fusion_connectivity.enable_partner_agent' gid -1 uid -1
+[pid=1][PARAM][WARNING][param_dac.c:170]Invalid dac for 'persist.fusion_connectivity.partner_agent_devices' gid -1 uid -1
+[pid=1][PARAM][WARNING][param_dac.c:170]Invalid dac for 'multimedia.medialibrary.' gid -1 uid 0
+[pid=1][PARAM][WARNING][param_dac.c:170]Invalid dac for 'const.accessibility_broker.version' gid -1 uid -1
+[pid=1][PARAM][WARNING][param_dac.c:170]Invalid dac for 'bootevent.netmanager.ready.' gid -1 uid -1
+[pid=1][PARAM][WARNING][param_dac.c:170]Invalid dac for 'bootevent.netsysnative.ready.' gid -1 uid -1
+[pid=1][PLUGIN][INFO][udid_static.c:21]Begin install udidmodule.
+[pid=1][BEGET][ERROR][modulemgr.c:120]Failed to get real path
+[pid=1][BEGET][ERROR][modulemgr.c:171]Failed to install module udidmodule
+[pid=1][PLUGIN][INFO][udid_static.c:24]Begin uninstall udidmodule.
+[pid=1][BEGET][ERROR][modulemgr.c:280]Can not find module udidmodule
+[pid=1][PLUGIN][INFO][udid_static.c:27]Uninstall udidmodule finished.
+[pid=1][Init][INFO][init_config.c:116]ohos.boot.mode 
+[pid=1][BEGET][INFO][init_utils.c:839]GetExactParameterFromCmdLine: ret=-1,paramName=ohos.boot.maintenance.recovery,value=
+[pid=1][BEGET][INFO][init_utils.c:849]GetParameterFromCmdLine: ret=-1,paramName=ohos.boot.minisys.mode,value=
+[pid=1][BEGET][INFO][init_utils.c:849]GetParameterFromCmdLine: ret=-1,paramName=rescue_mode,value=
+[pid=1][PARAM][ERROR][trigger_processor.c:257]Command array size must positive fs
+[pid=1][Init][INFO][init_config.c:103]Import /etc/init.usb.cfg  ...
+[pid=1][Init][INFO][init_config.c:103]Import /vendor/etc/init.emulator.usb.cfg  ...
+[pid=1][Init][INFO][init_config.c:103]Import /etc/init.usb.configfs.cfg  ...
+[pid=1][Init][ERROR][init_config.c:61]Cfg error, /etc/init.usb.configfs.cfg not found
+[pid=1][Init][INFO][init_config.c:103]Import /vendor/etc/init.emulator.cfg  ...
+[pid=1][Init][INFO][init_config.c:103]Import init.emulator.usb.cfg  ...
+[pid=1][Init][ERROR][init_config.c:61]Cfg error, init.emulator.usb.cfg not found
+[pid=1][Init][INFO][init_service_manager.c:945]GetKernelPerm: build kernelPerm str, service name: distributedfiledaemon
+[pid=1][Init][INFO][init_service_socket.c:144]CreateSocket CJAppSpawn success
+[pid=1][Init][INFO][init_service_socket.c:152]CreateSocket restoreContentRecurse /dev/unix/socket/CJAppSpawn success
+[pid=1][Init][INFO][init_service_socket.c:189]Watcher socket fd 11 for service cjappspawn
+[pid=1][Init][INFO][init_service_socket.c:144]CreateSocket HybridSpawn success
+[pid=1][Init][INFO][init_service_socket.c:152]CreateSocket restoreContentRecurse /dev/unix/socket/HybridSpawn success
+[pid=1][Init][INFO][init_service_socket.c:189]Watcher socket fd 12 for service hybridspawn
+[pid=1][Init][ERROR][init_service_manager.c:240]Args size is wrong permission, 0
+[pid=1][Init][ERROR][init_service_manager.c:1100]failed get uid for service fusion_ranging
+[pid=1][Init][ERROR][init_service_manager.c:1264]Service error fusion_ranging parse config error.
+[pid=1][Init][INFO][init_service_manager.c:605]Service : sharing_service ondemand value is false, it should be pulled up by init
+[pid=1][Init][ERROR][init_capability.c:126]service=backup_sa not support caps = CAP_CHMOD caps 41
+[pid=1][Init][INFO][init_service_socket.c:144]CreateSocket NativeSpawn success
+[pid=1][Init][INFO][init_service_socket.c:152]CreateSocket restoreContentRecurse /dev/unix/socket/NativeSpawn success
+[pid=1][Init][INFO][init_service_socket.c:189]Watcher socket fd 13 for service nativespawn
+[pid=1][PARAM][ERROR][trigger_processor.c:257]Command array size must positive services:telecom
+[pid=1][Init][ERROR][init_service_manager.c:1100]failed get uid for service partner_device_agent
+[pid=1][Init][ERROR][init_service_manager.c:1264]Service error partner_device_agent parse config error.
+[pid=1][Init][INFO][init_service_manager.c:945]GetKernelPerm: build kernelPerm str, service name: foundation
+[pid=1][Init][ERROR][init_service_socket.c:137]socket fail 97 
+[pid=1][Init][INFO][init_service_manager.c:945]GetKernelPerm: build kernelPerm str, service name: installs
+[pid=1][Init][ERROR][init_service_manager.c:1091]failed get path for service device_usage_stats_service
+[pid=1][Init][ERROR][init_service_manager.c:1264]Service error device_usage_stats_service parse config error.
+[pid=1][Init][ERROR][init_service_manager.c:240]Args size is wrong permission_acls, 0
+[pid=1][Init][INFO][init.c:500]boot stage: parse config file finish.cfg count 129
+[pid=1][PLUGIN][INFO][init_trace_static.c:21]Install inittrace.
+[pid=1][BEGET][ERROR][modulemgr.c:120]Failed to get real path
+[pid=1][BEGET][ERROR][modulemgr.c:171]Failed to install module inittrace
+[pid=1][Init][INFO][init.c:291]boot job pre-init start.
+[pid=1][Init][INFO][init_common_service.c:711]ServiceStart starting:ueventd
+[pid=101][Init][INFO][init_service.c:291]ServiceExec ueventd
+[pid=1][Init][INFO][init_common_service.c:737]ServiceStart started info ueventd(pid 101 uid 1004)
+[pid=1][Init][INFO][init_common_service.c:711]ServiceStart starting:watchdog_service
+[pid=1][Init][ERROR][init_common_service.c:683]ServiceStart pathArgs invalid, please check watchdog_service,/system/bin/watchdog_service
+[pid=1][Init][ERROR][init_common_service.c:713]IsServiceInvalid falied: watchdog_service
+[pid=1][Init][ERROR][init_service_manager.c:1348]Service watchdog_service start failed!
+[pid=1][Init][INFO][init_cmds.c:357]Mount partitions from fstab file " /vendor/etc/fstab.emulator "
+[pid=1][BEGET][WARNING][fstab_mount.c:88]active virtual InitQuickfix
+[pid=1][BEGET][INFO][fstab_mount.c:1100]active image patch ret = 0
+[pid=1][BEGET][INFO][init_utils.c:849]GetParameterFromCmdLine: ret=-1,paramName=bootslots,value=
+[pid=1][BEGET][INFO][fstab_mount.c:543]Failed to get bootslots value from cmdline
+[pid=1][BEGET][ERROR][fstab_mount.c:432]resize2fs is not exists.
+[pid=1][BEGET][ERROR][fstab_mount.c:963]Failed to resize2fs dir /dev/block/vdd , ret = -1
+[pid=1][BEGET][ERROR][fstab_mount.c:461]e2fsck is not exists.
+[pid=1][BEGET][ERROR][fstab_mount.c:967]Failed to e2fsck dir /dev/block/vdd , ret = -1
+[pid=1][BEGET][INFO][fstab_mount.c:685]Mount device /dev/block/vdd to /data
+[pid=1][BEGET][INFO][init_utils.c:849]GetParameterFromCmdLine: ret=-1,paramName=bootslots,value=
+[pid=1][BEGET][INFO][fstab_mount.c:543]Failed to get bootslots value from cmdline
+[pid=1][BEGET][ERROR][fstab_mount.c:598]boot slot not need CheckVabMountInfo
+[pid=1][BEGET][INFO][fstab_mount.c:996]Mount /dev/block/vdd to /data successful
+[pid=1][Init][INFO][init_cmds.c:363]Mount partitions from fstab file " /vendor/etc/fstab.emulator " finish ret 0
+[pid=101][BEGET][ERROR][init_socket.c:32]Get environment from OHOS_SOCKET_ueventd failed
+[pid=101][BEGET][ERROR][init_socket.c:47]Get control fd from environment failed
+[pid=101][ueventd][WARNING][ueventd_main.c:105]Failed to get uevent socket, try to create
+[pid=101][ueventd][ERROR][ueventd_socket.c:44]Create socket failed, err = 97
+[pid=101][ueventd][ERROR][ueventd_main.c:110]Failed to create uevent socket!
+[harbor] ueventd (101) ended with result 255
+[pid=1][PARAM][WARNING][param_persistadp.c:124]No valid persist parameter file /data/service/el1/startup/parameters/tmp_public_persist_parameters
+[pid=1][Init][INFO][init_common_service.c:711]ServiceStart starting:harbor_home
+[pid=102][BEGET][ERROR][sandbox.c:640]Sandbox system has not been created.
+[pid=102][Init][WARNING][init_common_service.c:457]Service warning -1 harbor_home, failed enter sandbox.
+[pid=102][Init][INFO][init_service.c:291]ServiceExec harbor_home
+[pid=1][Init][INFO][init_common_service.c:737]ServiceStart started info harbor_home(pid 102 uid 0)
+[pid=1][Init][INFO][init.c:296]boot job pre-init finish diff 202064 us.
+[pid=1][Init][INFO][init.c:291]boot job init start.
+[pid=1][BEGET][ERROR][sandbox_namespace.c:30]Open default namespace failed, err=2
+[pid=1][BEGET][ERROR][sandbox_namespace.c:30]Open default namespace failed, err=2
+[pid=1][BEGET][ERROR][sandbox.c:401]Get sandbox namespace fd is failed
+[pid=1][Init][ERROR][init_cmds.c:1380]failed prepare sandbox system.
+[pid=1][Init][ERROR][init_cmds.c:1384]failed set default namespace.
+[pid=1][BEGET][ERROR][sandbox_namespace.c:30]Open default namespace failed, err=2   (more like this are left out)
+[pid=1][BEGET][ERROR][sandbox.c:401]Get sandbox namespace fd is failed
+[pid=1][Init][ERROR][init_cmds.c:1380]failed prepare sandbox chipset.
+[pid=1][Init][ERROR][init_cmds.c:1384]failed set default namespace.
+[pid=1][Init][ERROR][init_common_cmds.c:306]failed write to dest path /dev/urandom  1
+[pid=1][Init][ERROR][init_common_cmds.c:276]failed get real path /system/etc/prop.default
+[pid=1][Init][ERROR][init_common_cmds.c:410]failed change mode " /sys/power/state " to 0660, err=2
+[pid=1][Init][ERROR][init_common_cmds.c:410]failed change mode " /sys/fs/pstore " to 0555, err=2
+[pid=1][Init][ERROR][init_common_cmds.c:171]failed set /proc/sys/kernel/hostname errno: 2
+[pid=1][Init][ERROR][init_common_cmds.c:171]failed set /proc/sys/kernel/domainname errno: 2
+[pid=1][Init][ERROR][init_common_cmds.c:410]failed change mode " /dev/mali0 " to 0666, err=2
+[pid=1][Init][ERROR][init_common_cmds.c:358]Create directory '/log/crash' failed, err=2.
+[pid=1][Init][INFO][init_common_service.c:711]ServiceStart starting:faultloggerd
+[pid=1][Init][ERROR][init_common_service.c:683]ServiceStart pathArgs invalid, please check faultloggerd,/system/bin/faultloggerd
+[pid=1][Init][ERROR][init_common_service.c:713]IsServiceInvalid falied: faultloggerd
+[pid=1][Init][ERROR][init_service_manager.c:1348]Service faultloggerd start failed!
+[pid=1][Init][INFO][init_common_service.c:711]ServiceStart starting:el5_filekey_manager
+[pid=103][BEGET][ERROR][sandbox.c:640]Sandbox system has not been created.
+[pid=103][Init][WARNING][init_common_service.c:457]Service warning -1 el5_filekey_manager, failed enter sandbox.
+[pid=103][Init][INFO][init_service.c:291]ServiceExec el5_filekey_manager
+[pid=1][Init][INFO][init_common_service.c:737]ServiceStart started info el5_filekey_manager(pid 103 uid 3077)
+[pid=1][Init][ERROR][init_common_cmds.c:410]failed change mode " /dev/pids/tasks " to 0755, err=2
+[pid=1][Init][ERROR][init_common_cmds.c:410]failed change mode " /dev/pids/cgroup.procs " to 0755, err=2
+[pid=1][Init][INFO][init_common_service.c:711]ServiceStart starting:hilogd
+[pid=104][Init][INFO][init_service_socket.c:144]CreateSocket hilogInput success
+[pid=104][Init][INFO][init_service_socket.c:152]CreateSocket restoreContentRecurse /dev/unix/socket/hilogInput success
+[pid=104][Init][INFO][init_service_socket.c:144]CreateSocket hilogControl success
+[pid=104][Init][INFO][init_service_socket.c:152]CreateSocket restoreContentRecurse /dev/unix/socket/hilogControl success
+[pid=104][Init][INFO][init_service_socket.c:144]CreateSocket hilogOutput success
+[pid=104][Init][INFO][init_service_socket.c:152]CreateSocket restoreContentRecurse /dev/unix/socket/hilogOutput success
+[pid=104][Init][INFO][init_service.c:291]ServiceExec hilogd
+[pid=1][Init][INFO][init_common_service.c:737]ServiceStart started info hilogd(pid 104 uid 1036)
+[pid=1][Init][ERROR][init_common_cmds.c:410]failed change mode " /dev/cpuset/tasks " to 0664, err=2
+[pid=1][Init][ERROR][init_common_cmds.c:410]failed change mode " /dev/cpuset/foreground/tasks " to 0664, err=2
+[pid=1][Init][ERROR][init_common_cmds.c:410]failed change mode " /dev/cpuset/background/tasks " to 0664, err=2
+[pid=1][Init][ERROR][init_common_cmds.c:410]failed change mode " /dev/cpuset/top-app/tasks " to 0664, err=2
+[pid=1][Init][ERROR][init_common_cmds.c:410]failed change mode " /dev/cpuset/system-background/tasks " to 0664, err=2
+[pid=1][Init][ERROR][init_common_cmds.c:410]failed change mode " /dev/cpuset/cgroup.procs " to 0664, err=2
+[pid=1][Init][ERROR][init_common_cmds.c:410]failed change mode " /dev/cpuset/foreground/cgroup.procs " to 0664, err=2
+[pid=1][Init][ERROR][init_common_cmds.c:410]failed change mode " /dev/cpuset/background/cgroup.procs " to 0664, err=2
+[pid=1][Init][ERROR][init_common_cmds.c:410]failed change mode " /dev/cpuset/top-app/cgroup.procs " to 0664, err=2
+[pid=1][Init][ERROR][init_common_cmds.c:410]failed change mode " /dev/cpuset/system-background/cgroup.procs " to 0664, err=2
+[pid=1][Init][ERROR][init_common_cmds.c:410]failed change mode " /dev/cpuctl/cgroup.procs " to 0664, err=2
+[pid=1][Init][ERROR][init_common_cmds.c:410]failed change mode " /dev/cpuctl/foreground/cgroup.procs " to 0664, err=2
+[pid=1][Init][ERROR][init_common_cmds.c:410]failed change mode " /dev/cpuctl/background/cgroup.procs " to 0664, err=2
+[pid=1][Init][ERROR][init_common_cmds.c:410]failed change mode " /dev/cpuctl/top-app/cgroup.procs " to 0664, err=2
+[pid=1][Init][ERROR][init_common_cmds.c:410]failed change mode " /dev/cpuctl/system-background/cgroup.procs " to 0664, err=2
+[pid=1][Init][ERROR][init_common_cmds.c:410]failed change mode " /dev/cpuctl/tasks " to 0664, err=2
+[pid=1][Init][ERROR][init_common_cmds.c:410]failed change mode " /dev/cpuctl/foreground/tasks " to 0664, err=2
+[pid=1][Init][ERROR][init_common_cmds.c:410]failed change mode " /dev/cpuctl/background/tasks " to 0664, err=2
+[pid=1][Init][ERROR][init_common_cmds.c:410]failed change mode " /dev/cpuctl/top-app/tasks " to 0664, err=2
+[pid=1][Init][ERROR][init_common_cmds.c:410]failed change mode " /dev/cpuctl/system-background/tasks " to 0664, err=2
+[pid=1][Init][ERROR][init_common_cmds.c:589]Failed unlink -rf err=2.
+[pid=1][Init][ERROR][init_common_cmds.c:410]failed change mode " /dev/memcg/tasks " to 0755, err=2
+[pid=1][Init][ERROR][init_common_cmds.c:410]failed change mode " /dev/memcg/memory.oom_control " to 0755, err=2
+[pid=1][Init][ERROR][init_common_cmds.c:410]failed change mode " /dev/memcg/cgroup.event_control " to 0755, err=2
+[pid=1][Init][ERROR][init_common_cmds.c:410]failed change mode " /dev/memcg/memory.pressure_level " to 0755, err=2
+[pid=1][Init][INFO][init_common_service.c:711]ServiceStart starting:key_enable
+[pid=1][Init][ERROR][init_common_service.c:683]ServiceStart pathArgs invalid, please check key_enable,/system/bin/key_enable
+[pid=1][Init][ERROR][init_common_service.c:713]IsServiceInvalid falied: key_enable
+[pid=1][Init][ERROR][init_service_manager.c:1348]Service key_enable start failed!
+[pid=1][Init][INFO][init.c:296]boot job init finish diff 124950 us.
+[pid=1][Init][INFO][init.c:291]boot job boot-service:service-1-000 start.
+[pid=1][Init][INFO][init_common_service.c:711]ServiceStart starting:param_watcher
+[pid=105][BEGET][ERROR][sandbox.c:640]Sandbox system has not been created.   (more like this are left out)
+[pid=105][Init][WARNING][init_common_service.c:457]Service warning -1 param_watcher, failed enter sandbox.
+[pid=105][Init][INFO][init_service.c:291]ServiceExec param_watcher
+[pid=1][Init][INFO][init_common_service.c:737]ServiceStart started info param_watcher(pid 105 uid 1101)
+[pid=1][Init][INFO][init_common_service.c:711]ServiceStart starting:storage_manager
+[pid=106][Init][INFO][init_service.c:291]ServiceExec storage_manager
+[pid=1][Init][INFO][init_common_service.c:737]ServiceStart started info storage_manager(pid 106 uid 1090)
+[pid=1][Init][INFO][init_common_service.c:711]ServiceStart starting:storage_daemon
+[pid=1][Init][ERROR][init_common_service.c:683]ServiceStart pathArgs invalid, please check storage_daemon,/system/bin/storage_daemon
+[pid=1][Init][ERROR][init_common_service.c:713]IsServiceInvalid falied: storage_daemon
+[pid=1][Init][ERROR][init_service_manager.c:1348]Service storage_daemon start failed!
+[pid=1][Init][INFO][init_common_service.c:711]ServiceStart starting:appspawn
+[pid=1][Init][ERROR][init_common_service.c:683]ServiceStart pathArgs invalid, please check appspawn,/system/bin/appspawn
+[pid=1][Init][ERROR][init_common_service.c:713]IsServiceInvalid falied: appspawn
+[pid=1][Init][ERROR][init_service_manager.c:1348]Service appspawn start failed!
+[pid=1][Init][INFO][init.c:296]boot job boot-service:service-1-000 finish diff 33509 us.
+[pid=1][Init][INFO][init.c:291]boot job boot-service:service-1-001 start.
+[pid=1][Init][INFO][init_common_service.c:711]ServiceStart starting:samgr
+[pid=107][Init][WARNING][init_common_service.c:457]Service warning -1 samgr, failed enter sandbox.
+[pid=107][Init][ERROR][init_common_service.c:334]failed open realPath: (null)  /dev/memcg/perf_sensitive/cgroup.procs errno:2.
+[pid=107][Init][INFO][init_service.c:291]ServiceExec samgr
+[pid=1][Init][INFO][init_common_service.c:737]ServiceStart started info samgr(pid 107 uid 5555)
+[pid=1][Init][INFO][init_common_service.c:711]ServiceStart starting:hiview
+[pid=1][Init][ERROR][init_common_service.c:683]ServiceStart pathArgs invalid, please check hiview,/system/bin/hiview
+[pid=1][Init][ERROR][init_common_service.c:713]IsServiceInvalid falied: hiview
+[pid=1][Init][ERROR][init_service_manager.c:1348]Service hiview start failed!
+[pid=1][Init][INFO][init_common_service.c:711]ServiceStart starting:hdf_devmgr
+[pid=1][Init][ERROR][init_common_service.c:683]ServiceStart pathArgs invalid, please check hdf_devmgr,/system/bin/hdf_devmgr
+[pid=1][Init][ERROR][init_common_service.c:713]IsServiceInvalid falied: hdf_devmgr
+[pid=1][Init][ERROR][init_service_manager.c:1348]Service hdf_devmgr start failed!
+[pid=1][Init][INFO][init.c:296]boot job boot-service:service-1-001 finish diff 30798 us.
+[pid=1][Init][INFO][init.c:291]boot job post-init start.
+[pid=1][PARAM][WARNING][trigger_processor.c:368]Can not find trigger firmware_mounts_complete
+[pid=1][Init][INFO][init.c:296]boot job post-init finish diff 632 us.
+[pid=1][Init][INFO][init.c:291]boot job fs start.
+[pid=1][Init][INFO][init.c:296]boot job fs finish diff 51 us.
+[pid=1][Init][INFO][init.c:291]boot job post-fs start.
+[pid=1][Init][ERROR][init_common_cmds.c:410]failed change mode " /sys/fs/selinux/policy " to 0444, err=2
+[pid=1][BEGET][INFO][fstab.c:431]LoadFscryptPolicy start
+[pid=1][BEGET][ERROR][fstab.c:433]LoadFscryptPolicy:buf or fscrypt policy is empty
+[pid=1][Init][WARNING][init_cmds.c:1297]Init fscrypt failed, not enable fscrypt
+[pid=1][PARAM][WARNING][param_persistadp.c:124]No valid persist parameter file /data/service/el1/public/startup/parameters/tmp_private_persist_parame
+[pid=1][PLUGIN][INFO][bootchart_static.c:25]bootchart disabled.
+[pid=1][Init][INFO][init_hook.c:172]Can not get log level from param, keep the original loglevel.
+[pid=1][Init][INFO][init_cmds.c:163]Sync exec: /system/bin/sdc
+[pid=108][Init][ERROR][init_cmds.c:167]execv /system/bin/sdc failed! err 2.
+[harbor] init (108) ended with result 255
+[pid=1][Init][INFO][init_cmds.c:176]Sync exec: /system/bin/sdc result 255 1
+[pid=1][Init][INFO][init_common_service.c:711]ServiceStart starting:wifi_hal_service
+[pid=1][Init][ERROR][init_common_service.c:683]ServiceStart pathArgs invalid, please check wifi_hal_service,/system/bin/wifi_hal_service
+[pid=1][Init][ERROR][init_common_service.c:713]IsServiceInvalid falied: wifi_hal_service
+[pid=1][Init][ERROR][init_service_manager.c:1348]Service wifi_hal_service start failed!
+[pid=1][Init][INFO][init_common_service.c:711]ServiceStart starting:storage_daemon
+[pid=1][Init][ERROR][init_common_service.c:673]ServiceStart invalid:storage_daemon
+[pid=1][Init][ERROR][init_common_service.c:713]IsServiceInvalid falied: storage_daemon
+[pid=1][Init][ERROR][init_service_manager.c:1348]Service storage_daemon start failed!
+[pid=1][Init][ERROR][init_common_cmds.c:358]Create directory '/mnt/data/external' failed, err=2.
+[pid=1][Init][ERROR][init_common_cmds.c:358]Create directory '/mnt/data/dvr' failed, err=2.
+[pid=1][Init][ERROR][init_common_cmds.c:358]Create directory '/mnt/data/external_fuse' failed, err=2.
+[pid=1][Init][ERROR][init_common_cmds.c:358]Create directory '/mnt/data/voldata' failed, err=2.
+[pid=1][Init][ERROR][init_common_cmds.c:358]Create directory '/data/service/el1/public/storage_daemon/radar' failed, err=2.
+[pid=1][Init][INFO][init.c:296]boot job post-fs finish diff 12062 us.
+[pid=1][Init][INFO][init.c:291]boot job late-fs start.
+[pid=1][Init][ERROR][init_common_cmds.c:410]failed change mode " /sys/kernel/debug/tracing " to 0755, err=2
+[pid=1][Init][INFO][init.c:296]boot job late-fs finish diff 174 us.
+[pid=1][Init][INFO][init.c:291]boot job post-fs-data start.
+[pid=1][Init][ERROR][init_common_cmds.c:410]failed change mode " /dev/fscklogs/log " to 0770, err=2
+[pid=1][Init][ERROR][init_common_cmds.c:410]failed change mode " /dev/fuse " to 0660, err=2
+[pid=1][Init][INFO][init_cmds.c:163]Sync exec: /system/bin/resize2fs
+[pid=109][Init][ERROR][init_cmds.c:167]execv /system/bin/resize2fs failed! err 2.
+[harbor] init (109) ended with result 255
+[pid=1][Init][INFO][init_cmds.c:176]Sync exec: /system/bin/resize2fs result 255 1
+[pid=1][Init][INFO][init_common_service.c:711]ServiceStart starting:resource_schedule_executor
+[pid=110][Init][INFO][init_service.c:291]ServiceExec resource_schedule_executor
+[pid=1][Init][INFO][init_common_service.c:737]ServiceStart started info resource_schedule_executor(pid 110 uid 0)
+[pid=1][Init][ERROR][init_common_cmds.c:276]failed get real path /chip_prod/etc/gps/grs_app_global_route_config.json
+[pid=1][Init][INFO][init_common_service.c:711]ServiceStart starting:concurrent_task_service
+[pid=111][Init][WARNING][init_common_service.c:457]Service warning -1 concurrent_task_service, failed enter sandbox.
+[pid=111][Init][INFO][init_service.c:291]ServiceExec concurrent_task_service
+[pid=1][Init][INFO][init_common_service.c:737]ServiceStart started info concurrent_task_service(pid 111 uid 1000)
+[pid=1][Init][ERROR][init_common_cmds.c:325]SetOwner invalid uid : fusion_ranging.
+[pid=1][Init][ERROR][init_common_cmds.c:390]failed change owner /data/service/el1/public/fusion_ranging, err 17.
+[pid=1][Init][INFO][init_common_service.c:711]ServiceStart starting:deviceauth_service
+[pid=112][Init][WARNING][init_common_service.c:457]Service warning -1 deviceauth_service, failed enter sandbox.
+[pid=112][Init][INFO][init_service.c:291]ServiceExec deviceauth_service
+SAFWK: operator() Set process name to resource_schedule_executor
+SAFWK: operator() Set process name to deviceauth_service
+SAFWK: operator() Set process name to concurrent_task_service
+[pid=1][Init][INFO][init_common_service.c:737]ServiceStart started info deviceauth_service(pid 112 uid 3333)
+[pid=1][Init][INFO][init_cmds.c:163]Sync exec: /system/bin/mv
+[harbor] a program with several threads asked for fork(), which is not possible yet
+[harbor] program 104 crashed (abort)
+[harbor] hilogd (104) was ended by signal 6
+SAFWK: operator() Set process name to storage_manager
+[harbor] mv (119) ended with result 0
+[pid=1][Init][INFO][init_cmds.c:176]Sync exec: /system/bin/mv result 0 1
+[pid=1][Init][INFO][init_cmds.c:163]Sync exec: /system/bin/cp
+SAFWK: operator() Set process name to param_watcher
+SAFWK: operator() Set process name to el5_filekey_manager
+[harbor] cp (128) ended with result 1
+[pid=1][Init][INFO][init_cmds.c:176]Sync exec: /system/bin/cp result 1 1
+[pid=1][Init][INFO][init_cmds.c:163]Sync exec: /system/bin/cp
+[harbor] cp (133) ended with result 0
+[pid=1][Init][INFO][init_cmds.c:176]Sync exec: /system/bin/cp result 0 1
+[pid=1][Init][ERROR][init_common_cmds.c:410]failed change mode " /data/service/el1/public/hosts_user/hosts " to 0655, err=2
+[pid=1][Init][INFO][init_common_service.c:711]ServiceStart starting:accessibility
+[pid=134][Init][WARNING][init_common_service.c:457]Service warning -1 accessibility, failed enter sandbox.
+[pid=134][Init][INFO][init_service.c:291]ServiceExec accessibility
+[pid=1][Init][INFO][init_common_service.c:737]ServiceStart started info accessibility(pid 134 uid 1103)
+[pid=1][Init][INFO][init_common_service.c:711]ServiceStart starting:mmi_uinput_service
+[pid=1][Init][ERROR][init_common_service.c:683]ServiceStart pathArgs invalid, please check mmi_uinput_service,/system/bin/uinput_inject
+[pid=1][Init][ERROR][init_common_service.c:713]IsServiceInvalid falied: mmi_uinput_service
+[pid=1][Init][ERROR][init_service_manager.c:1348]Service mmi_uinput_service start failed!
+[pid=1][Init][INFO][init_common_service.c:711]ServiceStart starting:multimodalinput
+[pid=135][Init][WARNING][init_common_service.c:457]Service warning -1 multimodalinput, failed enter sandbox.
+[pid=135][Init][ERROR][init_common_service.c:334]failed open realPath: (null)  /dev/memcg/perf_sensitive/cgroup.procs errno:2.
+[pid=135][Init][INFO][init_service.c:291]ServiceExec multimodalinput
+[pid=1][Init][INFO][init_common_service.c:737]ServiceStart started info multimodalinput(pid 135 uid 6696)
+[pid=1][Init][INFO][init_common_service.c:711]ServiceStart starting:bluetooth_service
+[pid=136][Init][WARNING][init_common_service.c:457]Service warning -1 bluetooth_service, failed enter sandbox.
+[pid=136][Init][INFO][init_service.c:291]ServiceExec bluetooth_service
+[pid=1][Init][INFO][init_common_service.c:737]ServiceStart started info bluetooth_service(pid 136 uid 1002)
+SAMGR: main called, enter System Ability Manager 
+[pid=1][Init][INFO][init_common_service.c:711]ServiceStart starting:intell_voice_service
+[pid=139][Init][WARNING][init_common_service.c:457]Service warning -1 intell_voice_service, failed enter sandbox.
+[pid=139][Init][INFO][init_service.c:291]ServiceExec intell_voice_service
+[E] SAMGR: parse ondemand tag error
+[E] SAMGR: parse ondemand tag error
+[pid=1][Init][INFO][init_common_service.c:737]ServiceStart started info intell_voice_service(pid 139 uid 1042)
+SAFWK: operator() Set process name to multimodalinput
+SAFWK: operator() Set process name to accessibility
+SAFWK: operator() Set process name to intell_voice_service
+[pid=1][Init][ERROR][init_common_cmds.c:589]Failed unlink /data/data/.pulse_dir/runtime/pid err=2.
+SAFWK: operator() Set process name to bluetooth_service
+[pid=1][Init][INFO][init_common_service.c:711]ServiceStart starting:audio_server
+[pid=148][Init][WARNING][init_common_service.c:457]Service warning -1 audio_server, failed enter sandbox.
+[pid=148][Init][INFO][init_service_socket.c:144]CreateSocket native success
+[pid=148][Init][INFO][init_service_socket.c:152]CreateSocket restoreContentRecurse /dev/unix/socket/native success
+[pid=148][Init][ERROR][init_common_service.c:334]failed open realPath: (null)  /dev/memcg/perf_sensitive/cgroup.procs errno:2.   (more like this are left out)
+[pid=148][Init][INFO][init_service.c:291]ServiceExec audio_server
+[pid=1][Init][INFO][init_common_service.c:737]ServiceStart started info audio_server(pid 148 uid 1041)
+[pid=1][Init][INFO][init_cmds.c:163]Sync exec: /system/bin/chown
+[harbor] chown (149) ended with result 0
+[pid=1][Init][INFO][init_cmds.c:176]Sync exec: /system/bin/chown result 0 1
+[pid=1][Init][INFO][init_common_service.c:711]ServiceStart starting:resource_schedule_service
+[pid=150][Init][INFO][init_service.c:291]ServiceExec resource_schedule_service
+SAFWK: operator() Set process name to audio_server
+[pid=1][Init][INFO][init_common_service.c:737]ServiceStart started info resource_schedule_service(pid 150 uid 1096)
+[pid=1][Init][ERROR][init_common_cmds.c:325]SetOwner invalid uid : partner_device_agent.
+[pid=1][Init][ERROR][init_common_cmds.c:390]failed change owner /data/service/el1/public/partner_device_agent, err 17.
+[pid=1][Init][INFO][init_common_service.c:711]ServiceStart starting:memmgrservice
+[pid=154][Init][INFO][init_service.c:291]ServiceExec memmgrservice
+[pid=1][Init][INFO][init_common_service.c:737]ServiceStart started info memmgrservice(pid 154 uid 1111)
+[pid=1][Init][ERROR][init_common_cmds.c:358]Create directory '/data/service/el1/public/profiles/release' failed, err=13.
+[pid=1][Init][ERROR][init_common_cmds.c:358]Create directory '/data/service/el1/public/profiles/debug' failed, err=13.
+[pid=155][Init][ERROR][init_cmds.c:287]DoExec: execute "/system/bin/hks_compatibility_bin" failed: 2.
+[harbor] init (155) ended with result 127   (more like this are left out)
+[pid=1][Init][INFO][init_common_service.c:711]ServiceStart starting:huks_service
+[pid=156][Init][WARNING][init_common_service.c:457]Service warning -1 huks_service, failed enter sandbox.
+[pid=156][Init][INFO][init_service.c:291]ServiceExec huks_service
+[pid=1][Init][INFO][init_common_service.c:737]ServiceStart started info huks_service(pid 156 uid 3510)
+SAFWK: operator() Set process name to resource_schedule_service
+[pid=1][Init][INFO][init.c:296]boot job post-fs-data finish diff 346437 us.
+[pid=1][Init][INFO][init.c:291]boot job early-boot start.
+[pid=1][Init][INFO][init_common_service.c:711]ServiceStart starting:telephony
+[pid=159][Init][WARNING][init_common_service.c:457]Service warning -1 telephony, failed enter sandbox.
+[pid=159][Init][INFO][init_service_socket.c:144]CreateSocket fusioncall success
+[pid=159][Init][INFO][init_service_socket.c:152]CreateSocket restoreContentRecurse /dev/unix/socket/fusioncall success
+[pid=159][Init][INFO][init_service.c:291]ServiceExec telephony
+[E] SAMGR: profile format error: no process tag
+SAFWK: operator() Set process name to memmgrservice
+[pid=1][Init][INFO][init_common_service.c:737]ServiceStart started info telephony(pid 159 uid 1001)
+SAFWK: operator() Set process name to huks_service
+[pid=1][Init][INFO][init_common_service.c:711]ServiceStart starting:netmanager
+[pid=164][Init][WARNING][init_common_service.c:457]Service warning -1 netmanager, failed enter sandbox.
+[pid=164][Init][INFO][init_common_service.c:471]Deal service netmanager job end
+[pid=164][Init][INFO][init_service.c:291]ServiceExec netmanager
+[pid=1][Init][INFO][init_common_service.c:737]ServiceStart started info netmanager(pid 164 uid 1099)
+SAFWK: operator() Set process name to telephony
+[pid=1][Init][INFO][init_common_service.c:711]ServiceStart starting:accesstoken_service
+[pid=167][Init][WARNING][init_common_service.c:457]Service warning -1 accesstoken_service, failed enter sandbox.
+[pid=167][Init][INFO][init_service.c:291]ServiceExec accesstoken_service
+SAMGR: InitProfile spend 115ms
+[E] HISYSEVENT_TRANSPORT: /dev/unix/socket/hisysevent write failed, errno=2, msg=No such file or directory
+[E] HISYSEVENT_TRANSPORT: /dev/unix/socket/hisysevent write failed, errno=2, msg=No such file or directory
+[E] HISYSEVENT_TRANSPORT: /dev/unix/socket/hisysevent write failed, errno=2, msg=No such file or directory   (more like this are left out)
+SAMGR: System Ability Manager enter init
+[E] SAMGR: report event:PROCESS_START_DURATION failed! process:el5_filekey_manager, said:-1, ret:-5.
+[pid=1][Init][INFO][init_common_service.c:737]ServiceStart started info accesstoken_service(pid 167 uid 3020)
+[pid=1][Init][INFO][init_common_service.c:711]ServiceStart starting:wallpaper_service
+[pid=180][Init][WARNING][init_common_service.c:457]Service warning -1 wallpaper_service, failed enter sandbox.
+[pid=180][Init][INFO][init_service.c:291]ServiceExec wallpaper_service
+[pid=1][Init][INFO][init_common_service.c:737]ServiceStart started info wallpaper_service(pid 180 uid 3817)
+[pid=1][Init][INFO][init.c:296]boot job early-boot finish diff 109051 us.
+[pid=1][Init][INFO][init.c:291]boot job boot start.
+[pid=1][Init][ERROR][init_common_cmds.c:410]failed change mode " /sys/block/zram0/idle " to 0664, err=2
+SAFWK: operator() Set process name to netmanager
+[E] SAMGR: report event:PROCESS_START_DURATION failed! process:netmanager, said:-1, ret:-5.
+SAMGR: SA:1151 OpenSo 1ms
+[E] SAMGR: hisysevent report add system ability event failed! ret -5.
+[E] SAMGR: SA:1151 dlopen libnet_conn_manager.z.so failed with errno:Error loading shared library libnet_conn_manager.z.so: No such file or directory!
+SAMGR: SA:1152 OpenSo 1ms
+[E] SAMGR: hisysevent report add system ability event failed! ret -5.
+[E] SAMGR: SA:1152 dlopen libnet_policy_manager.z.so failed with errno:Error loading shared library libnet_policy_manager.z.so: No such file or directory!
+SAMGR: SA:1153 OpenSo 1ms   (more like this are left out)
+[E] SAMGR: hisysevent report add system ability event failed! ret -5.   (more like this are left out)
+[E] SAMGR: SA:1153 dlopen libnet_stats_manager.z.so failed with errno:Error loading shared library libnet_stats_manager.z.so: No such file or directory!
+[pid=1][Init][INFO][init_common_service.c:711]ServiceStart starting:hdcd
+[pid=1][Init][ERROR][init_common_service.c:683]ServiceStart pathArgs invalid, please check hdcd,/system/bin/hdcd
+[pid=1][Init][ERROR][init_common_service.c:713]IsServiceInvalid falied: hdcd
+[pid=1][Init][ERROR][init_service_manager.c:1348]Service hdcd start failed!
+[pid=1][Init][INFO][init_cmds.c:163]Sync exec: /system/bin/mkswap
+[E] SAMGR: SA:1154 dlopen libnet_tether_manager.z.so failed with errno:Error loading shared library libnet_tether_manager.z.so: No such file or directory!
+[E] SAMGR: SA:1157 dlopen libethernet_manager.z.so failed with errno:Error loading shared library libethernet_manager.z.so: No such file or directory!
+[E] SAMGR: SA:8301 dlopen libnetworkslice_manager.z.so failed with errno:Error loading shared library libnetworkslice_manager.z.so: No such file or directory!
+SAFWK: operator() Set process name to accesstoken_service
+[E] SAMGR: report event:PROCESS_START_DURATION failed! process:accesstoken_service, said:-1, ret:-5.
+[E] SAMGR: report event:PROCESS_START_DURATION failed! process:deviceauth_service, said:-1, ret:-5.
+[E] SAMGR: report event:PROCESS_START_DURATION failed! process:resource_schedule_executor, said:-1, ret:-5.
+[E] SAMGR: report event:PROCESS_START_DURATION failed! process:accessibility, said:-1, ret:-5.
+[E] SAMGR: SA:801 dlopen libaccessibleabilityms.z.so failed with errno:Error loading shared library libaccessibleabilityms.z.so: No such file or directory!
+[E] SAMGR: report event:PROCESS_START_DURATION failed! process:multimodalinput, said:-1, ret:-5.
+[E] SAMGR: report event:PROCESS_START_DURATION failed! process:bluetooth_service, said:-1, ret:-5.
+[E] SAMGR: SA:1130 dlopen libbluetooth_server.z.so failed with errno:Error loading shared library libbluetooth_server.z.so: No such file or directory!
+[E] SAMGR: SA:3101 dlopen libmmi-server.z.so failed with errno:Error loading shared library libmmi-server.z.so: No such file or directory!
+[E] SAMGR: report event:PROCESS_START_DURATION failed! process:concurrent_task_service, said:-1, ret:-5.
+[E] SAMGR: report event:PROCESS_START_DURATION failed! process:intell_voice_service, said:-1, ret:-5.
+SAFWK: operator() Set process name to wallpaper_service
+[E] SAMGR: report event:PROCESS_START_DURATION failed! process:wallpaper_service, said:-1, ret:-5.
+[E] SAMGR: SA:3705 dlopen libwallpaper_service.z.so failed with errno:Error loading shared library libwallpaper_service.z.so: No such file or directory!
+[E] SAMGR: report event:PROCESS_START_DURATION failed! process:audio_server, said:-1, ret:-5.
+[E] SAMGR: SA:3009 dlopen libaudio_policy_service.z.so failed with errno:Error loading shared library libaudio_policy_service.z.so: No such file or directory!
+[E] SAMGR: SA:3001 dlopen libaudio_service.z.so failed with errno:Error loading shared library libaudio_service.z.so: No such file or directory!
+[E] SAMGR: report event:SA_LOAD_DURATION failed! SA:1912, ret:-5.
+[E] CONCUR: dlopen fail
+[E] CONCUR: [Interface] task 111 belong to user 1000 open qos node failed, errno = 2
+[E] CONCUR: 1000 set g_defaultQosPolicy failed
+[E] CONCUR: [Interface] task 111 belong to user 1000 open qos node failed, errno = 2
+[E] CONCUR: 1000 set g_foregroundQosPolicy failed
+[E] CONCUR: [Interface] task 111 belong to user 1000 open qos node failed, errno = 2   (more like this are left out)
+SAMGR: insert SA:1912_2
+[E] CONCUR: 1000 set g_backgroundQosPolicy failed
+SAFWK: Publish SA:1912 result:0,spend:1ms
+SAFWK: Start OnStart-SA:1912 finished, spend:2 ms
+[E] CONCUR: 1000 set g_systemServerQosPolicy failed
+[E] CONCUR: 1000 set g_focusQosPolicy failed
+[E] CONCUR: TaskControllerInterface load function failed.
+SAFWK: StartSystemAbilityTask concurrent_task_service SA:1912 init finished, 450 ms
+[E] SAMGR: report event:SA_LOAD_DURATION failed! SA:1912, ret:-5.
+[E] SAMGR: report event:PROCESS_START_DURATION failed! process:resource_schedule_service, said:-1, ret:-5.
+[E] SAMGR: SA:1903 dlopen libbgtaskmgr_service.z.so failed with errno:Error loading shared library libbgtaskmgr_service.z.so: No such file or directory!
+[E] SAMGR: SA:1914 dlopen libstandby_service.z.so failed with errno:Error loading shared library libstandby_service.z.so: No such file or directory!
+[E] SAMGR: SA:1907 dlopen libusagestatservice.z.so failed with errno:Error loading shared library libusagestatservice.z.so: No such file or directory!
+[E] SAMGR: SA:1901 dlopen libresschedsvc.z.so failed with errno:Error loading shared library libresschedsvc.z.so: No such file or directory!
+[E] SAMGR: SA:1906 dlopen libsocperf_server.z.so failed with errno:Error loading shared library libsocperf_server.z.so: No such file or directory!
+[E] SAMGR: SA:1904 dlopen libworkschedservice.z.so failed with errno:Error loading shared library libworkschedservice.z.so: No such file or directory!
+[E] SAMGR: report event:PROCESS_START_DURATION failed! process:storage_manager, said:-1, ret:-5.
+[E] SAMGR: report event:PROCESS_START_DURATION failed! process:memmgrservice, said:-1, ret:-5.
+[E] SAMGR: report event:PROCESS_START_DURATION failed! process:huks_service, said:-1, ret:-5.
+[E] SAMGR: report event:PROCESS_START_DURATION failed! process:param_watcher, said:-1, ret:-5.
+[E] SAMGR: report event:PROCESS_START_DURATION failed! process:telephony, said:-1, ret:-5.
+[E] SAMGR: SA:4010 dlopen libtel_core_service.z.so failed with errno:Error loading shared library libtel_core_service.z.so: No such file or directory!
+[E] SAMGR: SA:4007 dlopen libtel_cellular_data.z.so failed with errno:Error loading shared library libtel_cellular_data.z.so: No such file or directory!
+[E] SAMGR: SA:4006 dlopen libtel_cellular_call.z.so failed with errno:Error loading shared library libtel_cellular_call.z.so: No such file or directory!
+[E] SAMGR: SA:4008 dlopen libtel_sms_mms.z.so failed with errno:Error loading shared library libtel_sms_mms.z.so: No such file or directory!
+[E] SAMGR: report event:SA_LOAD_DURATION failed! SA:3901, ret:-5.   (more like this are left out)
+SAMGR: insert SA:3901_3
+SAFWK: Publish SA:3901 result:0,spend:1ms
+[E] PARAM: Forbid to watcher parameter resourceschedule.memmgr.low.memory.prepare
+[E] BEGET: [service_watcher.c:83]WatchParameter failed! the errNum is 1001
+[E] SAMGR: DeviceParamCollect watch events: resourceschedule.memmgr.low.memory.prepare failed
+[E] SAMGR: hisysevent report samgr sa load event failed! ret -5.
+[harbor] mkswap (187) ended with result 1
+[pid=1][Init][INFO][init_cmds.c:176]Sync exec: /system/bin/mkswap result 1 1
+[pid=1][Init][INFO][init_common_cmds.c:809]Execute command "mkswap /dev/block/zram0" took 231 ms
+[pid=1][Init][INFO][init_cmds.c:163]Sync exec: /system/bin/swapon
+SAMGR: insert SA:8250_4   (more like this are left out)
+SAFWK: Publish SA:8250 result:0,spend:0ms   (more like this are left out)
+SAFWK: Start OnStart-SA:8250 finished, spend:1 ms
+SAFWK: StartSystemAbilityTask el5_filekey_manager SA:8250 init finished, 632 ms
+[E] EL5_FILEKEY_MANAGER: [Init]:Policy not exist, just start service.
+[harbor] swapon (259) ended with result 0
+[pid=1][Init][INFO][init_cmds.c:176]Sync exec: /system/bin/swapon result 0 1
+[pid=1][Init][ERROR][init_common_cmds.c:410]failed change mode " /dev/ttyAMA0 " to 0777, err=2
+[pid=1][Init][ERROR][init_common_cmds.c:410]failed change mode " /sys/class/rfkill/rfkill0/state " to 0775, err=2
+[pid=1][Init][ERROR][init_common_cmds.c:410]failed change mode " /dev/rtkbt_dev " to 0777, err=2
+[pid=1][Init][ERROR][init_common_cmds.c:410]failed change mode " /dev/xt_qtaguid " to 0640, err=2
+[pid=1][Init][ERROR][init_common_cmds.c:410]failed change mode " /dev/dri/card0 " to 0666, err=2
+[pid=1][Init][ERROR][init_common_cmds.c:410]failed change mode " /dev/dri/card1 " to 0666, err=2
+[pid=1][Init][ERROR][init_common_cmds.c:410]failed change mode " /dev/dri/renderD128 " to 0666, err=2
+[pid=1][Init][ERROR][init_common_cmds.c:410]failed change mode " /dev/ion " to 0666, err=2
+[pid=1][Init][ERROR][init_common_cmds.c:410]failed change mode " /dev/sched_rtg_ctrl " to 0666, err=2
+[pid=1][Init][INFO][init_cmds.c:163]Sync exec: /system/bin/chown
+[harbor] chown (261) ended with result 0
+[pid=1][Init][INFO][init_cmds.c:176]Sync exec: /system/bin/chown result 0 1
+[pid=1][Init][INFO][init_common_service.c:711]ServiceStart starting:time_service
+[pid=262][Init][WARNING][init_common_service.c:457]Service warning -1 time_service, failed enter sandbox.
+[pid=262][Init][INFO][init_service.c:291]ServiceExec time_service
+[pid=1][Init][INFO][init_common_service.c:737]ServiceStart started info time_service(pid 262 uid 3819)
+[pid=1][Init][INFO][init_common_service.c:711]ServiceStart starting:msdp
+[pid=263][Init][WARNING][init_common_service.c:457]Service warning -1 msdp, failed enter sandbox.
+[pid=263][Init][INFO][init_service.c:291]ServiceExec msdp
+[pid=1][Init][INFO][init_common_service.c:737]ServiceStart started info msdp(pid 263 uid 6699)
+[pid=1][Init][ERROR][init_common_cmds.c:589]Failed unlink /data/updater/rollback err=2.
+[pid=1][Init][ERROR][init_common_cmds.c:540]DoRmdir: remove /data/updater/partitions failed: 2.
+[pid=1][Init][ERROR][init_common_cmds.c:325]SetOwner invalid uid : i18n_service.
+[pid=1][Init][ERROR][init_common_cmds.c:390]failed change owner /data/service/el1/public/i18n/, err 17.
+[pid=1][Init][ERROR][init_common_cmds.c:325]SetOwner invalid uid : i18n_service.
+[pid=1][Init][ERROR][init_common_cmds.c:390]failed change owner /data/service/el1/public/i18n/timezone/, err 17.
+[pid=1][Init][ERROR][init_common_cmds.c:325]SetOwner invalid uid : i18n_service.   (more like this are left out)
+[pid=1][Init][ERROR][init_common_cmds.c:390]failed change owner /data/service/el1/public/i18n/libphonenumber/, err 17.
+[pid=1][Init][ERROR][init_common_cmds.c:390]failed change owner /data/service/el1/public/i18n/taboo/, err 17.
+[pid=1][Init][ERROR][init_common_cmds.c:390]failed change owner /data/service/el1/public/i18n/global/, err 17.
+[pid=1][Init][ERROR][init_common_cmds.c:390]failed change owner /data/service/el1/public/i18n/icu/, err 17.
+[pid=264][Init][ERROR][init_cmds.c:287]DoExec: execute "/system/bin/hmos_cust_timezone_mount" failed: 2.
+[pid=265][Init][ERROR][init_cmds.c:287]DoExec: execute "/system/bin/hmos_cust_libphonenumber_mount" failed: 2.
+[pid=266][Init][ERROR][init_cmds.c:287]DoExec: execute "/system/bin/hmos_cust_taboo_mount" failed: 2.
+[pid=267][Init][ERROR][init_cmds.c:287]DoExec: execute "/system/bin/icu72_dat_mount" failed: 2.
+[pid=1][Init][INFO][init.c:296]boot job boot finish diff 466103 us.
+[pid=1][PLUGIN][ERROR][init_hisysevent.c:37]Failed to write event ret -5
+[pid=1][Init][INFO][init.c:291]boot job boot-service:service-2-000 start.   (more like this are left out)
+[pid=1][Init][INFO][init_common_service.c:711]ServiceStart starting:useriam
+[pid=268][Init][WARNING][init_common_service.c:457]Service warning -1 useriam, failed enter sandbox.
+[pid=268][Init][INFO][init_common_service.c:471]Deal service useriam job end
+[pid=268][Init][INFO][init_service.c:291]ServiceExec useriam
+[pid=1][Init][INFO][init_common_service.c:737]ServiceStart started info useriam(pid 268 uid 1088)
+[pid=1][Init][INFO][init_common_service.c:711]ServiceStart starting:av_codec_service
+[pid=269][Init][WARNING][init_common_service.c:457]Service warning -1 av_codec_service, failed enter sandbox.
+[pid=269][Init][INFO][init_service.c:291]ServiceExec av_codec_service
+[pid=1][Init][INFO][init_common_service.c:737]ServiceStart started info av_codec_service(pid 269 uid 1013)
+[pid=1][Init][INFO][init_common_service.c:711]ServiceStart starting:sensors
+[pid=270][Init][WARNING][init_common_service.c:457]Service warning -1 sensors, failed enter sandbox.
+[pid=270][Init][INFO][init_service.c:291]ServiceExec sensors
+SAFWK: operator() Set process name to time_service
+SAFWK: operator() Set process name to msdp
+[E] SAMGR: report event:PROCESS_START_DURATION failed! process:time_service, said:-1, ret:-5.
+[E] SAMGR: report event:PROCESS_START_DURATION failed! process:msdp, said:-1, ret:-5.
+[E] SAMGR: SA:2902 dlopen libdevicestatus_service.z.so failed with errno:Error loading shared library libdevicestatus_service.z.so: No such file or directory!
+[pid=1][Init][INFO][init_common_service.c:737]ServiceStart started info sensors(pid 270 uid 6688)
+[pid=1][Init][INFO][init_common_service.c:711]ServiceStart starting:camera_service
+[pid=283][Init][WARNING][init_common_service.c:457]Service warning -1 camera_service, failed enter sandbox.
+[pid=283][Init][ERROR][init_common_service.c:334]failed open realPath: (null)  /dev/memcg/Camera/cgroup.procs errno:2.
+[pid=283][Init][INFO][init_service.c:291]ServiceExec camera_service
+[pid=1][Init][INFO][init_common_service.c:737]ServiceStart started info camera_service(pid 283 uid 1047)
+[pid=1][Init][INFO][init.c:296]boot job boot-service:service-2-000 finish diff 74401 us.   (more like this are left out)
+SAFWK: Start OnStart-SA:3901 finished, spend:334 ms   (more like this are left out)
+SAFWK: StartSystemAbilityTask param_watcher SA:3901 init finished, 835 ms
+SAMGR: set samgr ready ret : succeed
+[pid=1][Init][INFO][init_common_service.c:711]ServiceStart starting:accountmgr
+[pid=285][Init][WARNING][init_common_service.c:457]Service warning -1 accountmgr, failed enter sandbox.
+[pid=285][Init][INFO][init_common_service.c:471]Deal service accountmgr job end
+[pid=285][Init][ERROR][init_common_service.c:334]failed open realPath: (null)  /dev/stune/foreground/tasks errno:2.
+[pid=285][Init][ERROR][init_common_service.c:334]failed open realPath: (null)  /dev/blkio/foreground/tasks errno:2.
+[pid=285][Init][INFO][init_service.c:291]ServiceExec accountmgr
+[pid=1][Init][INFO][init_common_service.c:737]ServiceStart started info accountmgr(pid 285 uid 3058)
+[pid=1][Init][INFO][init_common_service.c:706]ServiceStart already started:memmgrservice
+[pid=1][Init][INFO][init_common_service.c:711]ServiceStart starting:write_updater
+[pid=1][Init][ERROR][init_common_service.c:683]ServiceStart pathArgs invalid, please check write_updater,/system/bin/write_updater
+[pid=1][Init][ERROR][init_common_service.c:713]IsServiceInvalid falied: write_updater
+[pid=1][Init][ERROR][init_service_manager.c:1348]Service write_updater start failed!
+[pid=1][Init][INFO][init_common_service.c:706]ServiceStart already started:msdp
+[pid=1][Init][INFO][init_service_manager.c:1306]Service info selection_service start service bt ext parameter selection_service|8500#3#sys.select
+[pid=1][Init][INFO][init_common_service.c:711]ServiceStart starting:selection_service
+[pid=286][Init][WARNING][init_common_service.c:457]Service warning -1 selection_service, failed enter sandbox.
+[pid=286][Init][INFO][init_common_service.c:471]Deal service selection_service job end
+[pid=286][Init][INFO][init_service.c:291]ServiceExec selection_service
+SAFWK: operator() Set process name to av_codec_service
+SAFWK: operator() Set process name to useriam
+SAFWK: operator() Set process name to sensors
+[E] SAMGR: report event:PROCESS_START_DURATION failed! process:sensors, said:-1, ret:-5.
+[E] SAMGR: report event:PROCESS_START_DURATION failed! process:useriam, said:-1, ret:-5.
+[E] SAMGR: report event:PROCESS_START_DURATION failed! process:av_codec_service, said:-1, ret:-5.
+SAFWK: operator() Set process name to camera_service
+[E] SAMGR: SA:945 dlopen libcompaniondeviceauthservice.z.so failed with errno:Error loading shared library libcompaniondeviceauthservice.z.so: No such file or directory!
+[E] SAMGR: SA:942 dlopen libfaceauthservice.z.so failed with errno:Error loading shared library libfaceauthservice.z.so: No such file or directory!
+[E] SAMGR: SA:943 dlopen libfingerprintauthservice.z.so failed with errno:Error loading shared library libfingerprintauthservice.z.so: No such file or directory!
+[E] SAMGR: report event:PROCESS_START_DURATION failed! process:camera_service, said:-1, ret:-5.
+[E] SAMGR: SA:3008 dlopen libcamera_service.z.so failed with errno:Error loading shared library libcamera_service.z.so: No such file or directory!
+[E] SAMGR: SA:901 dlopen libuserauthservice.z.so failed with errno:Error loading shared library libuserauthservice.z.so: No such file or directory!
+[E] SAMGR: SA:921 dlopen libuserauthservice.z.so failed with errno:Error loading shared library libuserauthservice.z.so: No such file or directory!
+[E] SAMGR: SA:931 dlopen libuserauthservice.z.so failed with errno:Error loading shared library libuserauthservice.z.so: No such file or directory!   (more like this are left out)
+[pid=1][Init][INFO][init_common_service.c:737]ServiceStart started info selection_service(pid 286 uid 1080)
+SAMGR: Start dynamic proc:selection_service,8500,0_401ms
+[pid=1][Init][INFO][init_common_service.c:706]ServiceStart already started:time_service
+[pid=1][Init][INFO][init_common_service.c:711]ServiceStart starting:foundation
+[pid=311][Init][WARNING][init_common_service.c:457]Service warning -1 foundation, failed enter sandbox.
+[pid=311][Init][ERROR][init_common_cmds.c:358]Create directory '/data/storage/el1/bundle' failed, err=2.
+[pid=311][Init][ERROR][init_common_cmds.c:358]Create directory '/data/storage/el2/base' failed, err=2.
+[pid=311][Init][ERROR][init_common_cmds.c:358]Create directory '/data/storage/el2/database' failed, err=2.
+[pid=311][Init][INFO][init_common_service.c:471]Deal service foundation job end
+[pid=311][Init][INFO][init_service.c:291]ServiceExec foundation
+SAFWK: operator() Set process name to accountmgr
+[pid=1][Init][INFO][init_common_service.c:737]ServiceStart started info foundation(pid 311 uid 5523)
+[pid=1][Init][INFO][init_common_service.c:711]ServiceStart starting:pin_auth_host
+[pid=1][Init][ERROR][init_common_service.c:683]ServiceStart pathArgs invalid, please check pin_auth_host,/vendor/bin/hdf_devhost
+[pid=1][Init][ERROR][init_common_service.c:713]IsServiceInvalid falied: pin_auth_host
+[pid=1][Init][ERROR][init_service_manager.c:1348]Service pin_auth_host start failed!
+[pid=1][Init][INFO][init_common_service.c:706]ServiceStart already started:resource_schedule_service
+[pid=1][Init][INFO][init_common_service.c:711]ServiceStart starting:softbus_server
+[pid=315][Init][WARNING][init_common_service.c:457]Service warning -1 softbus_server, failed enter sandbox.
+[pid=315][Init][INFO][init_service.c:291]ServiceExec softbus_server
+[E] SAMGR: report event:PROCESS_START_DURATION failed! process:accountmgr, said:-1, ret:-5.
+SAFWK: operator() Set process name to foundation
+SAFWK: operator() Set process name to selection_service
+[E] SAMGR: SA:8500 dlopen libselection_service.z.so failed with errno:Error loading shared library libselection_service.z.so: No such file or directory!
+[pid=1][Init][INFO][init_common_service.c:737]ServiceStart started info softbus_server(pid 315 uid 1024)
+[E] SAMGR: report sa main exit event failed! ret:-5.
+XCollie: can't open hungtask file, errno:2
+[pid=1][Init][INFO][init_common_service.c:706]ServiceStart already started:wallpaper_service
+[E] SAFWK: DoStartSAProcess InitSystemAbilityProfiles no right profile, will exit
+[pid=1][Init][INFO][init_common_service.c:711]ServiceStart starting:media_monitor
+[pid=328][Init][WARNING][init_common_service.c:457]Service warning -1 media_monitor, failed enter sandbox.
+[E] SAMGR: report event:PROCESS_START_DURATION failed! process:foundation, said:-1, ret:-5.
+[pid=328][Init][INFO][init_service.c:291]ServiceExec media_monitor
+[E] XCollie: can't open hungtask file, errno:2
+[E] SAMGR: SA:401 dlopen libbms.z.so failed with errno:Error loading shared library libbms.z.so: No such file or directory!
+[E] SAMGR: SA:4606 dlopen libwms.z.so failed with errno:Error loading shared library libwms.z.so: No such file or directory!
+[E] SAMGR: SA:4607 dlopen libscreen_session_manager.z.so failed with errno:Error loading shared library libscreen_session_manager.z.so: No such file or directory!
+[E] SAMGR: SA:180 dlopen libabilityms.z.so failed with errno:Error loading shared library libabilityms.z.so: No such file or directory!
+[E] SAMGR: SA:182 dlopen libdataobsms.z.so failed with errno:Error loading shared library libdataobsms.z.so: No such file or directory!
+[E] SAMGR: SA:185 dlopen libagentmgr.z.so failed with errno:Error loading shared library libagentmgr.z.so: No such file or directory!
+[E] SAMGR: SA:501 dlopen libappms.z.so failed with errno:Error loading shared library libappms.z.so: No such file or directory!
+SAFWK: StartSystemAbilityTask resource_schedule_executor SA:1918 init finished, 1120 ms
+[E] SAMGR: SA:6200 dlopen libapp_domain_verify_mgr_service.z.so failed with errno:Error loading shared library libapp_domain_verify_mgr_service.z.so: No such file or directory!
+[E] SAMGR: SA:3299 dlopen libcesfwk_services.z.so failed with errno:Error loading shared library libcesfwk_services.z.so: No such file or directory!
+[E] SAMGR: SA:3203 dlopen libans.z.so failed with errno:Error loading shared library libans.z.so: No such file or directory!
+[E] SAMGR: SA:6105 dlopen libecologicalrulemgr_service.z.so failed with errno:Error loading shared library libecologicalrulemgr_service.z.so: No such file or directory!
+[E] SAMGR: SA:403 dlopen libfms.z.so failed with errno:Error loading shared library libfms.z.so: No such file or directory!
+[E] SAMGR: SA:3704 dlopen libscreenlock_server.z.so failed with errno:Error loading shared library libscreenlock_server.z.so: No such file or directory!
+[pid=1][Init][INFO][init_common_service.c:737]ServiceStart started info media_monitor(pid 328 uid 1043)
+[pid=1][Init][INFO][init_common_service.c:711]ServiceStart starting:distributeddata
+[pid=329][Init][INFO][init_cmds.c:163]Sync exec: /system/bin/chmod
+[E] OpenGLWrapper: Failed to find system config path
+[E] OpenGLWrapper: LoadLayers failed.
+[E] OpenGLWrapper: EglWrapperLayer Init Failed.
+[E] OpenGLWrapper: Failed to dlopen /system/lib64/libiGraphicsCore.z.so. error: Error loading shared library /system/lib64/libiGraphicsCore.z.so: No such file or directory.
+[E] OpenGLWrapper: EglWrapperHookLayer init Failed!
+SAFWK: operator() Set process name to media_monitor
+[E] SAMGR: report event:PROCESS_START_DURATION failed! process:media_monitor, said:-1, ret:-5.
+SAFWK: operator() Set process name to softbus_server
+[E] SAMGR: report event:PROCESS_START_DURATION failed! process:softbus_server, said:-1, ret:-5.
+[E] SAMGR: SA:4700 dlopen libsoftbus_server.z.so failed with errno:Error loading shared library libsoftbus_server.z.so: No such file or directory!
+harbor_home: drawing at 1206 x 2622
+SAFWK: StartSystemAbilityTask media_monitor SA:3013 init finished, 126 ms
+[pid=329][Init][INFO][init_cmds.c:176]Sync exec: /system/bin/chmod result 0 1
+[pid=329][Init][INFO][init_common_cmds.c:809]Execute command "syncexec  /system/bin/chmod 0711 /data/service/el1/public/database" took 235 ms
+[pid=329][Init][INFO][init_cmds.c:163]Sync exec: /system/bin/chown   (more like this are left out)
+[E] StorageManager: [LoadScanResultFromFile:509] LoadScanResultFromFile: file not exist, path=/data/service/el1/public/storage_manager/database/scan_result.json, errno is 2
+SAFWK: StartSystemAbilityTask storage_manager SA:5003 init finished, 1345 ms
+[pid=329][Init][INFO][init_cmds.c:176]Sync exec: /system/bin/chown result 0 1   (more like this are left out)
+[pid=329][Init][INFO][init_cmds.c:163]Sync exec: /system/bin/chmod
+[E] IPCObjectProxy: PrintErrorDetailedInfo: failed, handle:0 error:7 desc:*.accessToken proxy:345314112 time:723261537000
+[pid=329][Init][INFO][init_cmds.c:176]Sync exec: /system/bin/chmod result 0 1
+[pid=329][Init][INFO][init_common_cmds.c:809]Execute command "syncexec  /system/bin/chmod -R 2770 /data/service/el1/public/database/distributeddata
+[pid=329][Init][INFO][init_common_service.c:471]Deal service distributeddata job end
+[pid=329][Init][ERROR][init_common_service.c:334]failed open realPath: (null)  /dev/stune/foreground/tasks errno:2.
+[pid=329][Init][ERROR][init_common_service.c:334]failed open realPath: (null)  /dev/blkio/foreground/tasks errno:2.
+[pid=329][Init][INFO][init_service.c:291]ServiceExec distributeddata
+[pid=1][Init][INFO][init_common_service.c:737]ServiceStart started info distributeddata(pid 329 uid 3012)
+[pid=1][Init][INFO][init_common_cmds.c:809]Execute command "start  distributeddata" took 589 ms
+[pid=1][Init][INFO][init_common_service.c:711]ServiceStart starting:inputmethod_service
+[pid=351][Init][WARNING][init_common_service.c:457]Service warning -1 inputmethod_service, failed enter sandbox.
+[pid=351][Init][INFO][init_service.c:291]ServiceExec inputmethod_service
+[pid=1][Init][INFO][init_common_service.c:737]ServiceStart started info inputmethod_service(pid 351 uid 3820)
+[pid=1][Init][INFO][init_common_service.c:711]ServiceStart starting:telecom
+[pid=352][Init][WARNING][init_common_service.c:457]Service warning -1 telecom, failed enter sandbox.
+[pid=352][Init][INFO][init_service.c:291]ServiceExec telecom
+SAFWK: operator() Set process name to inputmethod_service
+[pid=1][Init][INFO][init_common_service.c:737]ServiceStart started info telecom(pid 352 uid 1001)
+[pid=1][Init][INFO][init_common_service.c:706]ServiceStart already started:bluetooth_service
+[pid=1][Init][INFO][init_common_service.c:711]ServiceStart starting:security_guard
+[pid=355][Init][WARNING][init_common_service.c:457]Service warning -1 security_guard, failed enter sandbox.
+[pid=355][Init][INFO][init_common_service.c:471]Deal service security_guard job end
+[pid=355][Init][INFO][init_service.c:291]ServiceExec security_guard
+[E] SAMGR: report event:PROCESS_START_DURATION failed! process:inputmethod_service, said:-1, ret:-5.
+SAFWK: StartSystemAbilityTask av_codec_service SA:3011 init finished, 832 ms
+[E] SAMGR: SA:3703 dlopen libinputmethod_service.z.so failed with errno:Error loading shared library libinputmethod_service.z.so: No such file or directory!
+[pid=1][Init][INFO][init_common_service.c:737]ServiceStart started info security_guard(pid 355 uid 3520)
+[pid=1][Init][INFO][init_common_service.c:706]ServiceStart already started:accessibility
+[pid=1][Init][INFO][init_common_service.c:711]ServiceStart starting:privacy_service
+[pid=360][Init][WARNING][init_common_service.c:457]Service warning -1 privacy_service, failed enter sandbox.
+[pid=360][Init][INFO][init_service.c:291]ServiceExec privacy_service
+[pid=1][Init][INFO][init_common_service.c:737]ServiceStart started info privacy_service(pid 360 uid 3020)
+[pid=1][Init][INFO][init_common_service.c:711]ServiceStart starting:sharing_service
+[pid=361][Init][WARNING][init_common_service.c:457]Service warning -1 sharing_service, failed enter sandbox.
+[pid=361][Init][INFO][init_cmds.c:163]Sync exec: /system/bin/chmod   (more like this are left out)
+[pid=361][Init][INFO][init_cmds.c:176]Sync exec: /system/bin/chmod result 0 1   (more like this are left out)
+SAFWK: operator() Set process name to telecom
+SAFWK: operator() Set process name to privacy_service
+[E] SAMGR: report event:PROCESS_START_DURATION failed! process:privacy_service, said:-1, ret:-5.
+[E] ATM: [GetDlpPermissions]Read(/system/etc/dlp_permission/clone_app_permission.json) failed, err = 12100021.
+[E] SAMGR: report event:PROCESS_START_DURATION failed! process:telecom, said:-1, ret:-5.
+[E] SAMGR: SA:4005 dlopen libtel_call_manager.z.so failed with errno:Error loading shared library libtel_call_manager.z.so: No such file or directory!
+[E] SAMGR: SA:4009 dlopen libtel_state_registry.z.so failed with errno:Error loading shared library libtel_state_registry.z.so: No such file or directory!
+[E] ATM: [IsDirExsit]Get file attributes failed, errno 2.
+[E] ATM: [IsDirExsit]Get file attributes failed, errno 2.
+[E] ATM: [IsDirExsit]Get file attributes failed, errno 2.   (more like this are left out)
+[pid=361][Init][INFO][init_common_service.c:471]Deal service sharing_service job end
+[pid=361][Init][INFO][init_service.c:291]ServiceExec sharing_service
+[E] SilentProxy: IsSupportSilentFromProxy:Failed to open silent json file
+[E] SilentProxy: IsSupportSilentFromService:GetRdbService failed, err is 27394049.
+[E] utils_base: AshmemOpenLocked: fd is invalid, fd = -1, errno = 2
+[E] utils_base: AshmemCreate: Failed to exec AshmemOpen fd = -1
+[E] utils_base: CreateAshmem: Failed to exec AshmemCreate, fd= -1
+[E] SharedBlock: Create:Failed to create ashmem errno 2
+[pid=1][Init][INFO][init_common_service.c:737]ServiceStart started info sharing_service(pid 361 uid 1041)
+[pid=1][Init][INFO][init_common_service.c:711]ServiceStart starting:av_session
+[pid=381][Init][WARNING][init_common_service.c:457]Service warning -1 av_session, failed enter sandbox.
+[pid=381][Init][INFO][init_service.c:291]ServiceExec av_session
+SAFWK: operator() Set process name to security_guard
+[E] SAMGR: report event:PROCESS_START_DURATION failed! process:security_guard, said:-1, ret:-5.
+[pid=1][Init][INFO][init_common_service.c:737]ServiceStart started info av_session(pid 381 uid 6700)
+[pid=1][Init][INFO][init_common_service.c:706]ServiceStart already started:netmanager
+[pid=1][Init][INFO][init_common_service.c:711]ServiceStart starting:faultloggerd
+[pid=1][Init][ERROR][init_common_service.c:673]ServiceStart invalid:faultloggerd
+[pid=1][Init][ERROR][init_common_service.c:713]IsServiceInvalid falied: faultloggerd
+[pid=1][Init][ERROR][init_service_manager.c:1348]Service faultloggerd start failed!
+[pid=1][Init][INFO][init_common_service.c:711]ServiceStart starting:media_service
+[pid=388][Init][WARNING][init_common_service.c:457]Service warning -1 media_service, failed enter sandbox.
+[pid=388][Init][INFO][init_service.c:291]ServiceExec media_service
+[pid=1][Init][INFO][init_common_service.c:737]ServiceStart started info media_service(pid 388 uid 1013)
+[pid=1][Init][INFO][init_common_service.c:711]ServiceStart starting:render_service
+[pid=389][Init][WARNING][init_common_service.c:457]Service warning -1 render_service, failed enter sandbox.
+[pid=389][Init][ERROR][init_common_service.c:334]failed open realPath: (null)  /dev/memcg/perf_critical/cgroup.procs errno:2.
+[pid=389][Init][INFO][init_service.c:291]ServiceExec render_service
+[pid=1][Init][INFO][init_common_service.c:737]ServiceStart started info render_service(pid 389 uid 1003)
+[pid=1][Init][INFO][init_common_service.c:706]ServiceStart already started:concurrent_task_service
+[pid=1][Init][INFO][init_common_service.c:711]ServiceStart starting:netsysnative
+SAFWK: operator() Set process name to av_session
+[pid=390][Init][WARNING][init_common_service.c:457]Service warning -1 netsysnative, failed enter sandbox.
+[pid=390][Init][INFO][init_common_service.c:471]Deal service netsysnative job end
+[pid=390][Init][INFO][init_service_socket.c:144]CreateSocket dnsproxyd success
+[pid=390][Init][INFO][init_service_socket.c:152]CreateSocket restoreContentRecurse /dev/unix/socket/dnsproxyd success
+[E] SAMGR: report event:PROCESS_START_DURATION failed! process:av_session, said:-1, ret:-5.
+[pid=390][Init][INFO][init_service_socket.c:144]CreateSocket multivpnfd success
+[pid=390][Init][INFO][init_service_socket.c:152]CreateSocket restoreContentRecurse /dev/unix/socket/multivpnfd success
+[pid=390][Init][INFO][init_service_socket.c:144]CreateSocket tunfd success
+[pid=390][Init][INFO][init_service_socket.c:152]CreateSocket restoreContentRecurse /dev/unix/socket/tunfd success
+[pid=390][Init][INFO][init_service_socket.c:144]CreateSocket fwmarkd success
+[E] SAMGR: SA:3010 dlopen libavsession_service.z.so failed with errno:Error loading shared library libavsession_service.z.so: No such file or directory!
+[pid=390][Init][INFO][init_service_socket.c:152]CreateSocket restoreContentRecurse /dev/unix/socket/fwmarkd success
+[pid=390][Init][INFO][init_service.c:291]ServiceExec netsysnative
+SAFWK: operator() Set process name to media_service
+[E] SAMGR: report event:PROCESS_START_DURATION failed! process:media_service, said:-1, ret:-5.
+[E] SAMGR: SA:3002 dlopen libmedia_service.z.so failed with errno:Error loading shared library libmedia_service.z.so: No such file or directory!
+[pid=1][Init][INFO][init_common_service.c:737]ServiceStart started info netsysnative(pid 390 uid 1098)
+[pid=1][Init][INFO][init_common_service.c:711]ServiceStart starting:ui_service
+[pid=403][Init][WARNING][init_common_service.c:457]Service warning -1 ui_service, failed enter sandbox.
+[pid=403][Init][INFO][init_service.c:291]ServiceExec ui_service
+SAFWK: operator() Set process name to distributeddata
+[E] SAMGR: report event:PROCESS_START_DURATION failed! process:distributeddata, said:-1, ret:-5.
+[E] SAMGR: SA:1301 dlopen libdistributeddataservice.z.so failed with errno:Error loading shared library libdistributeddataservice.z.so: No such file or directory!
+[harbor] selection_service (286) ended with result 0
+[pid=1][Init][INFO][init_common_service.c:737]ServiceStart started info ui_service(pid 403 uid 1048)
+[pid=1][Init][INFO][init_common_service.c:711]ServiceStart starting:drm_service
+SAFWK: operator() Set process name to sharing_service
+[pid=411][Init][WARNING][init_common_service.c:457]Service warning -1 drm_service, failed enter sandbox.
+[pid=411][Init][INFO][init_service.c:291]ServiceExec drm_service
+[E] SAMGR: report event:PROCESS_START_DURATION failed! process:sharing_service, said:-1, ret:-5.
+[E] SAMGR: SA:5527 dlopen libsharing_service.z.so failed with errno:Error loading shared library libsharing_service.z.so: No such file or directory!
+[E] SAMGR: SA:5528 dlopen libsharing_service.z.so failed with errno:Error loading shared library libsharing_service.z.so: No such file or directory!
+[E] ATM: [ReportDataUsageFileInfo]Data usage file info, path=/data/service/el0/access_token, entryCount=2; filename=., size=128, atime=1798426253, mtime=1798426253, inode=3132584; filename=nativetoken.json, size=79937, atime=1798426432, mtime=1798426430, inode=3132586
+[E] ATM: [ReportDataUsageFileInfo]Data usage file info, path=/data/service/el1/public/access_token/, entryCount=14; filename=., size=480, atime=1798426257, mtime=1798426256, inode=3132810; filename=permission_used_record.db, size=4096, atime=1798426256, mtime=1798426256, inode=3133065; filename=lock, size=96, atime=1798426256, mtime=1798426256, inode=3133044; filename=access_token.db-compare, size
+SAFWK: operator() Set process name to ui_service
+[pid=1][Init][INFO][init_common_service.c:737]ServiceStart started info drm_service(pid 411 uid 1077)
+[pid=1][Init][INFO][init_common_service.c:711]ServiceStart starting:powermgr
+[pid=422][Init][WARNING][init_common_service.c:457]Service warning -1 powermgr, failed enter sandbox.
+[E] SAMGR: report event:PROCESS_START_DURATION failed! process:ui_service, said:-1, ret:-5.
+[pid=422][Init][ERROR][init_common_cmds.c:410]failed change mode " /sys/power/resume " to 0660, err=2
+[pid=422][Init][ERROR][init_common_cmds.c:410]failed change mode " /sys/power/resume_offset " to 0660, err=2
+[pid=422][Init][ERROR][init_common_cmds.c:410]failed change mode " /sys/hibernate/resume " to 0660, err=2
+[pid=422][Init][ERROR][init_common_cmds.c:410]failed change mode " /sys/power/wakeup_count " to 0664, err=2
+[pid=422][Init][INFO][init_common_service.c:471]Deal service powermgr job end
+[pid=422][Init][INFO][init_service.c:291]ServiceExec powermgr
+[pid=1][Init][INFO][init_common_service.c:737]ServiceStart started info powermgr(pid 422 uid 5528)
+[pid=1][Init][INFO][init_common_service.c:711]ServiceStart starting:device_manager
+[pid=427][Init][WARNING][init_common_service.c:457]Service warning -1 device_manager, failed enter sandbox.
+[pid=427][Init][INFO][init_common_service.c:471]Deal service device_manager job end
+[pid=427][Init][INFO][init_service.c:291]ServiceExec device_manager
+[E] HUKS: MoveDirectoryTree: copy oldDir to newDir failed No such file or directory
+
+SAFWK: operator() Set process name to netsysnative
+[pid=1][Init][INFO][init_common_service.c:737]ServiceStart started info device_manager(pid 427 uid 3062)
+[pid=1][Init][INFO][init_common_service.c:706]ServiceStart already started:resource_schedule_executor
+[pid=1][Init][INFO][init_common_service.c:706]ServiceStart already started:telephony
+SAFWK: StartSystemAbilityTask accesstoken_service SA:3503 init finished, 1907 ms
+[E] SAMGR: report event:PROCESS_START_DURATION failed! process:netsysnative, said:-1, ret:-5.
+[E] HUKS: IfNotSuccAppendHdiErrorInfo: HuksAccessGetErrorInfo fail, ret = -14, errMsg size = 532
+
+[E] HUKS: HksServiceInitialize: hks core service initialize failed! ret = -14
+   (more like this are left out)
+[E] HUKS: HksReport: report fault event failed, ret = -5
+[E] HUKS: Init: Init hks service failed!
+[E] HUKS: OnStart: Failed to init HksService
+SAFWK: StartSystemAbilityTask huks_service SA:3510 init finished, 2048 ms
+SAFWK: operator() Set process name to powermgr
+[E] SAMGR: report event:PROCESS_START_DURATION failed! process:powermgr, said:-1, ret:-5.
+[E] SAMGR: SA:3302 dlopen libbatteryservice.z.so failed with errno:Error loading shared library libbatteryservice.z.so: No such file or directory!
+[E] ATM: [Open]Open db enter.
+SAFWK: operator() Set process name to drm_service
+[E] PRIVACY: [UpdatePermUsedRecToggleStatusMapFromDb]Not exsit record, res:0.
+[E] SAMGR: report event:PROCESS_START_DURATION failed! process:drm_service, said:-1, ret:-5.
+SAFWK: operator() Set process name to device_manager
+SAFWK: StartSystemAbilityTask privacy_service SA:3505 init finished, 513 ms
+[E] SAMGR: report event:PROCESS_START_DURATION failed! process:device_manager, said:-1, ret:-5.
+[E] SAMGR: SA:4802 dlopen libdevicemanagerservice.z.so failed with errno:Error loading shared library libdevicemanagerservice.z.so: No such file or directory!
+[E] PARAM: [param_manager.c:828]SystemReadParam failed!name is:persist.hiview.leak_detector,errNum is:106
+[E] PARAM: [param_manager.c:828]SystemReadParam failed!name is:persist.hiview.leak_detector,errNum is:106
+[E] MemMgr: KernelInterface::WriteToFile file path cannot be canonicalized
+[E] IPCObjectProxy: PrintErrorDetailedInfo: failed, handle:0 error:7 desc:*.accessToken proxy:337139280 time:724192934000
+[E] SA: GetWallClockRtcId# failed to open /sys/class/rtc:No such file or directory
+[E] SA: GetWallClockRtcId# failed to open /sys/class/rtc:No such file or directory
+[E] SA: GetTimeZoneAvailableIDs# Get realpath failed, errno: 2
+[E] SA: ConvertTimeZone# No found convert timezone file,2:No such file or directory
+[E] SA: SetTimezone# Invalid timezone
+[E] SA: Init# Init Set kernel failed
+[E] SA: ElapsedRealtimeMillis# Missing authoritative time source
+SAFWK: StartSystemAbilityTask time_service SA:3702 init finished, 1679 ms
+[E] SA_CLIENT: GetSaWrap SA:5100 not start
+[E] AccountCommonFwk: ret -5, operationStr AccountMgr service onstart finished., id -1.
+[E] IPCObjectProxy: PrintErrorDetailedInfo: failed, handle:0 error:7 desc:*.accessToken proxy:810997328 time:724668273000   (more like this are left out)
+[E] PARAM: [param_manager.c:828]SystemReadParam failed!name is:persist.hiview.leak_detector,errNum is:106   (more like this are left out)
+SAFWK: StartSystemAbilityTask ui_service SA:7001 init finished, 766 ms
+SAFWK: StartSystemAbilityTask ui_service SA:7002 init finished, 766 ms
+[E] NetsysNativeService: ReadMaxUidConfig fstream failed
+[E] NetsysNativeService: [NetlinkSocket] create socket failed: 97
+[E] NetsysNativeService: ClearRules failed, err is -1
+[E] NetsysNativeService: GetInterfaceNames opendir fail 2
+[E] NetsysNativeService: Creat socket for family failed NetLinkType is 0: Address family not supported by protocol = 97
+[E] NetsysNativeService: Creat socket for family failed NetLinkType is 5: Address family not supported by protocol = 97
+[E] NetsysNativeService: Creat socket for family failed NetLinkType is 12: Address family not supported by protocol = 97   (more like this are left out)
+[E] NetSysBpf: error msg is path is not valid
+[harbor] system call 280 is not supported yet
+[E] BEGET: [init_socket.c:51]Get socket option fail, err=92 
+[E] NetsysNativeService: FwmarkNetwork: listen failed result -1, errno: 9
+[E] NetSysBpf: (netstats)Could not get bpf ring buffer map
+SAFWK: StartSystemAbilityTask netsysnative SA:1158 init finished, 749 ms
+[E] CONCUR: [TaskControllerInterface] RequestAuth failed, funcLoader_ load func failed
+[E] NetsysNativeService: Enter StartListen
+[E] BEGET: [init_socket.c:51]Get socket option fail, err=92 
+[E] NetsysNativeService: create socket failed 92
+[E] SG_Service: [Load]path is empty
+[E] SG_Service: [Load]path is empty
+[E] SG_Service: [InitAllConfig]init event config error
+[E] SG_Service: [InitAllConfig]init event config error
+[E] SG_Service: [Load]path is empty   (more like this are left out)
+[E] SG_Service: [InitAllConfig]init event group config error
+[E] SG_Service: [InitAllConfig]init event group config error
+[E] S_COLLCTOR: [SubscribeCollectors]Invalid input parameter
+[E] SG_Service: [SubscriberEventOnSgStart]subscribe sg failed
+SAFWK: StartSystemAbilityTask security_guard SA:3524 init finished, 1091 ms
+SAFWK: StartSystemAbilityTask security_guard SA:3523 init finished, 1092 ms
+[E] DRM: {LoadPluginInfo()-drm_host_manager.cpp:415}LoadPluginInfo unable to open file:/etc/drm/drm_plugin_lazyloding.cfg.
+[E] SA_CLIENT: GetSaWrap SA:200 not start
+[E] DistributedAccountFwk: Get account object from samgr failed
+[E] DistributedAccountFwk: Get proxy failed
+[E] OsAccountNativeFwk: failed to get os account service
+[E] MemMgr: MultiAccountManager::Init Manager initial failed, try again after 3s!, retryTimes = 1/10
+[E] MemMgr: KernelInterface::WriteToFile file path cannot be canonicalized
+[E] MemMgr: KernelInterface::WriteToFile file path cannot be canonicalized   (more like this are left out)
+[E] MemMgr: Memcg::WriteToFile_ failed. 300 > /dev/memcg/memory.app_score
+[E] MemMgr: Memcg::ReadScoreAndReclaimRatiosFromKernel_ file not found. /dev/memcg/memory.zswapd_single_memcg_param
+[E] MemMgr: ReclaimStrategyManager::Init init failed
+[E] MemMgr: NandLifeController::Init will not limit swap-out!
+[E] MemMgr: MemoryPressureObserver::MemoryPressureObserver handler init success!
+[E] MemMgr: KernelInterface::EchoToPath echo enable > /proc/sys/kernel/hyperhold/enable failed: file is not open
+[E] MemMgr: KernelInterface::EchoToPath echo enable > /proc/sys/kernel/hyperhold/enable failed: file is not open
+[E] MemMgr: KernelInterface::EchoToPath echo enable > /proc/sys/kernel/hyperhold/enable failed: file is not open   (more like this are left out)
+SAFWK: StartSystemAbilityTask memmgrservice SA:1909 init finished, 3469 ms
+[E] SA_CLIENT: GetSaWrap SA:5100 not start   (more like this are left out)
+[E] sensor_interface_proxy: Get:get IServiceManager failed!
+[E] HUKS: GetHksProxy: GetHksProxy GetSystemAbility 3510 is null
+[E] HUKS: HksSendRequest: GetHksProxy null
+[E] HUKS: HksKeyExist: leave KeyExist, result = -2
+[E] utils_base: path (/system/etc/multimediaplugin/image) to realpath error: No such file or directory
+[E] PlatformAdp: path to real path error.
+[E] PluginServer: failed to check and normalize path: /system/etc/multimediaplugin/image.
+[E] PluginServer: failed to find any valid plugin path.
+[E] utils_base: path (/system/etc/multimediaplugin/image) to realpath error: No such file or directory
+[E] PlatformAdp: path to real path error.
+[E] PluginServer: failed to check and normalize path: /system/etc/multimediaplugin/image.
+[E] PluginServer: failed to find any valid plugin path.
+[E] ImplClassMgr: failed to get class by serviceFlag, iid: 1, serviceType: 0.
+[E] PluginServer: failed to get class by serviceType, resultGst: 63111172, resultFw: 63111172.
+[E] OHOS::RS: RSRenderService set SCHED_FIFO succeed.
+[E] RSRenderModeConfigParser: LoadConfigurations: GetOneCfgFile failed, config file not found
+[E] RSRenderModeConfigParser: Parse: LoadConfiguration failed
+[E] RSRenderModeConfigParser: BuildRenderConfig: multiprocess parse failed
+[E] RSRenderService: InitRenderServerConfig: renderModeConfig[0] default_group[0]
+[E] OHOS::RS: XMLParserBase read system file failed
+[E] hgm: LoadConfiguration XMLParser xmlReadFile failed
+[E] hgm: Parse XMLParser xmlDocument_ is empty, should do LoadConfiguration first
+[E] hgm: Init failed to get parsed data
+[E] Vsync: Initialize: Failed to load library libdvsync.z.so.
+[E] skia: RSUniRenderThread Started ...
+[E] OpenGLWrapper: Failed to find system config path
+[E] OpenGLWrapper: LoadLayers failed.
+[E] OpenGLWrapper: EglWrapperLayer Init Failed.
+[E] OpenGLWrapper: Failed to dlopen /system/lib64/libiGraphicsCore.z.so. error: Error loading shared library /system/lib64/libiGraphicsCore.z.so: No such file or directory.
+[E] OpenGLWrapper: EglWrapperHookLayer init Failed!
+[E] DRM: {InitGetMediaKeySystems()-drm_host_manager.cpp:748}InitGetMediaKeySystems deviceMgr == nullptr
+[E] DRM: {StartDrmNetObserver()-mediakeysystemfactory_service.cpp:474}not TV,StartDrmNetObserver stop
+[E] DumperService: LoadStringFromProcCb# realpath failed, errno=2, path=/proc/411/smaps_rollup
+[E] DRM: {WriteServiceEvent()-drm_dfx.cpp:48}EventWrite failed, res = <private>
+SAFWK: StartSystemAbilityTask drm_service SA:3012 init finished, 2008 ms
+[E] DumperService: LoadStringFromProcCb# realpath failed, errno=2, path=/proc/411/smaps_rollup
+[E] DRM: {WriteServiceEvent()-drm_dfx.cpp:48}EventWrite failed, res = <private>
+[E] SAMGR: hisysevent report samgr sa load fail event failed! ret -5.
+[E] SAMGR: process:selection_service not exist
+[E] MemMgr: MemMgrEventCenter::RegisterAppStateObserver ConnectAppMgrService fail, try again! retryTimes=1
+[E] HUKS: GetHksProxy: GetHksProxy GetSystemAbility 3510 is null
+[E] HUKS: HksSendRequest: GetHksProxy null
+[E] HUKS: HksClientGenerateKey: HksSendRequest fail, ret = -2
+[E] HUKS: HksGenerateKey: leave GenerateKey, result = -2
+[E] AccountMgrService: HksGenerateKey err = -2
+[E] AccountMgrService: Call dlopen failed, error=Error loading shared library /system/lib64/platformsdk/libactivation_lock_sdk.z.so: No such file or directory.
+[E] AccountCommonFwk: cannot find file, path = /system/etc/account/os_account_constraint_config.json
+[E] AccountMgrService: Get 100 base os account constraints failed.
+[E] AccountCommonFwk: cannot find file, path = /system/etc/account/os_account_config.json
+[E] AccountMgrService: Get content from file /system/etc/account/os_account_config.json failed!
+[E] AccountCommonFwk: Stat /data/service/el1/public/account/100/account_info.json failed, errno=2.
+[E] AccountMgrService: File /data/service/el1/public/account/100/account_info.json does not exist err, errcode=4194332
+[E] KvStoreServiceDeathNotifier: [a92ab1cf442fb56, 0, 0] GetDistributedKvDataService: Initialize proxy failed.
+[E] SecurityManager: [a92ab1cf442fb56, 0, 0] GetHandle: dlopen crypto so failed errno is 2
+[E] BinderInvoker: OnAcquireObject: 321787344 is invalid
+[E] BinderInvoker: OnAcquireObject: 321787344 is invalid
+[E] BinderInvoker: OnAcquireObject: 321787312 is invalid   (more like this are left out)
+SAFWK: StartSystemAbilityTask accountmgr SA:200 init finished, 4416 ms
+[E] IPCObjectProxy: PrintErrorDetailedInfo: failed, handle:3 error:32 desc:*.IOsAccount proxy:187426352 time:727201531000
+[E] OsAccountNativeFwk: SubscribeOsAccount failed, errCode=32
+[E] SA: RegisterOsAccountSubscriber# Subscribe user removed event failed, errcode:32
+[E] AccountMgrService: Kvstore get failed, status: 27459591
+[E] AccountMgrService: get value from kvstore error, status 3.
+[E] AccountMgrService: get value from kvstore failed! id 100.
+[E] MemMgr: MemMgrEventCenter::RegisterAppStateObserver ConnectAppMgrService fail, try again! retryTimes=2
+[E] sensor_interface_proxy: Get:get IServiceManager failed!
+[E] Ces: Failed to get COMMON Event Manager.
+[E] BinderInvoker: GeneralServiceSendRequest: 321787344 is invalid
+[E] IPCObjectProxy: PrintErrorDetailedInfo: failed, handle:2 error:32 desc:*.IOsAccount proxy:1004181504 time:728476665000
+[E] MemMgr: MultiAccountManager::Init Manager initial failed, try again after 3s!, retryTimes = 2/10
+[E] MemMgr: MemMgrEventCenter::RegisterAppStateObserver ConnectAppMgrService fail, try again! retryTimes=3   (more like this are left out)
+[E] NetsysNativeService: receive failed 2
+[E] SA: RequestTime# getaddrinfo failed error -2
+[E] utils_base: path (/system/etc/detect_plugin.json) to realpath error: No such file or directory
+[E] SG_Service: [ReadFileToStr]Check file path failed, fileName: <private>
+[E] SG_Service: [ParsePluginConfig]Read plugin cfg file error.
+[E] Ces: Failed to get COMMON Event Manager.
+[E] sensor_interface_proxy: Get:get IServiceManager failed!   (more like this are left out)
+[E] XCollie: open binder file failed, /proc/transaction_proc.
+[E] HISYSEVENT_TRANSPORT: /dev/unix/socket/hisysevent_fast write failed, errno=2, msg=No such file or directory
+[E] HISYSEVENT_TRANSPORT: /dev/unix/socket/hisysevent_fast write failed, errno=2, msg=No such file or directory
+[E] HISYSEVENT_TRANSPORT: /dev/unix/socket/hisysevent_fast write failed, errno=2, msg=No such file or directory   (more like this are left out)
+[E] OpenGLWrapper: EGLDislay is invalid.
+[E] OHOS::RS: [HPAE] MHCDlOpen() failed!
+[E] OHOS::RS: [HPAE] MHCGraphPatternInit() failed!
+[E] ueaClient-RmeCoreSched: [Init]: do not enabled!ret: -1
+[E] PARAM: [param_manager.c:828]SystemReadParam failed!name is:accessibility.config.ready,errNum is:106
+[E] RSMainThread: PrintCurrentStatus: drawing is opened, gpu type is opengl
+[E] OHOS::RS: RSNetlinkManager::Start kernel report enable is false
+[E] hgm: LoadConfiguration LoadConfiguration xmlReadFile failed
+[E] utils_base: path (/data/service/el0/render_service/file00.ohr) to realpath error: No such file or directory
+[E] OHOS::RS: [HRP] FileOpen: '<private>' is invalid!
+[E] utils_base: path (/data/service/el0/render_service/file01.ohr) to realpath error: No such file or directory
+[E] OHOS::RS: [HRP] FileOpen: '<private>' is invalid!
+[E] utils_base: path (/data/service/el0/render_service/file02.ohr) to realpath error: No such file or directory   (more like this are left out)
+[E] OHOS::RS: [HRP] FileOpen: '<private>' is invalid!   (more like this are left out)
+[E] MemMgr: MultiAccountManager::Init Manager initial failed, try again after 3s!, retryTimes = 3/10   (more like this are left out)
+[E] Ces: Failed to get COMMON Event Manager.   (more like this are left out)
+[E] SA: PublishEvents# failed to Publish event usual.event.TIME_TICK
+[E] DfxThreadContext: wait_for timeout. tid = 389
+[E] DfxThreadContext: GetContextLocked nullptr, tid: 389
+[E] DfxThreadContext: GetContextLocked nullptr, tid: 389
+[E] DfxThreadContext: GetContextLocked nullptr, tid: 389   (more like this are left out)
+[E] NetsysNativeService: receive failed 2
+[E] SA: RequestTime# getaddrinfo failed error -2
+[E] SA: SetSystemTime# get ntp time failed
+[E] XCollie: RemoveInnerTask fail, can not find name RenderService_sample_stack389, size=1!
+[E] SA: ElapsedRealtimeMillis# Missing authoritative time source
+[E] XCollie: Process is going to exit, reason:Watchdog: thread(RenderService) blocked 5s, report twice instead of exiting process.
+ReportCount = 2. write to file: 0.
+[harbor] render_service (389) ended with result 0
+[E] HdiConnection: in ConnectHdi Vibrator interface initialization failed
+[E] VibratorHdiConnection: in ConnectHdi Hdi direct failed
+[E] HdiConnection: in UnregisterHdiDeathRecipient vibratorInterface_ or hdiDeathObserver_ is null
+[E] AccountMgrService: failed to subscribe common event and tried 10 times
+[E] NetsysNativeService: receive failed 2   (more like this are left out)
+[E] SA: RequestTime# getaddrinfo failed error -2   (more like this are left out)
+XCollie: can't open hungtask file, errno:2
+[E] XCollie: can't open hungtask file, errno:2

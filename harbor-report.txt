@@ -1,0 +1,17 @@
+HARBOR REPORT
+App: 0.8 (15)
+Device: iPhone18,3, iOS Version 26.5 (Build 23F77)
+Memory: 7168 MB, cores: 3
+RESULT: 11 of 11 tasks passed
+
+PASS  Run a program
+PASS  Threads
+PASS  Programs together
+PASS  Internet
+PASS  Graphics
+PASS  A real system program
+PASS  OpenHarmony encryption
+PASS  OpenHarmony database
+PASS  OpenHarmony C++
+PASS  The OpenHarmony shell
+PASS  Survive a crash
