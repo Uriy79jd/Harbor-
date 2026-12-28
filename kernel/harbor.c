@@ -53,6 +53,7 @@ bool harbor_init(const char *system, const char *root, harbor_output o, void *us
 }
 
 static char *environment[] = { "PATH=/usr/local/bin:/bin:/usr/bin", "HOME=/", "TERM=linux",
+    "LD_PRELOAD=/none/libclang_rt.tsan.so", /* nothing is loaded; it is by this name that the web engine tells it has to do with less address space (8 GB instead of 32) */
     "GALLIUM_DRIVER=softpipe",              /* the stock graphics driver's other way to draw writes machine code, which iOS does not let an app run */
     NULL };
 static int start(const char *path, const char *const *argv, char *const *envp, char *why, size_t room) {

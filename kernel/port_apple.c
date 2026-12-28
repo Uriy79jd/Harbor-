@@ -80,6 +80,10 @@ uint64_t k_port_top(void) {                 /* no address is higher */
 }
 void *k_port_reserve(uint64_t at, uint64_t len) {
     vm_address_t a = at;
+    /* Who asks for a great round piece wants it at a multiple of its size, and would otherwise take twice as much to find one in there. */
+    if (!at && len >= 256 << 20 && !(len & (len - 1)) &&
+        !vm_map(ME, &a, len, len - 1, VM_FLAGS_ANYWHERE, MEMORY_OBJECT_NULL, 0, FALSE, VM_PROT_NONE, VM_PROT_ALL, VM_INHERIT_NONE)) return (void *)a;
+    a = at;
     if (vm_allocate(ME, &a, len, at ? VM_FLAGS_FIXED : VM_FLAGS_ANYWHERE)) return NULL;
     vm_protect(ME, a, len, FALSE, VM_PROT_NONE);
     return (void *)a;

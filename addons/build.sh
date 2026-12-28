@@ -1,7 +1,11 @@
 #!/bin/bash
 # Adds Harbor's own few libraries to the stock system: build.sh SYSTEM (made by system/get_system.sh). Needs gcc-aarch64-linux-gnu.
 set -euo pipefail
-here=$(cd "$(dirname "$0")" && pwd); to=$1/system/lib64/appspawn/common
-[ -d "$to" ] || { echo "no appspawn there"; exit 1; }
-aarch64-linux-gnu-gcc -O2 -fPIC -shared -nostdlib -ffixed-x18 -fno-stack-protector -Wall -Wl,--hash-style=both -Wl,-z,max-page-size=65536 \
-    -Wl,-soname,libharbor_coldstart.z.so -o "$to/libharbor_coldstart.z.so" "$here/coldstart.c"
+here=$(cd "$(dirname "$0")" && pwd); to=$1/system/lib64
+[ -d "$to/appspawn/common" ] || { echo "no appspawn there"; exit 1; }
+library() {     # SOURCE FILE
+    aarch64-linux-gnu-gcc -O2 -fPIC -shared -nostdlib -ffixed-x18 -fno-stack-protector -Wall -Wl,--hash-style=both -Wl,-z,max-page-size=65536 \
+        -Wl,-soname,"$(basename "$2")" -o "$to/$2" "$here/$1"
+}
+library coldstart.c appspawn/common/libharbor_coldstart.z.so
+library safemode.c platformsdk/libdsmm_innersdk.z.so
