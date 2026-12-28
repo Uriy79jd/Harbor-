@@ -14,11 +14,15 @@ State now;
 Light light;
 bool choice_effects = true;
 
-const Palette palettes[4] = {
-    { { .100f, .180f, .370f }, { .400f, .480f, .680f }, { .985f, .700f, .540f }, { 1.f, .86f, .66f }, { .040f, .095f, .200f }, .085f, .050f, 1 },
-    { { .130f, .440f, .680f }, { .420f, .710f, .850f }, { .860f, .940f, .950f }, { 1.f, .98f, .90f }, { .020f, .240f, .350f }, .400f, .042f, 0 },
-    { { .120f, .075f, .250f }, { .470f, .180f, .400f }, { .990f, .470f, .310f }, { 1.f, .74f, .46f }, { .060f, .030f, .125f }, .052f, .064f, 1 },
-    { { .008f, .020f, .060f }, { .028f, .066f, .150f }, { .105f, .185f, .320f }, { .90f, .94f, 1.f }, { .004f, .012f, .038f }, .330f, .034f, 1 },
+const Palette palettes[wallpapers] = {
+    { { .100f, .180f, .370f }, { .400f, .480f, .680f }, { .985f, .700f, .540f }, { 1.f, .86f, .66f }, { .040f, .095f, .200f }, .085f, .050f, 1, 0 },
+    { { .040f, .250f, .560f }, { .160f, .520f, .860f }, { .660f, .880f, .980f }, { 1.f, .98f, .92f }, { .010f, .120f, .330f }, .400f, .042f, 1, 0 },
+    { { .120f, .075f, .250f }, { .470f, .180f, .400f }, { .990f, .470f, .310f }, { 1.f, .74f, .46f }, { .060f, .030f, .125f }, .052f, .064f, 1, 0 },
+    { { .008f, .020f, .060f }, { .040f, .085f, .190f }, { .150f, .260f, .440f }, { .90f, .94f, 1.f }, { .004f, .012f, .038f }, .330f, .034f, 1, 0 },
+    { { .100f, .180f, .370f }, { .400f, .480f, .680f }, { .985f, .700f, .540f }, { 1.f, .86f, .66f }, { .040f, .095f, .200f }, .085f, .050f, 1, 0 },
+    { { .150f, .060f, .420f }, { .420f, .200f, .860f }, { .980f, .420f, .640f }, { 1.f, .82f, .72f }, { .070f, .030f, .250f }, .085f, .050f, 1, 1 },
+    { { .020f, .170f, .180f }, { .050f, .420f, .380f }, { .780f, .900f, .480f }, { 1.f, .97f, .74f }, { .010f, .085f, .110f }, .085f, .050f, 1, 0 },
+    { { .070f, .080f, .100f }, { .200f, .220f, .260f }, { .560f, .600f, .660f }, { 1.f, .98f, .95f }, { .030f, .035f, .045f }, .085f, .050f, 1, 0 },
 };
 
 Palette blend(const Palette &a, const Palette &b, float t)
@@ -34,7 +38,7 @@ Palette blend(const Palette &a, const Palette &b, float t)
 
 static const char *const head = "#version 300 es\nprecision highp float; precision highp int;\n";
 static const char *const uniforms =
-    "uniform vec4 SCREEN, LOOK, MORE, SUN, DEEP, R[4]; uniform vec3 TOP, MID, LOW;\n"
+    "uniform vec4 SCREEN, LOOK, MORE, SUN, DEEP, R[4]; uniform vec3 TOP, MID, LOW; uniform vec4 WALL; uniform sampler2D PHOTO;\n"
     "#define CTX\n#define CTX_\n#define RIPPLE(i) R[i]\n";
 static const char *const core =
 #include "light.inc"
@@ -70,11 +74,11 @@ static const char *const lens_fragment =
 static const char *const item_vertex =
     "layout(location=0) in vec4 rect; layout(location=1) in vec4 extra; layout(location=2) in vec4 c0; layout(location=3) in vec4 c1; layout(location=4) in vec4 clip; layout(location=5) in vec4 what;\n"
     "uniform vec2 SIZE; out vec2 at, uv; out vec4 color; flat out vec4 f_rect, f_extra, f_clip, f_what;\n"
-    "void main() { vec2 c = vec2(gl_VertexID & 1, gl_VertexID >> 1); float room = what.z == 1. ? 0. : 1.; at = rect.xy - room + (rect.zw + 2. * room) * c;\n"
+    "void main() { vec2 c = vec2(gl_VertexID & 1, gl_VertexID >> 1); float room = what.z == 1. || what.z == 7. ? 0. : 1.; at = rect.xy - room + (rect.zw + 2. * room) * c;\n"
     "  uv = mix(extra.xy, extra.zw, c); color = mix(c0, c1, c.y); f_rect = rect; f_extra = extra; f_clip = clip; f_what = what;\n"
     "  gl_Position = vec4(at / SIZE * vec2(2., -2.) + vec2(-1., 1.), 0., 1.); }\n";
 static const char *const item_fragment =
-    "uniform sampler2D LETTERS; uniform float SCALE; in vec2 at, uv; in vec4 color; flat in vec4 f_rect, f_extra, f_clip, f_what; out vec4 o;\n"
+    "uniform sampler2D LETTERS, BEHIND; uniform float SCALE; in vec2 at, uv; in vec4 color; flat in vec4 f_rect, f_extra, f_clip, f_what; out vec4 o;\n"
     "float box(vec2 p, vec2 b, float r) { r = min(r, min(b.x, b.y)); vec2 q = abs(p) - b + r, m = max(q, 0.); float n = r > min(b.x, b.y) - .5 ? 2. : 2.5;\n"
     "  return min(max(q.x, q.y), 0.) + pow(pow(m.x, n) + pow(m.y, n) + 1e-6, 1. / n) - r; }\n"
     "void main() { int k = int(f_what.z); vec2 h = f_rect.zw * .5, p = at - f_rect.xy - h; float a;\n"
@@ -85,17 +89,33 @@ static const char *const item_fragment =
     "    if (f_extra.y < 1. && t > f_extra.y) { vec2 e0 = r * vec2(sin(f_extra.x * 6.2831853), -cos(f_extra.x * 6.2831853)); float b = (f_extra.x + f_extra.y) * 6.2831853; vec2 e1 = r * vec2(sin(b), -cos(b));\n"
     "      d = min(length(p - e0), length(p - e1)) - f_what.w * .5; } a = f_extra.y <= 0. ? 0. : clamp(.5 - d * SCALE, 0., 1.); }\n"
     "  else if (k == 4) { vec2 u = at - f_extra.xy, v = f_extra.zw - f_extra.xy; float d = length(u - v * clamp(dot(u, v) / max(dot(v, v), 1e-4), 0., 1.)) - f_what.w * .5; a = clamp(.5 - d * SCALE, 0., 1.); }\n"
+    "  else if (k == 7) { vec4 e = texture(BEHIND, uv); a = e.a * color.a * clamp(.5 - box(at - f_clip.xy - f_clip.zw * .5, f_clip.zw * .5, f_what.y) * SCALE, 0., 1.); o = vec4(e.rgb * a, a); return; }\n"
+    "  else if (k == 6) { float d = length(p) / h.x; a = d >= 1. ? 0. : pow(1. - d, 2.) * .55 + smoothstep(.22, .12, d); o = vec4(color.rgb * a * color.a, 0.); return; }\n"
     "  else { float d = length(p) / h.x; a = d >= 1. ? 0. : pow(1. - d, 2.4); }\n"
     "  a *= color.a * clamp(.5 - box(at - f_clip.xy - f_clip.zw * .5, f_clip.zw * .5, f_what.y) * SCALE, 0., 1.); o = vec4(color.rgb * a, a); }\n";
 
+static const char *const digits_fragment =
+    "uniform vec4 PANE, PART, SHAPE; uniform sampler2D LETTERS;\n"          /* the letter's box in points, its place in the picture, reach and strength */
+    "float sd(vec2 uv) { return (.50196 - texture(LETTERS, uv).r) * 2.008 * SHAPE.x; }\n"
+    "void main() { vec2 per = PART.zw / PANE.zw, uv = PART.xy + (at - PANE.xy) * per; float d = sd(uv); if (d > 6.) { o = vec4(0.); return; }\n"
+    "  vec2 e = vec2(1.1, 0.), n = vec2(sd(uv + e.xy * per) - sd(uv - e.xy * per), sd(uv + e.yx * per) - sd(uv - e.yx * per)); n = n / (length(n) + 1e-3);\n"
+    "  float wide = SCREEN.x, soft = max(.16, LOOK.y); vec2 g = lens(d, 8., 15.) * SHAPE.y, q = at - n * g.x * 1.6, s = n * g.x * .10;\n"
+    "  vec3 c = vec3(scene((q - s) / wide, soft).x, scene(q / wide, soft).y, scene((q + s) / wide, soft).z);\n"
+    "  c = mix(c, vec3(1.), .46 + .10 * smoothstep(0., -7., d)); c = shining(c, d, n, at, sunPlace(SCREEN.y / SCREEN.x) * wide, SHAPE.y * 1.15, 1.);\n"
+    "  float a = clamp(.5 - d * SCALE, 0., 1.), under = exp(-max(d, 0.) / 2.6) * .16; o = vec4(clamp(c, 0., 1.) * a, mix(under, 1., a)) * SHAPE.w * inside(at); }\n";
+static const char *const image_fragment =
+    "uniform sampler2D LETTERS; uniform vec4 PANE, PART, SHAPE;\n"
+    "void main() { vec2 u = (at - PANE.xy) / PANE.zw; vec4 c = texture(LETTERS, PART.xy + u * PART.zw); float a = c.a * SHAPE.w * inside(at) * clamp(.5 - box(at - PANE.xy - PANE.zw * .5, PANE.zw * .5, SHAPE.x) * SCALE, 0., 1.); o = vec4(c.rgb * a, a); }\n";
+
 struct Program {
     GLuint id;
-    GLint screen, look, more, sun, deep, r, top, mid, low, rect, size, frame, frame_r, scale, part, hole, hole_r, pane, shape, tint, glow, letters, area, behind;
+    GLint screen, look, more, sun, deep, r, top, mid, low, rect, size, frame, frame_r, scale, part, hole, hole_r, pane, shape, tint, glow, letters, area, behind, wall, photo, letters_size;
 };
-static Program sky, pane, items, through;
+static Program sky, pane, items, through, digits, images;
 static GLuint picture, picture_frame;       /* what is behind the glass */
 static Rect picture_area;
-static const float picture_scale = 1.5f;    /* its pixels per point */
+static float picture_scale = 1.5f;          /* its pixels per point */
+static GLuint photo;
 static GLuint nothing, many, buffer, atlas;
 static float full_w, full_h;                /* the screen in pixels */
 
@@ -122,7 +142,7 @@ static bool link(Program &p, const char *const *v, int nv, const char *const *f,
 #define FIND(field, name) p.field = glGetUniformLocation(p.id, name)
     FIND(screen, "SCREEN"); FIND(look, "LOOK"); FIND(more, "MORE"); FIND(sun, "SUN"); FIND(deep, "DEEP"); FIND(r, "R"); FIND(top, "TOP"); FIND(mid, "MID"); FIND(low, "LOW");
     FIND(rect, "RECT"); FIND(size, "SIZE"); FIND(frame, "FRAME"); FIND(frame_r, "FRAME_R"); FIND(scale, "SCALE"); FIND(part, "PART"); FIND(hole, "HOLE"); FIND(hole_r, "HOLE_R");
-    FIND(pane, "PANE"); FIND(shape, "SHAPE"); FIND(tint, "TINT"); FIND(glow, "GLOW"); FIND(letters, "LETTERS"); FIND(area, "AREA"); FIND(behind, "BEHIND");
+    FIND(pane, "PANE"); FIND(shape, "SHAPE"); FIND(tint, "TINT"); FIND(glow, "GLOW"); FIND(letters, "LETTERS"); FIND(area, "AREA"); FIND(behind, "BEHIND"); FIND(wall, "WALL"); FIND(photo, "PHOTO");
     return true;
 }
 
@@ -135,8 +155,8 @@ static Letter *letters;
 static Pair *pairs;
 static uint32_t nletters, npairs;
 static int atlas_w, atlas_h;
-static int16_t quick[5][256];               /* where a face's letters are */
-static const float ems[5] = { 48, 48, 48, 128, 64 };
+static int16_t quick[6][256];               /* where a face's letters are */
+static const float ems[6] = { 48, 48, 48, 128, 64, 176 };
 
 static const Letter *letter(uint32_t face, uint32_t code)
 {
@@ -203,6 +223,8 @@ bool gfx_open(int w, int h, float scale, const char *path)
     const char *v[] = { head, quad_vertex }, *s[] = { head, uniforms, core, frame, scene_fragment }, *g[] = { head, uniforms, core, frame, glass_fragment };
     const char *t[] = { head, uniforms, core, frame, lens_fragment };
     const char *iv[] = { head, item_vertex }, *i[] = { head, item_fragment };
+    const char *dg[] = { head, uniforms, core, frame, digits_fragment }, *im[] = { head, uniforms, core, frame, image_fragment };
+    if (!link(digits, v, 2, dg, 5) || !link(images, v, 2, im, 5)) return false;
     if (!link(sky, v, 2, s, 5) || !link(pane, v, 2, g, 5) || !link(items, iv, 2, i, 2) || !link(through, v, 2, t, 5)) return false;
     glGenTextures(1, &picture);
     glBindTexture(GL_TEXTURE_2D, picture);
@@ -232,6 +254,12 @@ bool gfx_open(int w, int h, float scale, const char *path)
     return load_letters(path);
 }
 
+static GLuint faces;                        /* the emoji */
+char emoji_all[4096];
+int emoji_groups[12], emoji_ngroups, emoji_count;
+static uint32_t emoji_code[600];
+static float faces_w, faces_h;
+
 static void flush()
 {
     if (!nlist) return;
@@ -241,6 +269,7 @@ static void flush()
     glUniform1i(items.letters, 0);
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, atlas);
+    if (faces) { glUniform1i(items.behind, 1); glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, faces); glActiveTexture(GL_TEXTURE0); }
     glBindVertexArray(many);
     glBindBuffer(GL_ARRAY_BUFFER, buffer);
     glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)((size_t)nlist * sizeof(Item)), list, GL_STREAM_DRAW);
@@ -281,6 +310,8 @@ static void lit(const Program &p, const Palette &c, float mist, float opacity, f
     glUniform3fv(p.mid, 1, c.mid);
     glUniform3fv(p.low, 1, c.low);
     glUniform4fv(p.r, 4, light.ripples[0]);
+    glUniform4f(p.wall, light.sea ? 1.f : 0.f, c.style, photo ? light.photo : 0.f, light.swell);
+    if (p.photo >= 0) { glUniform1i(p.photo, 2); glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D, photo); glActiveTexture(GL_TEXTURE0); }
     glUniform2f(p.size, W, H);
     glUniform4f(p.frame, now.clip.x, now.clip.y, now.clip.w, now.clip.h);
     glUniform1f(p.frame_r, now.clip_radius);
@@ -337,9 +368,8 @@ void behind(Rect r0)
     flush();
     Rect r = place(r0);
     float x0 = fmaxf(0, floorf(r.x)), y0 = fmaxf(0, floorf(r.y)), x1 = fminf(W, ceilf(r.x + r.w)), y1 = fminf(H, ceilf(r.y + r.h));
-    x1 = fminf(x1, x0 + 1024 / picture_scale);
-    y1 = fminf(y1, y0 + 1024 / picture_scale);
     if (x1 <= x0 || y1 <= y0) return;
+    picture_scale = fminf(1.5f, 1022 / fmaxf(x1 - x0, y1 - y0));
     picture_area = { x0, y0, x1 - x0, y1 - y0 };
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, picture_frame);
     glBlitFramebuffer((GLint)(x0 * PX), (GLint)((H - y1) * PX), (GLint)(x1 * PX), (GLint)((H - y0) * PX), 0, 0, (GLint)((x1 - x0) * picture_scale), (GLint)((y1 - y0) * picture_scale), GL_COLOR_BUFFER_BIT, GL_LINEAR);
@@ -371,6 +401,89 @@ void lens(Rect r0, const Lens &g)
     glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
 }
 
+void backdrop(float blur, Color tint, float opacity)
+{
+    behind({ 0, 0, W, H });
+    Lens g;
+    g.radius = 0;
+    g.blur = blur;
+    g.tint = tint;
+    g.strength = 0;
+    g.shadow = 0;
+    g.opacity = opacity;
+    lens({ -90, -90, W + 180, H + 180 }, g);
+}
+
+void glass_text(float size, float x, float base, const char *s, float strength, float opacity)
+{
+    float wide = 0;
+    for (const char *p = s; *p; p++) if (const Letter *l = letter(Huge, (uint8_t)*p)) wide += l->advance * size;
+    float o = opacity * now.alpha;
+    if (o < .004f) return;
+    flush();
+    glUseProgram(digits.id);
+    lit(digits, light.palette, light.mist, 1, W, H);
+    glUniform1i(digits.letters, 0);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, atlas);
+    glUniform4f(digits.shape, 18 * size * now.s / 176, strength * (choice_effects ? 1.f : .3f), 0, o);
+    glBindVertexArray(nothing);
+    for (x -= wide / 2; *s; s++) {
+        const Letter *l = letter(Huge, (uint8_t)*s);
+        if (!l) continue;
+        Rect r = place({ x + l->x0 * size, base + l->y0 * size, (l->x1 - l->x0) * size, (l->y1 - l->y0) * size });
+        glUniform4f(digits.pane, r.x, r.y, r.w, r.h);
+        glUniform4f(digits.part, (float)l->u0 / (float)atlas_w, (float)l->v0 / (float)atlas_h, (float)(l->u1 - l->u0) / (float)atlas_w, (float)(l->v1 - l->v0) / (float)atlas_h);
+        glUniform4f(digits.rect, r.x, r.y, r.x + r.w, r.y + r.h);
+        glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+        x += l->advance * size;
+    }
+}
+
+/* ---- pictures ---- */
+
+unsigned image_make(const uint8_t *rgba, int w, int h)
+{
+    GLuint t = 0;
+    glGenTextures(1, &t);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, t);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
+    glGenerateMipmap(GL_TEXTURE_2D);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    return t;
+}
+
+void image_free(unsigned id) { GLuint t = id; if (t) glDeleteTextures(1, &t); }
+
+void image(unsigned id, Rect r0, float radius, Rect part, float opacity)
+{
+    Rect r = place(r0);
+    float o = opacity * now.alpha;
+    if (!id || o < .004f || r.x > W || r.y > H || r.x + r.w < 0 || r.y + r.h < 0) return;
+    flush();
+    glUseProgram(images.id);
+    glUniform1i(images.letters, 0);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, id);
+    glUniform2f(images.size, W, H);
+    glUniform4f(images.frame, now.clip.x, now.clip.y, now.clip.w, now.clip.h);
+    glUniform1f(images.frame_r, now.clip_radius);
+    glUniform1f(images.scale, PX);
+    glUniform4f(images.pane, r.x, r.y, r.w, r.h);
+    glUniform4f(images.part, part.x, part.y, part.w, part.h);
+    glUniform4f(images.shape, radius * now.s, 0, 0, o);
+    glUniform4f(images.rect, r.x, r.y, r.x + r.w, r.y + r.h);
+    glBindVertexArray(nothing);
+    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+}
+
+void photo_wallpaper(unsigned id) { if (photo && photo != id) image_free(photo); photo = id; }
+
 static void add(Rect r, int kind, float radius, float more, Color c0, Color c1, float e0 = 0, float e1 = 0, float e2 = 0, float e3 = 0)
 {
     c0.a *= now.alpha;
@@ -397,6 +510,8 @@ void line(Vec a, Vec b, float width, Color c)
 }
 void glow(Vec m, float radius, Color c) { add(place({ m.x - radius, m.y - radius, radius * 2, radius * 2 }), 5, 0, 0, c, c); }
 
+void spark(Vec m, float radius, Color c) { State was = now; now = { 1, 0, 0, 1, { 0, 0, W, H }, 0, false }; add({ m.x - radius, m.y - radius, radius * 2, radius * 2 }, 6, 0, 0, c, c); now = was; }
+
 static void put(const Letter *l, float em, float x, float base, float size, Color c)
 {
     if (l->u1 == l->u0) return;
@@ -411,7 +526,7 @@ void symbol(Symbol s, Vec m, float size, Color c)
     if (l) put(l, ems[4], m.x - size / 2, m.y - size / 2, size, c);
 }
 
-static uint32_t next(const char *&s)
+uint32_t next(const char *&s)
 {
     uint8_t c = (uint8_t)*s++;
     if (c < 0x80) return c;
@@ -421,13 +536,41 @@ static uint32_t next(const char *&s)
     return v;
 }
 
+static int emoji_at(uint32_t u) { for (int i = 0; i < emoji_count; i++) if (emoji_code[i] == u) return i; return -1; }
+
+bool load_emoji(const char *order, const uint8_t *rgba, int w, int h)
+{
+    const char *line = strchr(order, '\n');
+    if (!line || !rgba) return false;
+    emoji_ngroups = emoji_count = 0;
+    for (const char *p = order; p < line && emoji_ngroups < 12;) { emoji_groups[emoji_ngroups++] = atoi(p); while (p < line && *p != ' ') p++; p++; }
+    snprintf(emoji_all, sizeof emoji_all, "%s", line + 1);
+    for (const char *p = emoji_all; *p && *p != '\n' && emoji_count < 600;) emoji_code[emoji_count++] = next(p);
+    faces = image_make(rgba, w, h);
+    faces_w = (float)w; faces_h = (float)h;
+    return true;
+}
+
 static float run(Face f, float size, float x, float base, const Color *c, const char *s, const char *end)
 {
     float at = 0;
     uint32_t last = 0;
     while (*s && s != end) {
         uint32_t u = next(s);
+        if (u == 0xfe0f || u == 0x200d || (u >= 0x1f3fb && u <= 0x1f3ff)) continue;
         const Letter *l = letter(f, u);
+        if (!l && u >= 0x2000) {
+            int e = emoji_at(u);
+            if (e >= 0) {
+                if (c) {
+                    float cx = (float)(e % 28) * 72, cy = (float)(e / 28) * 72;
+                    add(place({ x + at + size * .04f, base - size * .95f, size * 1.18f, size * 1.18f }), 7, 0, 0, hex(0xffffff, c->a), hex(0xffffff, c->a), cx / faces_w, cy / faces_h, (cx + 72) / faces_w, (cy + 72) / faces_h);
+                }
+                at += size * 1.26f;
+                last = 0;
+                continue;
+            }
+        }
         if (!l && !(l = letter(f, '?'))) continue;
         if (last) at += kern(f, last, u) * size;
         if (c) put(l, ems[f], x + at, base, size, *c);
@@ -435,6 +578,32 @@ static float run(Face f, float size, float x, float base, const Color *c, const 
         last = u;
     }
     return at;
+}
+
+float width_to(Face f, float size, const char *s, const char *end) { return run(f, size, 0, 0, nullptr, s, end); }
+
+int lay_out(Face f, float size, float room, const char *s, int *starts, int cap)
+{
+    const char *all = s;
+    int n = 0;
+    while (n < cap) {
+        starts[n++] = (int)(s - all);
+        const char *space = nullptr, *p = s;
+        float at = 0;
+        while (*p && *p != '\n') {
+            const char *q = p;
+            uint32_t u = next(q);
+            float w = 0;
+            if (const Letter *l = letter(f, u)) w = l->advance * size; else if (u >= 0x2000 && u != 0xfe0f) w = size * 1.26f; else w = size * .5f;
+            if (u == ' ') { at += w; p = q; space = p; continue; }
+            if (at + w > room && p > s) { p = space ? space : p; break; }
+            at += w;
+            p = q;
+        }
+        if (!*p) break;
+        s = *p == '\n' ? p + 1 : p;
+    }
+    return n;
 }
 
 float width(Face f, float size, const char *s) { return run(f, size, 0, 0, nullptr, s, nullptr); }

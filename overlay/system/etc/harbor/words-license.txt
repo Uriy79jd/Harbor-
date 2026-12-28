@@ -1,0 +1,4 @@
+The words in the file beside this one, and their order, come from FrequencyWords by Hermit Dave
+(https://github.com/hermitdave/FrequencyWords), whose lists are licensed under CC BY-SA 4.0
+(https://creativecommons.org/licenses/by-sa/4.0/). Changed: shortened, filtered and given capitals.
+This list is available under the same licence.

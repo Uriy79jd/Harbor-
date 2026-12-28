@@ -1,0 +1,89 @@
+/* What is on the round icons. All of it is drawn here; the size is the icon's width. */
+#include "apps.h"
+
+const Color white = { 1, 1, 1, 1 };
+
+void icon_draw(int a, Vec m, float s, float o)
+{
+    if (o < .01f || s < 2) return;
+    State was = now;
+    enter(m.x, m.y, s / 64);
+    now.alpha *= o;
+    switch (a) {
+    case app_settings:
+        glow({ 0, 0 }, 30, hex(0xffffff, .18f));
+        symbol(sym_gear, { 0, 0 }, 44, white);
+        break;
+    case app_gallery: {
+        /* A view: the evening sun over two hills. */
+        Rect clip = now.clip;
+        float cr = now.clip_radius;
+        Rect c = { now.ox - 31.2f * now.s, now.oy - 31.2f * now.s, 62.4f * now.s, 62.4f * now.s };
+        now.clip = c;
+        now.clip_radius = 31.2f * now.s;
+        box({ -32, -32, 64, 64 }, 0, hex(0x5a6bff), hex(0xffa27a));
+        glow({ 9, -8 }, 34, hex(0xfff0c0, .75f));
+        box({ 0, -17, 18, 18 }, 9, hex(0xfff6da));
+        box({ -52, 3, 62, 62 }, 31, hex(0x7b4bd6), hex(0x47249c));
+        box({ -8, 9, 64, 64 }, 32, hex(0xff6f8d), hex(0xb02d6e));
+        now.clip = clip;
+        now.clip_radius = cr;
+        break;
+    }
+    case app_browser:
+        ring({ -19, -19, 38, 38 }, 19, 2.3f, white);
+        arc({ 0, 0 }, 7.2f, 0, 0, 0, white);
+        symbol(sym_globe, { 0, 0 }, 0, white);
+        box({ -18, -1.1f, 36, 2.2f }, 1, white);
+        box({ -1.1f, -18, 2.2f, 36 }, 1, white);
+        ring({ -9, -18.5f, 18, 37 }, 9, 2.1f, white);
+        break;
+    case app_notes: {
+        box({ -15, -19, 30, 38 }, 6, white, hex(0xf4f1e6));
+        box({ -15, -19, 30, 9 }, 5, hex(0xffc83a));
+        box({ -15, -14, 30, 4 }, 0, hex(0xffc83a));
+        for (int i = 0; i < 4; i++) box({ -10, -4.5f + 5.6f * (float)i, i == 3 ? 11.f : 20.f, 1.7f }, .85f, hex(0x9a9384, .75f));
+        line({ 17, 1 }, { 7.5f, 16 }, 5.2f, hex(0xef7c2f));
+        line({ 7.5f, 16 }, { 6, 18.6f }, 2.4f, hex(0x4a3524));
+        break;
+    }
+    case app_calculator: {
+        box({ -16, -20, 32, 40 }, 7, hex(0x3b4047), hex(0x23262b));
+        box({ -12, -16, 24, 9 }, 3, hex(0xbfe9dc));
+        for (int y = 0; y < 3; y++) for (int x = 0; x < 3; x++) box({ -12 + 8.6f * (float)x, -3.6f + 7.4f * (float)y, 6.8f, 5.6f }, 2, x == 2 ? hex(0xff9a2e) : hex(0xe8ebef));
+        break;
+    }
+    case app_clock: {
+        Clock c = tell_time();
+        box({ -24, -24, 48, 48 }, 24, white, hex(0xe6eaf0));
+        for (int i = 0; i < 12; i++) { float t = (float)i / 12 * 6.2831853f; line({ 20.4f * sinf(t), -20.4f * cosf(t) }, { (i % 3 ? 19.4f : 17.4f) * sinf(t), -(i % 3 ? 19.4f : 17.4f) * cosf(t) }, i % 3 ? 1.1f : 1.8f, hex(0x20262e, i % 3 ? .45f : 1)); }
+        float h = ((float)(c.hour % 12) + (float)c.minute / 60) / 12 * 6.2831853f, n = (float)c.minute / 60 * 6.2831853f;
+        line({ 0, 0 }, { 11 * sinf(h), -11 * cosf(h) }, 3, hex(0x20262e));
+        line({ 0, 0 }, { 16.5f * sinf(n), -16.5f * cosf(n) }, 2.2f, hex(0x20262e));
+        box({ -2.6f, -2.6f, 5.2f, 5.2f }, 2.6f, hex(0xff5a36));
+        break;
+    }
+    case app_calendar: {
+        static const char *const days[7] = { "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat" };
+        Clock c = tell_time();
+        char t[8];
+        snprintf(t, sizeof t, "%d", c.day);
+        text(Bold, 12, 0, -13, hex(0xf0412e), days[c.weekday], Center);
+        text(Large, 34, 0, 16.5f, hex(0x1b2027), t, Center);
+        break;
+    }
+    case app_files:
+        box({ -19, -15, 17, 12 }, 4, hex(0xcfe6ff));
+        box({ -19, -11, 38, 27 }, 5.5f, hex(0xcfe6ff));
+        box({ -19, -6, 38, 22 }, 5.5f, white, hex(0xe3f0ff));
+        box({ -6, 8.5f, 12, 2.6f }, 1.3f, hex(0x2b86f0, .55f));
+        break;
+    case app_terminal:
+        line({ -13, -8 }, { -5, 0 }, 3.4f, hex(0x55f0a0));
+        line({ -5, 0 }, { -13, 8 }, 3.4f, hex(0x55f0a0));
+        box({ 1, 6.6f, 14, 3.4f }, 1.7f, white);
+        break;
+    case app_log: symbol(sym_pulse, { 0, 0 }, 42, white); break;
+    }
+    now = was;
+}

@@ -16,18 +16,21 @@ struct Rect {
 };
 
 /* The colours of one time of day. */
-struct Palette { float top[3], mid[3], low[3], sun[3], deep[3], height, size, dark; };
-extern const Palette palettes[4];           /* dawn, midday, dusk, night */
+struct Palette { float top[3], mid[3], low[3], sun[3], deep[3], height, size, dark, style; };
+enum { wallpapers = 8, wall_clock = 4, wall_photo = 7 };
+extern const Palette palettes[wallpapers];  /* the first four follow the clock; the fifth is the clock itself */
 Palette blend(const Palette &a, const Palette &b, float t);
 
 struct Light {                              /* how the scene is lit and seen at this moment */
     Palette palette;
     float time, tilt, mist, zoom, strength, shade, drop;
     float ripples[4][4];
+    bool sea;                               /* the harbour; otherwise the wallpaper */
+    float photo, swell;                     /* how much of the photo shows; how far the sheets have come apart, as on the lock screen */
 };
 extern Light light;
 
-enum Face { Regular, Medium, Bold, Large };
+enum Face { Regular, Medium, Bold, Large, Signs_, Huge };
 enum Align { Left, Center, Right };
 
 struct State { float s, ox, oy, alpha; Rect clip; float clip_radius; bool live; };       /* live: what is drawn can be touched */
@@ -37,6 +40,12 @@ extern bool choice_effects;                 /* glass that bends light, or plain 
 extern bool moving_picture;                 /* something was drawn that never rests: the sea */
 
 bool gfx_open(int w, int h, float scale, const char *letters);
+bool load_emoji(const char *order, const uint8_t *rgba, int w, int h);
+extern char emoji_all[4096];                /* every emoji there is, one after the other */
+extern int emoji_groups[12], emoji_ngroups, emoji_count;
+uint32_t next(const char *&s);              /* the next character of a text */
+float width_to(Face f, float size, const char *s, const char *end);
+int lay_out(Face f, float size, float room, const char *s, int *starts, int cap);        /* where its lines begin */
 void gfx_begin();                           /* a black screen */
 void gfx_end();
 State enter(float x, float y, float scale); /* what follows is drawn there; put `now` back when done */
@@ -50,6 +59,14 @@ void glass(Rect r, const Glass &g);
 void behind(Rect r);
 struct Lens { float radius, blur = 5, strength = 1, opacity = 1; Color tint = { 1, 1, 1, .20f }; float glow = 0, shadow = 1; };
 void lens(Rect r, const Lens &g);
+void backdrop(float blur, Color tint, float opacity);               /* everything drawn so far, blurred */
+void glass_text(float size, float x, float base, const char *s, float strength, float opacity);      /* digits made of glass, over the wallpaper; x: their middle */
+
+/* Pictures. */
+unsigned image_make(const uint8_t *rgba, int w, int h);
+void image_free(unsigned id);
+void image(unsigned id, Rect r, float radius, Rect part, float opacity = 1);      /* part: of the picture, 0 to 1 */
+void photo_wallpaper(unsigned id);
 
 void box(Rect r, float radius, Color c);
 void box(Rect r, float radius, Color top, Color bottom);
@@ -57,6 +74,7 @@ void ring(Rect r, float radius, float width, Color c);
 void arc(Vec m, float radius, float width, float from, float turn, Color c);        /* in turns, from the top */
 void line(Vec a, Vec b, float width, Color c);
 void glow(Vec m, float radius, Color c);
+void spark(Vec m, float radius, Color c);                           /* light added to what is there; on the screen itself */
 void symbol(Symbol s, Vec m, float size, Color c);
 float text(Face f, float size, float x, float base, Color c, const char *s, Align a = Left);       /* returns how wide it is */
 float width(Face f, float size, const char *s);

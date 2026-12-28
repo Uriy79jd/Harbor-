@@ -70,7 +70,7 @@ Page page_begin(uint32_t id, Scroll &s, const char *title, bool back, float bott
 }
 
 /* The glass of controls inside apps: clear on a light page, smoky on a dark one. */
-static Lens control(float radius, float k)
+Lens control(float radius, float k)
 {
     Lens g;
     g.radius = radius;
@@ -90,10 +90,9 @@ void page_top(const Page &p, const char *title, bool back)
     behind({ 0, safe_top - 20, W, p.top - safe_top + 60 });
     if (back) {
         float k = pressed(p.id + 2);
-        Rect r = { p.x - 4, safe_top + 9, 44, 44 };
-        lens(r.scaled(1 + .10f * k), control(22, k));
+        (void)k;
+        Rect r = glass_button(p.id + 2, { p.x - 4, safe_top + 9, 44, 44 }, 22, control(22, 0).tint, true);
         symbol(sym_back, { r.mx() - 1, r.my() }, 23, theme.text);
-        hot(p.id + 2, { 0, safe_top, 72, 60 });
     }
     float w = width(Bold, 17.5f, title) + 36;
     if (over > .01f) { Lens g = control(22, 0); g.opacity = over; lens({ x, safe_top + 9, w, 44 }, g); }
@@ -140,19 +139,19 @@ void fact(Page &p, const char *name, const char *value, bool first)
 
 bool row(Page &p, uint32_t id, Symbol s, Color c, const char *name, const char *value, bool first)
 {
-    Rect r = { p.x, p.y, p.wide, 58 };
-    if (visible(p.y, 58)) {
+    Rect r = { p.x, p.y, p.wide, 54 };
+    if (visible(p.y, 54)) {
         float k = pressed(id);
         if (k > .01f) shine(id, r.inset(4), 18, with(theme.accent, theme.dark ? .55f : .42f));
-        if (!first) hairline(p, p.y, 64);
-        box({ r.x + 16, r.y + 12, 34, 34 }, 17, c);
-        symbol(s, { r.x + 33, r.y + 29 }, 20, hex(0xffffff));
-        text(Medium, 16, r.x + 64, r.y + 34.5f, theme.text, name);
-        float room = r.w - 64 - 40 - width(Medium, 16, name) - 12;
-        if (value) text_in(Regular, 14.5f, r.x + r.w - 40, r.y + 34, room, theme.quiet, value, Right);
-        symbol(sym_chevron, { r.x + r.w - 24, r.y + 29 }, 17, with(theme.text, .30f));
+        if (!first) hairline(p, p.y, 60);
+        box({ r.x + 16, r.y + 12, 30, 30 }, 15, mix(c, hex(0xffffff), .16f), c);
+        symbol(s, { r.x + 31, r.y + 27 }, 18.5f, hex(0xffffff));
+        text(Regular, 16.5f, r.x + 60, r.y + 32.8f, theme.text, name);
+        float room = r.w - 60 - 38 - width(Regular, 16.5f, name) - 12;
+        if (value) text_in(Regular, 15.5f, r.x + r.w - 37, r.y + 32.6f, room, theme.quiet, value, Right);
+        symbol(sym_chevron, { r.x + r.w - 22, r.y + 27 }, 15, with(theme.text, .28f));
     }
-    p.y += 58;
+    p.y += 54;
     return button(id, r);
 }
 
@@ -264,4 +263,112 @@ void page_level(Page &p, uint32_t id, Symbol s, const char *name, float &value)
     } else if (value > .16f) box({ end - 17, r.my() - 17, 34, 34 }, 17, hex(0xffffff, .82f));
     now = was;
     p.y += 46;
+}
+
+/* ---- soft glass ---- */
+
+Rect stretch(uint32_t id, Rect r)
+{
+    float k = pressed(id);
+    Vec d = pulled(id);
+    float ax = fabsf(d.x), ay = fabsf(d.y), grow = 1 + fminf(.055f, 5 / fmaxf(r.w, r.h)) * k;
+    float w = fmaxf(r.w * .72f, r.w * grow + ax * .62f - ay * .16f), h = fmaxf(r.h * .72f, r.h * grow + ay * .62f - ax * .16f);
+    return { r.mx() + d.x * .52f - w / 2, r.my() + d.y * .52f - h / 2, w, h };
+}
+
+Rect glass_button(uint32_t id, Rect r, float radius, Color tint, bool over_app)
+{
+    hot(id, r, hot_glass);
+    float k = clamp01(pressed(id));
+    Rect q = stretch(id, r);
+    float round = radius >= fminf(r.w, r.h) / 2 - .5f ? fminf(q.w, q.h) / 2 : radius;
+    Color sun = { light.palette.sun[0], light.palette.sun[1], light.palette.sun[2], 1 };
+    /* The light that comes through the glass and falls on what is under it. */
+    if (k > .01f) {
+        Vec m = { (press_at.x - now.ox) / now.s, (press_at.y - now.oy) / now.s };
+        m.x = fmaxf(q.x, fminf(q.x + q.w, m.x));
+        m.y = fmaxf(q.y, fminf(q.y + q.h, m.y)) + 6;
+        glow(m, fminf(fmaxf(q.w, q.h), 130) * .55f + 38, with(over_app && !theme.dark ? theme.accent : sun, .55f * k));
+    }
+    if (over_app) {
+        Lens g;
+        g.radius = round;
+        g.tint = tint;
+        g.glow = .55f * k;
+        g.strength = 1 + .35f * k;
+        g.shadow = theme.dark ? .8f : .42f;
+        lens(q, g);
+    } else {
+        Glass g;
+        g.radius = round;
+        g.tint = tint;
+        g.glow = .8f * k;
+        g.strength = 1 + .4f * k;
+        glass(q, g);
+    }
+    shine(id, q, round, over_app && !theme.dark && tint.a < .9f ? with(theme.accent, .5f) : sun);
+    return q;
+}
+
+bool on_light;
+static struct Spark { Vec p, v; float age, life, size; } sparks[240];
+static unsigned dice = 7;
+static float roll() { dice = dice * 1664525u + 1013904223u; return (float)(dice >> 8 & 0xffff) / 65535.f; }
+
+void burst(Vec at, int n, float speed, Vec along)
+{
+    if (!choice.effects) return;
+    static int turn;
+    while (n--) {
+        float a = roll() * 6.2831853f, v = speed * (.25f + .75f * roll()), r = 6 + 16 * roll();
+        sparks[turn++ % 240] = { { at.x + cosf(a) * r, at.y + sinf(a) * r }, { cosf(a) * v + along.x * (.10f + .22f * roll()), sinf(a) * v + along.y * (.10f + .22f * roll()) - 14 }, 0, .45f + .55f * roll(), 1.8f + 3.4f * roll() * roll() };
+    }
+}
+
+bool sparks_draw()
+{
+    bool any = false;
+    Color sun = { light.palette.sun[0], light.palette.sun[1], light.palette.sun[2], 1 };
+    for (Spark &s : sparks) {
+        if (s.life <= 0) continue;
+        s.age += dt;
+        if (s.age >= s.life) { s.life = 0; continue; }
+        any = true;
+        float slow = expf(-3.2f * dt), t = s.age / s.life, a = (1 - t) * smooth(t, 0, .12f);
+        s.v.x *= slow; s.v.y *= slow;
+        s.p.x += s.v.x * dt; s.p.y += s.v.y * dt;
+        if (on_light) { glow(s.p, s.size * 2.6f, with(theme.accent, .55f * a)); box({ s.p.x - s.size * .3f, s.p.y - s.size * .3f, s.size * .6f, s.size * .6f }, s.size * .3f, with(mix(theme.accent, hex(0xffffff), .35f), a)); }
+        else spark(s.p, s.size * 2.4f, with(mix(sun, hex(0xffffff), .35f), a));
+    }
+    return any;
+}
+
+Rect top_button(uint32_t id, float x, Symbol s, bool &hit)
+{
+    if (x < 0) x = W + x;
+    Rect r = glass_button(id, { x - 22, safe_top + 9, 44, 44 }, 22, control(22, 0).tint, true);
+    symbol(s, { r.mx(), r.my() }, 22, theme.text);
+    hit = clicked(id);
+    return r;
+}
+
+void field_line(Field &f, uint32_t id, Rect r, const char *hint, bool on, bool &tapped)
+{
+    State was = now;
+    Rect c = { now.ox + r.x * now.s, now.oy + r.y * now.s, r.w * now.s, r.h * now.s };
+    float x0 = fmaxf(c.x, now.clip.x), x1 = fminf(c.x + c.w, now.clip.x + now.clip.w);
+    now.clip = { x0, c.y, fmaxf(0, x1 - x0), c.h };
+    now.clip_radius = 0;
+    float at = width_to(Regular, 16.5f, f.text, f.text + f.caret), off = on ? fmaxf(0, at - r.w + 8) : 0, base = r.my() + 5.8f;
+    if (!f.len) text_in(Regular, 16.5f, r.x, base, r.w, with(theme.text, .42f), hint);
+    text(Regular, 16.5f, r.x - off, base, theme.text, f.text);
+    if (on) { extern bool keep_moving; keep_moving = true; if (fmod(clock_now, 1.06) < .62) box({ r.x + at - off, r.my() - 11, 2, 22 }, 1, theme.accent); }
+    now = was;
+    tapped = button(id, r);
+    if (tapped && on) {
+        float x = (press_at.x - now.ox) / now.s - r.x + off;
+        int c0 = 0;
+        for (const char *p = f.text; *p;) { const char *q = p; next(q); if (width_to(Regular, 16.5f, f.text, q) > x + 4) break; c0 = (int)(q - f.text); p = q; }
+        f.caret = c0;
+    }
 }

@@ -25,11 +25,22 @@ struct Clock { int hour, minute, weekday, day, month; bool is24; };
 Clock tell_time();
 
 /* The person's choices, kept in /data/harbor. */
-struct Choices { int light = 4, look = 0, speed = 1; bool effects = true, tilt = true, buzz = true, back_right = false, awake = false; };
+struct Choices { char pass[40] = ""; bool correct = true; int light = 4, look = 0, speed = 1; bool effects = true, tilt = true, buzz = true, back_right = false, awake = false; };
 extern Choices choice;
 void load_choices();
 void save_choices();
 
+bool write_file(const char *path, const void *data, size_t n);
+extern bool touch_many;                                 /* a second finger takes over from the first, as when typing */
+void work(void (*f)(void *), void *what);                /* on a thread of its own */
+struct Pixels { uint8_t *data; int w, h; };
+Pixels read_picture(const uint8_t *data, size_t n, int most);          /* JPEG, PNG, GIF; no side longer than most */
+Pixels read_picture_file(const char *path, int most);
+char *whole_file(const char *path, size_t *n, size_t most);            /* to be given to free() */
+#ifndef PLACES
+#define PLACES ""
+#endif
+#define HOMES PLACES "/data/harbor/"
 struct Touch { bool down, began, ended; float x, y, vx, vy; };
 bool touch_open(float scale);
 int touch_file();

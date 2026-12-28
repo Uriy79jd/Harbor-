@@ -5,8 +5,43 @@ float noise(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
   return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+vec2(1.,1.)),f.x),f.y); }
 vec2 sunPlace(CTX float ratio){ return vec2(.66+LOOK.x*.12,ratio*(.615-SUN.w+MORE.w)); }
 vec3 air(CTX float y){ vec3 c=mix(TOP,MID,smoothstep(0.,.74,y)); return mix(c,LOW,pow(smoothstep(.40,1.,y),1.6)); }
+// Sheets of light, one behind the other, each lit along the edge it is folded at. They drift very slowly.
+vec3 silk(CTX vec2 p,float soft){
+  float ratio=SCREEN.y/SCREEN.x,t=SCREEN.w*.05,h=ratio*.615; float y=p.y/ratio,lean=LOOK.x*.05;
+  vec3 deep=mix(TOP,DEEP.xyz,.45),bright=mix(LOW,SUN.xyz,.30);
+  vec3 c=mix(TOP,mix(TOP,MID,.85),smoothstep(-.05,.55,y+.18*(p.x-.5)));
+  c+=bright*.20*exp(-dot((p-vec2(.86+lean,ratio*.16))*vec2(1.,.8),(p-vec2(.86+lean,ratio*.16))*vec2(1.,.8))*3.2);
+  for(int i=0;i<5;i++){ float k=float(i),q=p.x+lean*(k+1.)*.6;
+    float edge=.30+k*.135-WALL.w*(2.2-k)*.075+(.150-.012*k+WALL.w*.05)*sin(WALL.w*.9+q*(1.75+.23*k)+k*1.9+t*(1.+.2*k)+.6)+.045*sin(q*4.1-k*2.3-t*1.4)-(.20-.07*k)*(q-.5);
+    float d=(y-edge)*ratio,slope=.5+.5*sin(q*(1.75+.23*k)+k*1.9+t*(1.+.2*k)+2.1);
+    float cover=smoothstep(-.0016-soft*.085,.0016+soft*.085,d),in_=max(d,0.);
+    vec3 body=mix(mix(MID,LOW,.18+.62*slope),deep,clamp(.10+k*.13+in_*(1.25-.12*k),0.,1.));
+    float fold=exp(-in_/(.016+soft*.07))*.42+exp(-in_/.13)*.40; body+=bright*fold*(.20+.80*slope)*(.92-.13*k);
+    c*=1.-.34*exp(-max(-d,0.)/.075)*(1.-cover);                      // the shadow it throws on the one behind
+    c=mix(c,body,cover*.965); }
+  return c;
+}
+// Large discs of thin coloured glass that float over each other.
+vec3 discs(CTX vec2 p,float soft){
+  float ratio=SCREEN.y/SCREEN.x,t=SCREEN.w*.09; vec3 c=mix(TOP,MID,smoothstep(0.,ratio,p.y+.3*(p.x-.5)));
+  for(int i=0;i<5;i++){ float k=float(i),r=.58-.055*k+WALL.w*.07;
+    vec2 m=vec2(.5+.42*sin(k*2.4+t*(.7+.1*k)+WALL.w*.8),ratio*(.16+.19*k)+.07*cos(k*1.7+t)); m.x+=LOOK.x*.05*(k+1.)*.6;
+    vec2 v=p-m; float d=length(v)-r,cover=smoothstep(.0016+soft*.10,-.0016-soft*.10,d),in_=max(-d,0.),up=.5-.5*v.y/r;
+    vec3 body=mix(mix(MID,LOW,fract(k*.41+.15)),SUN.xyz,.22*up); body=mix(body,DEEP.xyz,.34*(1.-up));
+    c*=1.-.26*exp(-max(d,0.)/.10)*(1.-cover); c=mix(c,body,cover*(.62+.18*up));
+    c+=mix(LOW,SUN.xyz,.5)*cover*(exp(-in_/(.010+soft*.06))*.45+exp(-in_/.10)*.22)*pow(clamp(.5-.5*dot(v/(length(v)+1e-4),normalize(vec2(.5,.9))),0.,1.),1.6); }
+  return c;
+}
+vec3 wallpaper(CTX vec2 p,float soft){
+  float ratio=SCREEN.y/SCREEN.x; vec2 middle=vec2(.5,ratio*.5); p=(p-middle)/(LOOK.z+WALL.w*.04)+middle; vec3 c;
+  if(WALL.z<1.){ if(WALL.y<=0.) c=silk(CTX_ p,soft); else if(WALL.y>=1.) c=discs(CTX_ p,soft); else c=mix(silk(CTX_ p,soft),discs(CTX_ p,soft),WALL.y); }
+  if(WALL.z>0.){ vec2 size=vec2(textureSize(PHOTO,0)); float a=size.x/size.y*ratio; vec2 q=vec2(p.x,p.y/ratio)-.5; q.x+=LOOK.x*.012; q*=.95; if(a>1.) q.x/=a; else q.y*=a;
+    vec3 f=textureLod(PHOTO,q+.5,max(log2(size.y/900.),0.)+soft*4.6).rgb; if(soft>.35){ vec2 e=vec2(.03,.02)*soft; f=(f+textureLod(PHOTO,q+.5+e,soft*4.6).rgb+textureLod(PHOTO,q+.5-e,soft*4.6).rgb)/3.; } c=WALL.z<1.?mix(c,f,WALL.z):f; }
+  return c*(1.-MORE.y);
+}
 // p: in screen widths. soft: 0 as it is, 1 as seen through frosted glass.
 vec3 scene(CTX vec2 p,float soft){
+  if(WALL.x<.5) return wallpaper(CTX_ p,soft);
   float ratio=SCREEN.y/SCREEN.x,t=SCREEN.w,h=ratio*.615; vec2 sun=sunPlace(CTX_ ratio); float shine=0.;
   vec2 middle=vec2(.5,h); p=(p-middle)/LOOK.z+middle;
   for(int i=0;i<4;i++){ vec4 r=RIPPLE(i); float age=t-r.z;
