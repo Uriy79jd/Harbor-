@@ -179,6 +179,12 @@ static void fail_call(call *c, uint32_t error, wakes *w) {     /* tell whoever w
     }
 }
 
+/* Why a call fails, while there are not too many: the programs only see that it does. */
+static void refused(const char *why, uint64_t what, const bproc *p, const bproc *to, const struct tr *d) {
+    static _Atomic int told;
+    if (k_verbose && atomic_fetch_add(&told, 1) < 300) k_say("binder: call %u of %s[%d] to %s[%d] fails: %s %#llx", d->code, p->p->comm, p->pid, to && to->p ? to->p->comm : "handle", to ? to->pid : (int)(uint32_t)d->target, why, (unsigned long long)what);
+}
+#define NOT_OK(why, what) { refused(why, (uint64_t)(what), p, to, d); ok = false; break; }
 static int64_t send_call(bproc *p, bthread *t, const struct tr *d, bool reply, uint64_t extra) {
     wakes w = { .n = 0 };
     k_process *me = p->p; k_thread *kt = k_self();
@@ -190,7 +196,7 @@ static int64_t send_call(bproc *p, bthread *t, const struct tr *d, bool reply, u
     lock(&L);
     if (reply) {
         in = t->stack;
-        if (!in || in->to != t) { t->error = error; unlock(&L); return 0; }
+        if (!in || in->to != t) { refused("answers nothing", 0, p, NULL, d); t->error = error; unlock(&L); return 0; }
         t->stack = in->to_parent;
         tt = in->from;
         if (!tt) { free(in); t->error = 0x7205; finish(&w); return 0; }
@@ -198,7 +204,7 @@ static int64_t send_call(bproc *p, bthread *t, const struct tr *d, bool reply, u
     } else {
         if ((uint32_t)d->target) { ref *r = ref_at(p, (uint32_t)d->target); n = r && r->strong ? r->n : NULL; }
         else n = manager[p->which];
-        if (!n || !n->p || n->p->dead) { t->error = (uint32_t)d->target && !n ? 0x7211 : 0x7205; unlock(&L); return 0; }
+        if (!n || !n->p || n->p->dead) { if (!n) refused("no such handle", d->target, p, NULL, d); t->error = (uint32_t)d->target && !n ? 0x7211 : 0x7205; unlock(&L); return 0; }
         to = n->p;
         if (!(d->flags & 1)) for (call *x = t->stack; x; x = x->from == t ? x->from_parent : x->to_parent) if (x->from && x->from->p == to) { tt = x->from; break; }
         n->uses++;
@@ -219,20 +225,20 @@ static int64_t send_call(bproc *p, bthread *t, const struct tr *d, bool reply, u
     uint64_t last = 0;
     for (uint64_t i = 0; ok && i + 8 <= d->off_n; i += 8) {
         uint64_t off = *(uint64_t *)(b->at + data + i);
-        if (off < last || off + 24 > d->data_n || off % 4) { ok = false; break; }
+        if (off < last || off + 24 > d->data_n || off % 4) NOT_OK("offset", off)
         last = off;
         struct object *o = (struct object *)(b->at + off);
         if (o->type == T_BINDER || o->type == T_WEAK_BINDER) {
             node *x = node_at(p, o->handle);
             if (!x) x = node_new(p, o->handle, o->cookie);
             ref *r = to->dead ? NULL : ref_to(to, x);
-            if (!r) { ok = false; break; }
+            if (!r) NOT_OK("gone", 0)
             if (o->type == T_BINDER) ref_strong(r, 1, t, &w), o->type = T_HANDLE; else ref_weak(r, 1, t, &w), o->type = T_WEAK_HANDLE;
             o->handle = r->handle, o->cookie = 0;
         } else if (o->type == T_HANDLE || o->type == T_WEAK_HANDLE) {
             ref *r = (uint32_t)o->handle ? ref_at(p, (uint32_t)o->handle) : NULL;
             node *x = r ? r->n : (uint32_t)o->handle ? NULL : manager[p->which];
-            if (!x) { ok = false; break; }
+            if (!x) NOT_OK("passes a handle it does not have", o->handle)
             bool strong = o->type == T_HANDLE;
             if (x->p == to) {
                 o->type = strong ? T_BINDER : T_WEAK_BINDER, o->handle = x->ptr, o->cookie = x->cookie;
@@ -243,13 +249,13 @@ static int64_t send_call(bproc *p, bthread *t, const struct tr *d, bool reply, u
             k_file *f = k_fd((int)(uint32_t)o->handle);
             int64_t fd = f && !to->dead ? k_fd_in(to->p, k_hold(f), true, 0) : -1;
             if (f) files = realloc(files, sizeof *files * (size_t)(nfiles + 1)), files[nfiles++] = f;
-            if (fd < 0) { ok = false; break; }
+            if (fd < 0) NOT_OK("file", o->handle)
             o->handle = (uint64_t)fd;
         } else if (o->type == T_PTR) {
             uint64_t *x = (uint64_t *)o;        /* type+flags, buffer, length, parent, parent_offset */
             uint64_t len = x[2], src = x[1];
-            if (off + 40 > d->data_n || room + ((len + 7) & ~7ull) > b->at + b->size) { ok = false; break; }
-            if (!k_copy((void *)room, (void *)src, len)) { ok = false; break; }
+            if (off + 40 > d->data_n || room + ((len + 7) & ~7ull) > b->at + b->size) NOT_OK("room", len)
+            if (!k_copy((void *)room, (void *)src, len)) NOT_OK("copy", src)
             x[1] = room;
             if (o->flags & 1) {
                 uint64_t po = x[3] < d->off_n / 8 ? *(uint64_t *)(b->at + data + 8 * x[3]) : ~0ull;
@@ -274,6 +280,7 @@ static int64_t send_call(bproc *p, bthread *t, const struct tr *d, bool reply, u
         } else { k_missing("binder object", o->type, 0); ok = false; break; }
         done = i + 8;
     }
+    if (b && !ok && !done) refused("copy or first object", d->data, p, to, d);
     if (to->dead) ok = false, error = 0x7205;
     if (!ok) {
         if (b && !to->dead) { release_objects(to, b, done, t, &w); drop_buffer(to, b); }
