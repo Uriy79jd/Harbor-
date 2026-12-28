@@ -3,12 +3,13 @@
 #include "shaders.h"                /* made by build.sh: the two .frag files as text */
 #include <GLES3/gl3.h>
 #include <math.h>
+#include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
 
-enum { N = 64, SMALLER = 2 };       /* the size of the noise cube, and how much smaller clouds are drawn */
+enum { N = 64 };                    /* the size of the noise cube */
 static GLuint clouds, whole, noise, small, small_frame, nothing;
-static int small_w, small_h;
+static int small_w, small_h; static double clouds_at; static float clouds_of[SKY_VALUES + 1];
 static char wrong[600];
 
 /* ---- noise that repeats, in a cube ---- */
@@ -113,19 +114,24 @@ void sky_draw(int w, int h, double seconds, const float *v) {
     float t = (float)fmod(seconds, 3600);                           /* few enough digits for the processor of the graphics */
 
     GLint into; glGetIntegerv(GL_FRAMEBUFFER_BINDING, &into);
-    int sw = (w + SMALLER - 1) / SMALLER, sh = (h + SMALLER - 1) / SMALLER;
+    int smaller = w > 800 ? 3 : 2, sw = (w + smaller - 1) / smaller, sh = (h + smaller - 1) / smaller;
     if (sw != small_w || sh != small_h) {
         glBindTexture(GL_TEXTURE_2D, small), glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, sw, sh, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR), glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE), glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
         glBindFramebuffer(GL_FRAMEBUFFER, small_frame), glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, small, 0);
-        small_w = sw, small_h = sh;
+        small_w = sw, small_h = sh, clouds_at = -1;
     }
     glDisable(GL_BLEND), glDisable(GL_DEPTH_TEST), glDisable(GL_SCISSOR_TEST), glDisable(GL_CULL_FACE), glBindVertexArray(nothing);
     glActiveTexture(GL_TEXTURE1), glBindTexture(GL_TEXTURE_3D, noise), glActiveTexture(GL_TEXTURE0);
 
-    glBindFramebuffer(GL_FRAMEBUFFER, small_frame), glViewport(0, 0, sw, sh);
-    if (cloud > 0.01f) {
+    /* Clouds are most of the work and drift a few points a second: ten times a second is enough, unless something else about them changes. */
+    float of[SKY_VALUES + 1]; memcpy(of, v, sizeof(float) * SKY_VALUES), of[SKY_LEDGE] = of[SKY_LEFT] = of[SKY_RIGHT] = of[SKY_CALM] = 0, of[SKY_VALUES] = light;
+    for (int i = 0; i < SKY_LEDGE; i++) of[i] = roundf(of[i] * 500);
+    bool fresh = clouds_at >= 0 && seconds >= clouds_at && seconds - clouds_at < 0.1 && !memcmp(of, clouds_of, sizeof of);
+    if (!fresh) glBindFramebuffer(GL_FRAMEBUFFER, small_frame), glViewport(0, 0, sw, sh), clouds_at = seconds, memcpy(clouds_of, of, sizeof of);
+    if (fresh) { }
+    else if (cloud > 0.01f) {
         glUseProgram(clouds), glUniform1i(glGetUniformLocation(clouds, "noise"), 1);
         set(clouds, "seconds", t), set(clouds, "ratio", (float)w / (float)h), set(clouds, "cloud", cloud), set(clouds, "wind", v[SKY_WIND]), set(clouds, "storm", storm), set(clouds, "fog", v[SKY_FOG]);
         set3(clouds, "sun_way", (rgb){ .52f, .70f, -.49f }), set3(clouds, "lit", lit), set3(clouds, "shade", shade), set3(clouds, "flash", flash);

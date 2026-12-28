@@ -1,5 +1,6 @@
 import { picture } from '../view/Icons';
 
+// The lock screen itself draws the glass behind this, 6 vp smaller on every side.
 const told: LocalStorage = new LocalStorage();
 
 @Entry(told)
@@ -18,7 +19,7 @@ struct LockWeatherWide {
       }.alignItems(HorizontalAlign.Start).layoutWeight(1)
       Image(picture(this.icon)).height('52%').aspectRatio(1)
     }
-    .padding({ left: 18, right: 14 }).width('100%').height('100%').borderRadius('50%').backgroundColor('#33FFFFFF')
+    .padding({ left: 24, right: 20, top: 8, bottom: 8 }).width('100%').height('100%').backgroundColor(Color.Transparent)
     .accessibilityGroup(true)
     .onClick(() => postCardAction(this, { action: 'router', abilityName: 'EntryAbility' }))
   }
