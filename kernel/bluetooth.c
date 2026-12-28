@@ -6,7 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { LINKS = 8, MTU = 517, ACL_SIZE = 251, ACL_ROOM = 16 };
+enum { LINKS = 8, LIST = 8, MTU = 517, ACL_SIZE = 251, ACL_ROOM = 16 };
 enum { SERVICE = 1, CHARACTERISTIC, DESCRIPTOR };
 typedef struct packet { struct packet *next; uint32_t n, done; uint8_t d[]; } packet;
 typedef struct { uint16_t handle, last; int entry; bool value; } attribute;       /* last: of a service, where it ends; value: a characteristic's */
@@ -18,18 +18,19 @@ typedef struct {
     uint8_t asked; int asked_entry; uint16_t asked_handle, offset;                 /* what the app still has to answer; 0: nothing */
     uint8_t later[1024]; uint32_t nlater; uint16_t later_handle;                   /* a long write, in pieces */
 } link;
-typedef struct { k_queue q; packet *first, **last; uint8_t in[4096]; uint32_t have; bool scanning, seeking; uint8_t seek[6]; link l[LINKS]; } chip;
+typedef struct { k_queue q; packet *first, **last; uint8_t in[4096]; uint32_t have; bool scanning; uint8_t seek[LIST][6], list[LIST][6]; int seeking, listed; link l[LINKS]; } chip;      /* seek: whom it is calling; list: whom it is to call when told to call "the ones on the list" */
 static chip *c;                             /* the one that is open */
 static harbor_radio radio;
 static bool any;
 static k_lock l = K_LOCK_INIT;
 /* What to tell the app once `l` is free: it may answer at once. */
 typedef struct { enum { SCAN, CONNECT, DISCONNECT, READ, WRITE, NOTIFY } what; uint8_t address[6]; int entry; bool on; uint32_t n; uint8_t d[1024]; } wish;
-typedef struct { int n; wish *w[8]; } wishes;
+typedef struct { int n; wish *w[LIST + 8]; } wishes;
 
 void harbor_bluetooth(const harbor_radio *r) { radio = *r, any = true; }
 bool k_bluetooth_there(void) { return any; }
 
+static int among(uint8_t (*of)[6], int n, const uint8_t *address) { for (int i = 0; i < n; i++) if (!memcmp(of[i], address, 6)) return i; return -1; }
 static wish *want(wishes *w, int what, const uint8_t *address) {
     static wish none;
     if (w->n == LEN(w->w)) return &none;
@@ -37,6 +38,10 @@ static wish *want(wishes *w, int what, const uint8_t *address) {
     x->what = what;
     if (address) memcpy(x->address, address, 6);
     return x;
+}
+static void hang_up(wishes *w, const uint8_t *but) {      /* with l held */
+    for (int i = 0; i < c->seeking; i++) if (!but || memcmp(c->seek[i], but, 6)) want(w, DISCONNECT, c->seek[i]);
+    c->seeking = 0;
 }
 static void grant(wishes *w) {              /* without l */
     for (int i = 0; i < w->n; i++) {
@@ -263,38 +268,51 @@ static void heard(int i, unsigned channel, const uint8_t *p, uint32_t n, wishes 
 }
 
 /* ---- what the app says ---- */
+static void seen(uint8_t kind, const uint8_t address[6], int rssi, const uint8_t *d, size_t n) {
+    uint8_t b[64] = { 2, 1, kind, 1 };
+    memcpy(b + 4, address, 6), b[10] = (uint8_t)n, memcpy(b + 11, d, n), b[11 + n] = (uint8_t)(int8_t)rssi;
+    event(0x3E, b, 12 + (uint32_t)n);
+}
 void harbor_radio_seen(const uint8_t address[6], bool connectable, int rssi, const uint8_t *d, size_t n) {
     lock(&l);
     if (c && c->scanning) {
         uint32_t waiting = 0;
         for (packet *p = c->first; p && waiting < 64; p = p->next) waiting++;
-        n = MIN(n, 31);
-        uint8_t b[64] = { 2, 1, connectable ? 0 : 3, 1 };
-        memcpy(b + 4, address, 6), b[10] = (uint8_t)n, memcpy(b + 11, d, n), b[11 + n] = (uint8_t)(int8_t)rssi;
-        if (waiting < 64) event(0x3E, b, 12 + (uint32_t)n);
+        size_t first = 0, second;           /* what doesn't fit in the advertisement comes with the answer to the search, in whole pieces */
+        while (first < n && first + 1u + d[first] <= MIN(n, 31)) first += 1u + d[first];
+        second = first;
+        while (second < n && second + 1u + d[second] <= MIN(n, first + 31)) second += 1u + d[second];
+        if (waiting < 64) {
+            seen(connectable ? 0 : 3, address, rssi, d, first);
+            if (connectable) seen(4, address, rssi, d + first, second - first);     /* OpenHarmony waits for it before it tells anyone */
+        }
     }
     unlock(&l);
 }
 void harbor_radio_connected(const uint8_t address[6], const harbor_gatt *g, int n) {
     lock(&l);
-    int i = c && c->seeking && !memcmp(c->seek, address, 6) ? 0 : LINKS;
+    int i = c && among(c->seek, c->seeking, address) >= 0 ? 0 : LINKS; wishes w = { 0 };
     while (i < LINKS && c->l[i].used) i++;
     if (i < LINKS) {
         link *k = &c->l[i];
-        c->seeking = false;
+        hang_up(&w, address);               /* the first who answers ends the call to all */
         k->used = k->up = true, k->mtu = 23, k->n = n, k->g = malloc((size_t)n * sizeof *g + 1);
         memcpy(k->address, address, 6), memcpy(k->g, g, (size_t)n * sizeof *g);
         number_all(k);
         connected(0, i, address);
     }
     unlock(&l);
+    grant(&w);
     if (i == LINKS && any) radio.disconnect(address);
 }
 void harbor_radio_gone(const uint8_t address[6]) {
     lock(&l);
     int i = link_of(address);
     if (i >= 0) ended(i, 0x13);
-    else if (c && c->seeking && !memcmp(c->seek, address, 6)) c->seeking = false, connected(0x3E, 0, address);
+    else if (c && (i = among(c->seek, c->seeking, address)) >= 0) {
+        memmove(c->seek + i, c->seek + i + 1, (size_t)(--c->seeking - i) * 6);
+        if (!c->seeking) connected(0x3E, 0, address);
+    }
     unlock(&l);
 }
 void harbor_radio_answer(const uint8_t address[6], int entry, int error, const uint8_t *d, size_t n) {
@@ -351,9 +369,9 @@ static void command(unsigned op, const uint8_t *p, uint32_t n, wishes *w) {
     }
     case 0x0C03:
         for (int i = 0; i < LINKS; i++) if (c->l[i].used) { want(w, DISCONNECT, c->l[i].address); forget(&c->l[i]); }
-        if (c->seeking) want(w, DISCONNECT, c->seek);
+        hang_up(w, NULL);
         if (c->scanning) want(w, SCAN, NULL)->on = false;
-        c->scanning = c->seeking = false;
+        c->scanning = false, c->listed = 0;
         break;
     case 0x0C12: case 0x0C0D: break;
     case 0x0C6C: r[1] = 1; break;
@@ -372,7 +390,17 @@ static void command(unsigned op, const uint8_t *p, uint32_t n, wishes *w) {
     case 0x1009: r[1] = 0x01, r[2] = 0x72, r[3] = 0x6F, r[4] = 0x62, r[5] = 0x72, r[6] = 0x48; break;
     case 0x2002: put16(r + 1, ACL_SIZE), r[3] = ACL_ROOM; break;
     case 0x2003: r[1] = 0x01; break;
-    case 0x200F: r[1] = 16; break;
+    case 0x200F: r[1] = LIST; break;
+    case 0x2010: c->listed = 0; break;
+    case 0x2011:
+        if (n < 7) r[0] = 0x12;
+        else if (among(c->list, c->listed, p + 1) < 0) { if (c->listed == LIST) r[0] = 0x07; else memcpy(c->list[c->listed++], p + 1, 6); }
+        break;
+    case 0x2012: {
+        int i = n >= 7 ? among(c->list, c->listed, p + 1) : -1;
+        if (i >= 0) memmove(c->list + i, c->list + i + 1, (size_t)(--c->listed - i) * 6);
+        break;
+    }
     case 0x2015: put16(r + 1, get16(p)), memset(r + 3, 0xFF, 4), r[7] = 0x1F; break;
     case 0x2017: { uint8_t key[16], in[16], out[16]; if (n < 32) { size = 1, r[0] = 0x12; break; } for (int i = 0; i < 16; i++) key[i] = p[15 - i], in[i] = p[31 - i]; aes(key, in, out); for (int i = 0; i < 16; i++) r[1 + i] = out[15 - i]; break; }
     case 0x2018: arc4random_buf(r + 1, 8); break;
@@ -384,16 +412,16 @@ static void command(unsigned op, const uint8_t *p, uint32_t n, wishes *w) {
         if (n && c->scanning != (p[0] != 0)) want(w, SCAN, NULL)->on = c->scanning = p[0] != 0;
         break;
     case 0x200D:
-        if (n < 25 || c->seeking || p[4]) { status(op, c->seeking ? 0x0C : 0x12); return; }
-        c->seeking = true, memcpy(c->seek, p + 6, 6);
-        want(w, CONNECT, c->seek);
+        if (n < 25 || c->seeking || p[4] > 1) { status(op, c->seeking ? 0x0C : 0x12); return; }
+        if (!p[4]) memcpy(c->seek[c->seeking++], p + 6, 6);
+        else for (int i = 0; i < c->listed; i++) if (link_of(c->list[i]) < 0) memcpy(c->seek[c->seeking++], c->list[i], 6);
+        for (int i = 0; i < c->seeking; i++) want(w, CONNECT, c->seek[i]);
         status(op, 0);
         return;
     case 0x200E:
         if (!c->seeking) { r[0] = 0x0C; break; }
-        c->seeking = false;
-        want(w, DISCONNECT, c->seek);
-        complete(op, r, 1), connected(0x02, 0, c->seek);
+        { uint8_t none[6] = { 0 }; complete(op, r, 1), connected(0x02, 0, none); }
+        hang_up(w, NULL);
         return;
     case 0x2013: { status(op, k ? 0 : 0x02); if (k) { uint8_t b[10] = { 3, 0 }; put16(b + 2, get16(p)), put16(b + 4, 24), put16(b + 6, 0), put16(b + 8, 500); event(0x3E, b, 10); } return; }
     case 0x2016: { status(op, k ? 0 : 0x02); if (k) { uint8_t b[12] = { 4, 0 }; put16(b + 2, get16(p)), b[4] = 1; event(0x3E, b, 12); } return; }
@@ -466,7 +494,7 @@ static void bt_close(k_file *f) {
     lock(&l);
     if (c == x) c = NULL;
     if (x->scanning) want(&w, SCAN, NULL)->on = false;
-    if (x->seeking) want(&w, DISCONNECT, x->seek);
+    for (int i = 0; i < x->seeking; i++) want(&w, DISCONNECT, x->seek[i]);
     uint8_t up[LINKS][6]; int n = 0;
     for (int i = 0; i < LINKS; i++) if (x->l[i].used) { memcpy(up[n++], x->l[i].address, 6); forget(&x->l[i]); }
     unlock(&l);

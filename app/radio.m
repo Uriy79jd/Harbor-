@@ -71,7 +71,7 @@ static void found(Device *d) {
     if (c.state != CBManagerStatePoweredOn) for (Device *d in devices.allValues) gone(d);
 }
 - (void)centralManager:(CBCentralManager *)c didDiscoverPeripheral:(CBPeripheral *)p advertisementData:(NSDictionary<NSString *, id> *)ad RSSI:(NSNumber *)rssi {
-    uint8_t a[6], b[31]; size_t n = 0;
+    uint8_t a[6], b[62]; size_t n = 0;               /* the chip shares it between two packets of 31 */
     address_of(p.identifier, a), seen[p.identifier] = p;
     b[n++] = 2, b[n++] = 1, b[n++] = 6;
     NSData *maker = ad[CBAdvertisementDataManufacturerDataKey];
@@ -84,7 +84,15 @@ static void found(Device *d) {
         b[n++] = (uint8_t)(k + 1), b[n++] = k == 2 ? 2 : 6;
         for (size_t i = 0; i < k; i++) b[n++] = ((const uint8_t *)u.data.bytes)[k - 1 - i];
     }
-    if (maker.length && n + 2 + maker.length <= sizeof b) { b[n++] = (uint8_t)(maker.length + 1), b[n++] = 0xFF; memcpy(b + n, maker.bytes, maker.length), n += maker.length; }
+    if (maker.length && maker.length <= 29 && n + 2 + maker.length <= sizeof b) { b[n++] = (uint8_t)(maker.length + 1), b[n++] = 0xFF; memcpy(b + n, maker.bytes, maker.length), n += maker.length; }
+    NSDictionary<CBUUID *, NSData *> *more = ad[CBAdvertisementDataServiceDataKey];
+    for (CBUUID *u in more) {
+        NSData *v = more[u]; size_t k = u.data.length;
+        if (k == 4 || v.length + k > 29 || n + 2 + k + v.length > sizeof b) continue;
+        b[n++] = (uint8_t)(k + v.length + 1), b[n++] = k == 2 ? 0x16 : 0x21;
+        for (size_t i = 0; i < k; i++) b[n++] = ((const uint8_t *)u.data.bytes)[k - 1 - i];
+        memcpy(b + n, v.bytes, v.length), n += v.length;
+    }
     int r = rssi.intValue;
     harbor_radio_seen(a, [ad[CBAdvertisementDataIsConnectable] boolValue], r >= 127 ? -90 : r, b, n);
 }
@@ -95,7 +103,7 @@ static void found(Device *d) {
     [p discoverServices:nil];
 }
 - (void)centralManager:(CBCentralManager *)c didFailToConnectPeripheral:(CBPeripheral *)p error:(NSError *)e { Device *d = devices[p.identifier]; if (d) gone(d); }
-- (void)centralManager:(CBCentralManager *)c didDisconnectPeripheral:(CBPeripheral *)p error:(NSError *)e { Device *d = devices[p.identifier]; if (d) gone(d); }
+- (void)centralManager:(CBCentralManager *)c didDisconnectPeripheral:(CBPeripheral *)p error:(NSError *)e { Device *d = devices[p.identifier]; if (d && p.state == CBPeripheralStateDisconnected) gone(d); }      /* otherwise it is being called again already */
 - (void)peripheral:(CBPeripheral *)p didDiscoverServices:(NSError *)e {
     Device *d = devices[p.identifier];
     if (!d) return;
