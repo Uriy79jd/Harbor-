@@ -164,5 +164,10 @@ void k_port_copy_back(void *copy, uint64_t at, uint64_t len) {
     if (!share(at, copy, len, TRUE)) memcpy((void *)at, copy, len);
     vm_deallocate(ME, (vm_address_t)copy, len);
 }
+bool k_port_move(uint64_t from, uint64_t to, uint64_t len) {
+    if (!share(to, (const void *)from, len, TRUE)) return false;
+    vm_deallocate(ME, from, len);
+    return true;
+}
 uint64_t k_port_trim(uint64_t len) { return len; }
 #endif

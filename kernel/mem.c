@@ -340,6 +340,12 @@ int64_t k_mremap(uint64_t at, uint64_t old, uint64_t len, uint64_t flags, uint64
         return (int64_t)at;
     }
     if (!(flags & 1)) return -L_ENOMEM;
+    if (flags & 2 && old == len && to % PAGE == 0 && !r.obj && at + len <= r.at + r.len && wholly_owned(m, to, len)) {
+        /* The C library exchanges parts of its table for checked jumps like this, while other threads look things up in it. */
+        if (!k_port_move(at, to, len)) return -L_ENOMEM;
+        lock(&m->l); cut(m, at, len); note(m, (k_region){ .at = to, .len = len, .prot = r.prot & 3 }); unlock(&m->l);
+        return (int64_t)to;
+    }
     int64_t p = k_mmap(flags & 2 ? to : 0, len, PROT_READ | PROT_WRITE, L_MAP_PRIVATE | L_MAP_ANON | (flags & 2 ? L_MAP_FIXED : 0), NULL, 0);
     if (p < 0) return p;
     if (r.prot & 1) memcpy((void *)p, (void *)at, MIN(old, len));

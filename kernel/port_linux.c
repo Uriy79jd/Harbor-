@@ -82,5 +82,6 @@ void k_port_copy_back(void *copy, uint64_t at, uint64_t len) {
     for (uint64_t i = 0; i < len; i += 4096) if (k_copy(b, (char *)at + i, 4096) && memcmp(b, (char *)copy + i, 4096)) memcpy((char *)at + i, (char *)copy + i, 4096);
     munmap(copy, len);
 }
+bool k_port_move(uint64_t from, uint64_t to, uint64_t len) { return mremap((void *)from, len, len, MREMAP_MAYMOVE | MREMAP_FIXED, (void *)to) != MAP_FAILED; }
 uint64_t k_port_trim(uint64_t len) { return len; }
 #endif
