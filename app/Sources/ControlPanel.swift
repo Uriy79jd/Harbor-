@@ -359,13 +359,13 @@ final class ControlPanel: UIView {
         let p = open.value
         if UIAccessibility.isReduceMotionEnabled { return (r, smooth(p, 0, 1)) }
         let distance = side == .top ? r.midY / max(bounds.height, 1) : (bounds.width - r.midX) / max(bounds.width, 1) * 0.5 + r.midY / max(bounds.height, 1) * 0.25
-        let late = min(0.42, distance * 0.62)
-        let q = p >= 1 ? p : max(0, (p - late * (1 - p)) / 1)
-        let off = 1 - q
-        let s = 1 - 0.16 * max(0, off)
+        let late = min(0.6, distance * 1.1)
+        let q = max(0, p - late * (1 - p)), off = max(0, 1 - q), past = max(0, p - 1)
+        let s = 1 - 0.12 * off
         var m = r.middle
-        if side == .top { m.y -= off * (90 + r.midY * 0.35) } else { m.x += off * (120 + (r.midX) * 0.25) }
-        return (CGRect(x: m.x - r.width * s / 2, y: m.y - r.height * s / 2, width: r.width * s, height: r.height * s), smooth(q, 0.18, 0.72))
+        // Pulled further than it goes, the rows move apart.
+        if side == .top { m.y += past * (r.midY - 60) * 0.9 - off * 44 } else { m.x += off * 60 - past * 90 }
+        return (CGRect(x: m.x - r.width * s / 2, y: m.y - r.height * s / 2, width: r.width * s, height: r.height * s), smooth(q, 0.10, 0.70))
     }
 
     /// Puts the pieces in place and returns their glass.

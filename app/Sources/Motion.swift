@@ -133,6 +133,7 @@ final class Ticker: NSObject {
     }
 
     func stop() { link?.invalidate(); link = nil }
+    func restart() { last = 0 }
 
     @objc private func tick(_ link: CADisplayLink) {
         let now = link.targetTimestamp

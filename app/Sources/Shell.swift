@@ -136,7 +136,7 @@ final class Shell: UIViewController {
         center.publisher(for: UIResponder.keyboardWillHideNotification).sink { [weak self] _ in self?.setKeyboard(false) }.store(in: &listening)
         center.publisher(for: UIApplication.didBecomeActiveNotification).sink { [weak self] _ in self?.prefsChanged() }.store(in: &listening)
         center.publisher(for: UIApplication.didEnterBackgroundNotification).sink { [weak self] _ in self?.motion.stopDeviceMotionUpdates() }.store(in: &listening)
-        registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (shell: Shell, _: UITraitCollection) in shell.painted = nil; shell.wake() }
+        registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (shell: Shell, _: UITraitCollection) in shell.prefsChanged() }
         UIApplication.shared.isIdleTimerDisabled = prefs.keepAwake
         prefsChanged()
         showDevice()
@@ -160,9 +160,13 @@ final class Shell: UIViewController {
         panel.arrange(in: size, safe: UIEdgeInsets(top: max(safe.top, 24), left: 0, bottom: safe.bottom, right: 0))
         empty.frame = CGRect(x: 0, y: size.height * 0.44, width: size.width, height: 30)
         clear.frame = CGRect(x: size.width / 2 - 60, y: nav.frame.minY - 50, width: 120, height: 44)
-        for w in windows { w.resize(all) }
+        for w in made.values { w.resize(all) }
         aim(animated: false)
         wake()
+        if !isWarm {
+            isWarm = true
+            DispatchQueue.main.async { self.warmUp() }
+        }
     }
 
     override func viewSafeAreaInsetsDidChange() {
@@ -184,7 +188,8 @@ final class Shell: UIViewController {
     private func iconPlace(_ id: AppID) -> CGRect { home.icons.first { $0.id == id }?.place ?? .zero }
 
     private func window(_ id: AppID) -> AppWindow {
-        if let w = windows.first(where: { $0.id == id }) { return w }
+        if let w = made[id] { return w }
+        ticker.restart()            // making it takes a moment, which must not count as part of the movement
         let root: AnyView
         switch id {
         case .settings: root = AnyView(SettingsApp().environmentObject(router).environmentObject(boot))
@@ -198,20 +203,37 @@ final class Shell: UIViewController {
         addChild(host)
         let w = AppWindow(id: id, host: host, screen: view.bounds)
         w.view.isHidden = true
+        stage.addSubview(w.view)
         host.didMove(toParent: self)
+        host.view.layoutIfNeeded()
+        made[id] = w
         return w
+    }
+    private var made: [AppID: AppWindow] = [:]
+    private var isWarm = false
+
+    /// The first time anything is drawn or laid out takes longest, so do it before it is asked for.
+    private func warmUp() {
+        _ = window(.settings)
+        guard mode == .home, size.width > 0 else { return }
+        var u = LightUniforms()
+        u.screen = SIMD4(Float(size.width), Float(size.height), Float(view.window?.windowScene?.screen.scale ?? 3), time)
+        u.look.w = 0
+        for v in [drops, panelGlass] { v.draw(u, background: true, panes: []) }
     }
 
     func open(_ id: AppID, from tile: CGRect? = nil) {
         closePanel()
         settleScroll()
         let w = window(id)
+        leavingCards.removeAll { $0 === w }
         windows.removeAll { $0 === w }
         windows.insert(w, at: 0)
         stage.addSubview(w.view)            // to the front
         stage.addSubview(w.header)
         if w.view.isHidden {
             w.origin = tile ?? iconPlace(id)
+            w.fromTile = tile != nil
             w.frame.snap(w.origin)
             w.corner.snap(tile == nil ? 20 : 30)
             w.fade.snap(1)
@@ -231,13 +253,15 @@ final class Shell: UIViewController {
         view.endEditing(true)
         closePanel()
         guard mode != .home else { return }
+        let middle = front
         settleScroll()
         let last = mode
         mode = .home
         for w in windows where !w.view.isHidden && !(w.leaving && w.ownsIcon) {
             w.leaving = true
-            if last == .app(w.id) {
+            if last == .app(w.id) || (last == .overview && w === middle) {
                 w.origin = iconPlace(w.id)
+                w.fromTile = false
                 w.ownsIcon = true
                 focus = w.origin.middle
             } else {
@@ -245,7 +269,7 @@ final class Shell: UIViewController {
                 w.fade.aim(0, response: 0.24 * pace)
             }
         }
-        if last == .overview { focus = CGPoint(x: size.width / 2, y: size.height * 0.5) }
+        if last == .overview, middle == nil { focus = CGPoint(x: size.width / 2, y: size.height * 0.5) }
         aim(animated: true)
         UIAccessibility.post(notification: .screenChanged, argument: home)
     }
@@ -308,6 +332,11 @@ final class Shell: UIViewController {
     private var leavingCards: [AppWindow] = []          // thrown away, still flying
 
     private func remove(_ w: AppWindow) {
+        guard !windows.contains(where: { $0 === w }) else { return }        // opened again meanwhile
+        w.view.isHidden = true
+        w.header.removeFromSuperview()
+        if w.id == .settings { return }                 // kept ready
+        made[w.id] = nil
         w.host.willMove(toParent: nil)
         w.view.removeFromSuperview()
         w.header.removeFromSuperview()
@@ -524,9 +553,9 @@ final class Shell: UIViewController {
     }
 
     private func drawHome(_ u: LightUniforms, covered: Bool) {
-        let shown = smooth(rise.value, 0.25, 0.85)
+        let shown = smooth(rise.value, 0.25, 0.85) * (1 - smooth(panel.open.value, 0, 0.32))
         let move = home.show(away: away.value, focus: focus, opacity: shown)
-        for icon in home.icons { icon.isEmpty = windows.contains { $0.id == icon.id && $0.ownsIcon && !$0.view.isHidden } }
+        for icon in home.icons { icon.isEmpty = windows.contains { $0.id == icon.id && $0.ownsIcon && !$0.fromTile && !$0.view.isHidden } }
         let hidden = covered || panel.open.value >= 0.62
         guard !hidden else { return }
         let seen = home.opacity(away.value) * shown
@@ -593,9 +622,9 @@ final class Shell: UIViewController {
         let panes = panel.show(palette)
         var v = u
         v.look.y = 1
-        v.look.w = Float(smooth(p, 0, 0.62))
+        v.look.w = Float(smooth(p, 0, 0.55))
         v.look.z = Float(1.12 - 0.06 * min(1, p))
-        v.more.y = 0.12
+        v.more.y = 0.10 + 0.20 * palette.dark
         panelGlass.draw(v, background: true, panes: panes)
     }
 
@@ -637,7 +666,7 @@ final class Shell: UIViewController {
             turn.snap(0)
             turn.aim(1, response: 1.4, damping: 1)
         }
-        for w in windows { w.host.overrideUserInterfaceStyle = prefs.appearance.style }
+        for w in made.values { w.host.overrideUserInterfaceStyle = prefs.appearance.style }
         nav.swapped = prefs.backOnRight
         panel.dark.isOn = isDark
         panel.awake.isOn = prefs.keepAwake
@@ -697,7 +726,7 @@ final class Shell: UIViewController {
         let what = words[i + 1]
         if let i = words.firstIndex(of: "--light"), i + 1 < words.count, let c = LightChoice(rawValue: words[i + 1]) { prefs.light = c }
         if let i = words.firstIndex(of: "--look"), i + 1 < words.count, let c = Appearance(rawValue: words[i + 1]) { prefs.appearance = c }
-        func after(_ s: Double, _ f: @escaping () -> Void) { DispatchQueue.main.asyncAfter(deadline: .now() + s, execute: f) }
+        func after(_ s: Double, _ f: @escaping @MainActor @Sendable () -> Void) { DispatchQueue.main.asyncAfter(deadline: .now() + s, execute: f) }
         rise.snap(1)
         switch what {
         case "settings": after(1) { self.open(.settings) }

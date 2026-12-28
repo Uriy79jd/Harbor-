@@ -41,7 +41,19 @@ struct AppPage<Content: View, Bar: View>: View {
             .padding(.horizontal, 24)
             .padding(.top, chrome.top + 6)
             .padding(.bottom, 8)
-            content
+            if Bar.self == EmptyView.self {
+                // It scrolls on under the navigation buttons and fades out before it reaches them.
+                content
+                    .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: chrome.bottom) }
+                    .overlay(alignment: .bottom) {
+                        LinearGradient(stops: [.init(color: .page.opacity(0), location: 0), .init(color: .page.opacity(0.94), location: 0.42), .init(color: .page, location: 1)],
+                                       startPoint: .top, endPoint: .bottom)
+                            .frame(height: chrome.bottom + 22)
+                            .allowsHitTesting(false)
+                    }
+            } else {
+                content
+            }
             if Bar.self != EmptyView.self {
                 VStack(spacing: 10) { bar }
                     .padding(.horizontal, 20)

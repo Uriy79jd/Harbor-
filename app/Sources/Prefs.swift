@@ -27,7 +27,7 @@ enum LightChoice: String, CaseIterable, Identifiable {
 enum Appearance: String, CaseIterable, Identifiable {
     case system, light, dark
     var id: String { rawValue }
-    var title: String { self == .system ? "Same as iPhone" : rawValue.capitalized }
+    var title: String { self == .system ? "Automatic" : rawValue.capitalized }
     var style: UIUserInterfaceStyle { self == .system ? .unspecified : self == .light ? .light : .dark }
 }
 

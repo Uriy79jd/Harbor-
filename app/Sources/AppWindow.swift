@@ -19,6 +19,8 @@ final class AppWindow {
     var lift = Spring(0, response: 0.34, damping: 0.86, precision: 0.05)        // while a card is thrown away
     /// It came out of its icon or is on its way back there, so the icon's place is empty.
     var ownsIcon = false
+    /// It grew from a tile, so its icon stays where it is.
+    var fromTile = false
     /// Hide once it has arrived.
     var leaving = false
     /// The icon or tile it grew from.

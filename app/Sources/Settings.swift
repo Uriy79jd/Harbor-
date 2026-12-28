@@ -181,7 +181,7 @@ private struct MainPage: View {
 private struct PhoneCard: View {
     @EnvironmentObject private var prefs: Prefs
     let action: () -> Void
-    @State private var picture: UIImage?
+    @State private var picture: UIImage? = nil
 
     var body: some View {
         Button(action: action) {
@@ -276,7 +276,7 @@ private struct Level: View {
     let symbol: String, title: String
     let value: Double
     let set: (Double) -> Void
-    @State private var start: Double?
+    @State private var start: Double? = nil
 
     var body: some View {
         GeometryReader { g in
