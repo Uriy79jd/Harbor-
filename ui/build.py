@@ -2,11 +2,13 @@
 """Harbor's look for OpenHarmony's home screen and system interface: build.py SYSTEM     (made by system/get_system.sh)
 
 SceneBoard.hap, the home screen, comes only compiled. Our own code, the .ts files in the folders here, is compiled into the same modules.abc beside it
-and is started first: it imports the old parts and changes them while they load. Nothing of the old code is edited. A folder with an index.ts is a
+and is started first: it imports the old parts and changes them while they load. Nothing of the old code is edited. The bar with the three buttons, an app
+of its own, gets the folder buttons/ the same way. A folder with an index.ts is a
 part of its own, such as the lock screen: its index.ts exports a function start(), which sceneboard/Main.ts calls.
 
 HARBOR_SDK names the folder of OpenHarmony's SDK 7.0; without it, the one that apps/build.py uses."""
 import glob
+import hashlib
 import json
 import os
 import struct
@@ -18,25 +20,32 @@ import zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SDK = os.path.abspath(os.environ.get("HARBOR_SDK", os.path.expanduser("~/.cache/harbor-sdk")))
-APP = "system/app/SceneBoard/SceneBoard.hap"
-START = "./ets/MainAbility/MainAbility.ets"
-OURS = "./ets/harbor/sceneboard/Main.ets"
+HOME = "system/app/SceneBoard/SceneBoard.hap"
+BUTTONS = "system/app/com.ohos.floatingnavigation/Floatingnavigation.hap"       # the bar with back, home and recent apps
 
 
-def compile_with(old, out, folder):
-    """All of our files and the old modules.abc, in one."""
-    lines = []
+def home_files(folder):
+    """What goes into the home screen: name of the record in the .abc, file, and the package it belongs to."""
     parts = sorted(os.path.basename(os.path.dirname(p)) for p in glob.glob(f"{HERE}/*/index.ts"))
     with open(f"{folder}/Parts.ts", "w") as f:
         f.write("".join(f"import {{ start as {p} }} from '@normalized:N&&&sceneboard/src/main/ets/harbor/{p}/index&';\n" for p in parts))
         f.write("export const parts: Record<string, () => void> = {" + ", ".join(parts) + "};\n")
-    for path in [f"{folder}/Parts.ts"] + sorted(glob.glob(f"{HERE}/*/*.ts")):
-        name = "harbor/" + ("sceneboard/Parts" if path.startswith(folder) else os.path.relpath(path, HERE)[:-3])
-        lines.append(f"{path};&sceneboard/src/main/ets/{name}&;esm;sceneboard|sceneboard|1.0.0|src/main/ets/{name}.ts;sceneboard;false;ts")
+    files = {"sceneboard/Parts": f"{folder}/Parts.ts"}
+    files.update((os.path.relpath(p, HERE)[:-3], p) for p in sorted(glob.glob(f"{HERE}/*/*.ts")) if not p.startswith(f"{HERE}/buttons/"))
+    return [f"{path};&sceneboard/src/main/ets/harbor/{name}&;esm;sceneboard|sceneboard|1.0.0|src/main/ets/harbor/{name}.ts;sceneboard;false;ts" for name, path in files.items()]
+
+
+def button_files(folder):
+    files = {"Main": f"{HERE}/buttons/Main.ts", "Glass": f"{HERE}/sceneboard/Glass.ts"}
+    return [f"{path};com.ohos.floatingnavigation/entry/ets/harbor/{name};esm;entry/src/main/ets/harbor/{name}.ts;entry;false;ts" for name, path in files.items()]
+
+
+def compile_with(old, out, folder, lines, package, level):
+    """All of our files and the old modules.abc, in one."""
     with open(f"{folder}/info", "w") as f:
-        f.write("\n".join(lines + [f"{old};;;;sceneboard;"]) + "\n")
+        f.write("\n".join(lines + [f"{old};;;;{package};"]) + "\n")
     tool = f"{SDK}/ets/build-tools/ets-loader/bin/ark/build/bin"
-    p = subprocess.run([f"{tool}/es2abc", f"@{folder}/info", "--merge-abc", "--module", "--target-api-version=23", "--enable-abc-input", "--enable-annotations",
+    p = subprocess.run([f"{tool}/es2abc", f"@{folder}/info", "--merge-abc", "--module", f"--target-api-version={level}", "--enable-abc-input", "--enable-annotations",
                         "--output", out], env={**os.environ, "LD_LIBRARY_PATH": tool}, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     if p.returncode or not os.path.isfile(out):
         raise SystemExit(f"{p.stdout}\nes2abc ended with {p.returncode}")
@@ -77,26 +86,30 @@ def repack(source, out, changed):
             raise SystemExit(f"{out}: {z.testzip()} is damaged")
 
 
-def main(system):
-    path = os.path.join(system, APP)
+def change(path, start, ours, files, package, level):
     with zipfile.ZipFile(path) as z:
         about, code = z.read("module.json").decode(), z.read("ets/modules.abc")
-    if OURS in about:
-        raise SystemExit("SceneBoard already has Harbor's look; start from a new system folder")
-    if about.count(START) != 1:
-        raise SystemExit("SceneBoard starts in another way than expected")
-    json.loads(about)
+    if ours in about:
+        raise SystemExit(f"{path} already has Harbor's look; start from a new system folder")
+    if about.count(start) != 1:
+        raise SystemExit(f"{path} starts in another way than expected")
     with tempfile.TemporaryDirectory() as folder:
         with open(f"{folder}/old.abc", "wb") as f:
             f.write(code)
-        compile_with(f"{folder}/old.abc", f"{folder}/new.abc", folder)
+        compile_with(f"{folder}/old.abc", f"{folder}/new.abc", folder, files(folder), package, level)
         with open(f"{folder}/new.abc", "rb") as f:
             code = f.read()
-        repack(path, f"{folder}/new.hap", {"module.json": about.replace(START, OURS).encode(), "ets/modules.abc": code})
-        os.chmod(f"{folder}/new.hap", 0o644)
+        about = json.loads(about.replace(start, ours))
+        about["module"]["buildHash"] = hashlib.sha256(code).hexdigest()         # a phone that has the app already sees by this that it is another
+        repack(path, f"{folder}/new.hap", {"module.json": json.dumps(about).encode(), "ets/modules.abc": code})
         with open(f"{folder}/new.hap", "rb") as f, open(path, "wb") as t:
             t.write(f.read())
-    print(f"SceneBoard with Harbor's look, {os.path.getsize(path) >> 20} MB")
+    print(f"{os.path.basename(path)} with Harbor's look, {os.path.getsize(path) >> 10} KB")
+
+
+def main(system):
+    change(f"{system}/{HOME}", "./ets/MainAbility/MainAbility.ets", "./ets/harbor/sceneboard/Main.ets", home_files, "sceneboard", 23)
+    change(f"{system}/{BUTTONS}", "./ets/application/FloatingNavAbilityStage.ets", "./ets/harbor/Main.ets", button_files, "entry", 20)
 
 
 if __name__ == "__main__":
