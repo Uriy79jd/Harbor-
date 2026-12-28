@@ -3,7 +3,8 @@
 
 An app is a folder here:
     app.json        what a module.json has, "app" and "module" together; what all apps share is added below. Two parts are ours:
-                    "sign": { "apl": "normal", "feature": "hos_normal_app", "acls": [] } for apps that need more rights, and nothing else
+                    "sign": { "apl": "normal", "feature": "hos_normal_app", "acls": [] } for apps that need more rights, and
+                    "granted": [...], the permissions that need no question at first use, as the stock system has it for its own camera; nothing else
     ets/            its ArkTS. The folder common/ here is laid in as ets/common/, so a page imports '../common/Glass'
     resources/      base/, dark/ and so on, as in any project
 
@@ -102,14 +103,43 @@ def certificates(path, own):
         f.write(text.replace("\r", ""))
 
 
+def name_modules(folder):
+    """The compiler, called as here, leaves "import { x } from '@kit.Y'" as it is, and no phone has such a module: the app ends as it starts. So each
+    name is taken from the module that has it, by the SDK's own list."""
+    def spelled(m):
+        with open(f"{SDK}/ets/build-tools/ets-loader/kit_configs/{m[2]}.json") as f:
+            has = json.load(f)["symbols"]
+        lines = []
+        for word in filter(None, (w.strip() for w in m[1].split(","))):
+            word = re.sub(r"^type\s+", "", word)
+            name, _, own = (w.strip() for w in word.partition(" as "))
+            where = re.sub(r"\.d\.e?ts$", "", has[name]["source"])
+            bound = has[name]["bindings"]
+            lines.append(f"import {own or name} from '{where}';" if bound == "default" else f"import {{ {bound} as {own or name} }} from '{where}';")
+        return " ".join(lines) + "\n" * m[0].count("\n")
+    for at, _, files in os.walk(folder):
+        for file in files:
+            if file.endswith((".ets", ".ts")):
+                with open(f"{at}/{file}") as f:
+                    text = f.read()
+                new = re.sub(r"import\s*\{([^}]*)\}\s*from\s*['\"](@kit\.\w+)['\"];?", spelled, text)
+                if "@kit." in re.sub(r"//.*|/\*.*?\*/", "", new, flags=re.S):
+                    raise SystemExit(f"{at}/{file}: a kit is imported in another way than import {{ ... }}")
+                if new != text:
+                    with open(f"{at}/{file}", "w") as f:
+                        f.write(new)
+
+
 def build(name, out):
     work = f"{out}/{name}.build"
     shutil.rmtree(work, ignore_errors=True)
     shutil.copytree(f"{HERE}/{name}", f"{work}/src")
     if os.path.isdir(f"{HERE}/common"):
         shutil.copytree(f"{HERE}/common", f"{work}/src/ets/common", dirs_exist_ok=True)
+    name_modules(f"{work}/src/ets")
     about = json.load(open(f"{work}/src/app.json"))
     signing = about.pop("sign", {})
+    about.pop("granted", None)
     about["app"] = {**APP, **about["app"]}
     about["module"] = {**MODULE, "packageName": about["module"]["name"], **about["module"]}
     bundle, module = about["app"]["bundleName"], about["module"]["name"]

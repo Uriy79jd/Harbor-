@@ -12,6 +12,7 @@ SYSTEM has system/, vendor/ and links.txt (system/get_system.sh). OUT gets:
                   compressed there, then the system unpacks it before use) and how to recognise it. Its program is named package!/name.
     files/        everything that is not a program, untouched
 """
+import glob
 import hashlib
 import os
 import shutil
@@ -174,9 +175,19 @@ def main():
     subprocess.run([sys.executable, os.path.join(here, "../system/signers.py"), source, signers], check=True)
     buttons, bar = "system/app/com.ohos.floatingnavigation/Floatingnavigation.hap", os.path.join(tmp.name, "buttons")
     subprocess.run([sys.executable, os.path.join(here, "../system/buttons.py"), f"{source}/{buttons}", bar], check=True)
-    ours = [(buttons, bar, "644"),
+    home, still = "system/app/SceneBoard/SceneBoard.hap", os.path.join(tmp.name, "home")
+    subprocess.run([sys.executable, os.path.join(here, "../system/gestures.py"), f"{source}/{home}", still], check=True)
+    # OpenHarmony looks for changed, new and dropped system apps only when what the build calls itself has changed: so this tells the apps' state.
+    apps = hashlib.sha256()
+    for full in sorted(glob.glob(f"{source}/system/app/*/*.h[as]p")):
+        with zipfile.ZipFile(full) as z:                    # not the file itself: a signature is another one each time
+            apps.update(" ".join([os.path.relpath(full, source), *sorted(f"{i.filename} {i.CRC}" for i in z.infolist())]).encode())
+    settings = os.path.join(tmp.name, "harbor.para")
+    with open(os.path.join(here, "../system/harbor.para")) as f, open(settings, "w") as to:
+        to.write(f.read() + f"\n# made by convert/pack.py from the system apps\nconst.product.incremental.version = {apps.hexdigest()[:16]}\n")
+    ours = [(buttons, bar, "644"), (home, still, "644"),
             ("system/etc/app/install_list_capability.json", signers, "644"),
-            ("system/etc/param/ohos_const/harbor.para", "../system/harbor.para", "500"),                        # Harbor's own settings of the stock system
+            ("system/etc/param/ohos_const/harbor.para", settings, "500"),                        # Harbor's own settings of the stock system
             *((f, f"../system/files/{f}", "644") for f in ("system/etc/communication/netmanager_ext/ethernet_interfaces.json", "system/etc/camera/CameraProfiles.json", "vendor/etc/window/resources/display_manager_config.xml"))]
     for name, mine, mode in ours:
         os.makedirs(os.path.dirname(f"{out}/files/{name}"), exist_ok=True)
