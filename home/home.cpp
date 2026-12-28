@@ -842,7 +842,7 @@ static bool draw_boot()
     Glass g;
     g.radius = r;
     g.frost = 0;
-    g.strength = lerp(1, 0, smooth(o, 0, .6f));
+    g.strength = lerp(.32f, 0, smooth(o, 0, .6f));
     g.shift = shift;
     glow({ cx, cy }, r * 1.9f, with(sun(), .16f * (1 - o)));
     glass({ cx - r, cy - r, 2 * r, 2 * r }, g);

@@ -11,7 +11,7 @@ vec3 scene(CTX vec2 p,float soft){
   vec2 middle=vec2(.5,h); p=(p-middle)/LOOK.z+middle;
   for(int i=0;i<4;i++){ vec4 r=RIPPLE(i); float age=t-r.z;
     if(r.w>0.&&age>0.&&age<2.6&&p.y>h){ float flat_=2.6; vec2 v=(p-r.xy)*vec2(1.,flat_); float d=length(v)+1e-4,x=d-age*.42;
-      float band=exp(-x*x*90.)*exp(-age*1.9)*r.w*smoothstep(0.,.05,p.y-h); p.y-=v.y/d*sin(x*46.)*.010*band; shine+=band*max(cos(x*46.),0.)*.55; } }
+      float band=exp(-x*x*90.)*exp(-age*1.9)*r.w*smoothstep(0.,.05,p.y-h); p.y-=v.y/d*sin(x*46.)*.010*band; shine+=band*max(cos(x*46.),0.)*.26; } }
   float y=clamp(p.y/h,0.,1.),d=distance(p,sun);
   vec3 sky=air(CTX_ y);
   float cloud=noise(vec2(p.x*1.5+t*.008,p.y*12.))*.6+noise(vec2(p.x*3.4-t*.005+7.,p.y*29.))*.4;
