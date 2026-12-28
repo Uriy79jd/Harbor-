@@ -95,6 +95,23 @@ int harbor_running(void) {
     k_unlock_host(&k_tasks);
     return n;
 }
+void harbor_memory(uint64_t of[4]) {        /* address space: all, code, closed reservations; and memory that can be written */
+    memset(of, 0, 32);
+    k_lock_host(&k_tasks);
+    for (k_process *p = k_processes; p; p = p->next) if (p->mem) {
+        bool seen = false;
+        for (k_process *q = k_processes; q != p; q = q->next) seen |= q->mem == p->mem;
+        if (seen) continue;
+        k_lock_host(&p->mem->l);
+        for (int i = 0; i < p->mem->n; i++) {
+            const k_region *r = &p->mem->r[i];
+            if (k_verbose > 0 && r->len >= 64 << 20) k_say("%s[%d] has %llu MB at %llx, prot %x, %s", p->comm, p->pid, (unsigned long long)r->len >> 20, (unsigned long long)r->at, r->prot, r->name ? r->name : "");
+            of[0] += r->len, of[1] += r->prot & 4 ? r->len : 0, of[2] += r->prot & 7 ? 0 : r->len, of[3] += r->prot & 2 ? r->len : 0;
+        }
+        k_unlock_host(&p->mem->l);
+    }
+    k_unlock_host(&k_tasks);
+}
 void harbor_list(char *text, size_t room) {
     size_t at = 0; *text = 0;
     k_lock_host(&k_tasks);

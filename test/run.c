@@ -35,7 +35,8 @@ int main(int argc, char **argv) {
         for (int ms = 0; (code = harbor_wait(1, -1)) == 124 && ms < seconds * 1000; ms += 100) usleep(100000);
         harbor_list(text, sizeof text);
         if (getenv("HARBOR_PICTURE")) save_picture(getenv("HARBOR_PICTURE"));
-        printf("==== running: %d\n%s", harbor_running(), text);
+        uint64_t m[4]; harbor_memory(m);
+        printf("==== running: %d, address space %llu MB (code %llu, closed %llu, writable %llu)\n%s", harbor_running(), (unsigned long long)m[0] >> 20, (unsigned long long)m[1] >> 20, (unsigned long long)m[2] >> 20, (unsigned long long)m[3] >> 20, text);
     } else {
         int pid = harbor_start(argv[i], (const char *const *)argv + i, why, sizeof why);
         if (pid < 0) { fprintf(stderr, "%s\n", why); return 1; }

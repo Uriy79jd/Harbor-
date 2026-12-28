@@ -51,7 +51,7 @@ bool k_port_packs(const char *dir) {
     for (int i = 0; i < 64; i++) {
         char p[1200], end[64];
         snprintf(p, sizeof p, "%s/pack%d.dylib", dir, i);
-        if (access(p, R_OK)) snprintf(p, sizeof p, "%s/pack%d.framework/pack%d", dir, i, i);
+        if (access(p, R_OK)) snprintf(p, sizeof p, "%s/../Frameworks/pack%d.framework/pack%d", dir, i, i);
         if (access(p, R_OK)) return i > 0;
         if (!dlopen(p, RTLD_NOW | RTLD_LOCAL)) { fprintf(stderr, "%s\n", dlerror()); return false; }
         snprintf(end, sizeof end, "/%s", strrchr(p, '/') + 1);

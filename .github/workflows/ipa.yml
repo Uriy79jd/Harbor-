@@ -1,0 +1,62 @@
+# Builds the iPhone app: converts the stock system on Linux, compiles the app on a Mac, and offers Harbor.ipa (unsigned) as a pre-release.
+name: iPhone app
+on:
+  push:
+    branches: [claude/fresh-harbor]
+    paths: ['app/**', 'kernel/**', 'convert/**', 'system/**', '.github/workflows/ipa.yml']
+  workflow_dispatch:
+concurrency: { group: ipa, cancel-in-progress: true }
+permissions: { contents: write }
+jobs:
+  packs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        id: packs
+        with:
+          path: packs
+          key: ios-${{ hashFiles('convert/**', 'system/**') }}
+      - name: Fetch and convert the system
+        if: steps.packs.outputs.cache-hit != 'true'
+        run: |
+          python3 -m venv ../py && ../py/bin/pip -q install numpy
+          bash system/get_system.sh stock
+          HARBOR_PLATFORM=2 ../py/bin/python convert/pack.py stock packs
+          du -sh packs
+      - uses: actions/upload-artifact@v4
+        with: { name: packs, path: packs, compression-level: 1, retention-days: 1, include-hidden-files: true }
+  compile:
+    runs-on: ${{ matrix.mac }}
+    strategy: { fail-fast: false, matrix: { mac: [macos-15, macos-14] } }
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile
+        run: |
+          mkdir -p empty/files && touch empty/index empty/data.bin
+          BUILD="${{ github.run_number }} (${GITHUB_SHA::7})" NUMBER=${{ github.run_number }} bash app/build.sh empty out
+          codesign -f -s - out/Harbor.app/Harbor && codesign --remove-signature out/Harbor.app/Harbor
+          xcrun vtool -show-build out/Harbor.app/Harbor
+          tar -C out -cf app.tar Harbor.app
+      - uses: actions/upload-artifact@v4
+        with: { name: app, path: app.tar, retention-days: 7, overwrite: true }
+  ipa:
+    needs: [packs, compile]
+    if: always() && needs.packs.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: app }
+      - uses: actions/download-artifact@v4
+        with: { name: packs, path: packs }
+      - name: Put the app together
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          mkdir Payload && tar -C Payload -xf app.tar
+          python3 app/bundle.py packs Payload/Harbor.app
+          zip -qr -4 Harbor.ipa Payload && ls -la Harbor.ipa
+          gh release create "build-${{ github.run_number }}" Harbor.ipa --prerelease --target "$GITHUB_SHA" --title "Harbor build ${{ github.run_number }}" --notes "Unsigned, for LiveContainer or sideloading. OpenHarmony 7.0 on Harbor's own kernel, for testing."
