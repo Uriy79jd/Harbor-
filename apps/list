@@ -1,7 +1,6 @@
 # Harbor's own apps, a line each:  NAME FOLDER [STOCK_FOLDER ...]
 # NAME is the folder here with the app's source. Its package goes to /system/app/FOLDER, in the place of what the stock image has there. The
-# stock folders after that are left out altogether. +PACKAGE names a further package of the stock app that stays and gets our signer, since all
-# packages of one app must have the same. apps/install.py does this; build.py builds the apps.
+# stock folders after that are left out altogether; of FOLDER/PACKAGE.hap only that package is. apps/install.py does this; build.py builds the apps.
 browser app.harbor.browser com.ohos.browser
 calendar com.ohos.calendar
-camera com.ohos.camera +cameraPicker.hap
+camera app.harbor.camera com.ohos.camera/Camera.hap      # what other apps open to take a photo, cameraPicker.hap, stays

@@ -3,7 +3,8 @@
 
 An app is a folder here:
     app.json        what a module.json has, "app" and "module" together; what all apps share is added below. Two parts are ours:
-                    "sign": { "apl": "normal", "feature": "hos_normal_app", "acls": [] } for apps that need more rights, and nothing else
+                    "sign": { "apl": "normal", "feature": "hos_normal_app", "acls": [] } for apps that need more rights, and
+                    "granted": [...], the permissions that need no question at first use, as the stock system has it for its own camera; nothing else
     ets/            its ArkTS. The folder common/ here is laid in as ets/common/, so a page imports '../common/Glass'
     resources/      base/, dark/ and so on, as in any project
 
@@ -101,6 +102,7 @@ def build(name, out):
         shutil.copytree(f"{HERE}/common", f"{work}/src/ets/common", dirs_exist_ok=True)
     about = json.load(open(f"{work}/src/app.json"))
     signing = about.pop("sign", {})
+    about.pop("granted", None)
     about["app"] = {**APP, **about["app"]}
     about["module"] = {**MODULE, "packageName": about["module"]["name"], **about["module"]}
     bundle, module = about["app"]["bundleName"], about["module"]["name"]
