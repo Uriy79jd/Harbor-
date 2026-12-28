@@ -74,11 +74,12 @@ int harbor_boot(char *why, size_t room) {
     return start("/system/bin/init", argv, environment, why, room);
 }
 
-/* Done by OpenHarmony's own tools beside its start. The time zone: it asks early, and its own is London. Its three buttons for back, home and
+/* Done by OpenHarmony's own tools beside its start. The time zone: it asks early, and its own is Shanghai; what is set while it starts may be replaced by what it kept, so for the first minute it is looked at again and again. Its three buttons for back, home and
  * recent apps (0; its gestures are 1), since swiping up belongs to iOS: chosen once, as soon as there is a place to keep it. What is chosen later in Settings stays. */
 int harbor_settle(const char *zone, char *why, size_t room) {
     static const char script[] =
-        "(sleep 2; param set persist.time.timezone \"$0\") & "
+        "(for n in 1 1 1 1 2 2 4 8 10 15 15; do sleep $n; z=$(param get persist.time.timezone); [ \"${z%% *}\" = \"$0\" ] || param set persist.time.timezone \"$0\"; done; "
+        "echo \"harbor: the time zone was to be $0 and is $(param get persist.time.timezone); $(date)\") & "
         "db=/data/app/el1/0/database/com.ohos.settingsdata/entry/rdb/settingsdata.db; t=USER_SETTINGSDATA_100; k=floatingNavigation; done=/data/harbor-buttons; n=0; "
         "while [ ! -f $done ] && [ $n -lt 1200 ]; do n=$((n+1)); [ -f $db ] && "
         "sqlite3 $db \".timeout 2000\" \"update $t set VALUE = '0' where KEYWORD = '$k'\" "

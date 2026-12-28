@@ -17,6 +17,6 @@ const.product.devicetype = phone
 const.build.characteristics = phone
 
 # The corners of the iPhone 16's screen, in points. From the second OpenHarmony's status bar works out how far its ends stay from the edges; the
-# number is chosen so that the time and the icons stand in the middle beside the Dynamic Island (36 points from the edges).
+# number is chosen so that the time and the icons stand in the middle beside the Dynamic Island (40 points from the edges).
 const.product.device_radius = 55
-const.product.real_device_radius = 72
+const.product.real_device_radius = 81

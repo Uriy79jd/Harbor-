@@ -7,7 +7,8 @@ on:
 permissions: { contents: write }
 jobs:
   start:
-    runs-on: macos-15
+    strategy: { fail-fast: false, matrix: { mac: [macos-15, macos-26] } }
+    runs-on: ${{ matrix.mac }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -28,4 +29,4 @@ jobs:
       - if: always()
         run: |
           date > logs/when; git config user.name harbor-ci; git config user.email ci@users.noreply.github.com
-          git checkout -q --orphan fresh-logs-start && git rm -rfq --cached . && git add -f logs && git commit -qm "Logs of ${GITHUB_SHA}" && git push -qf origin fresh-logs-start
+          git checkout -q --orphan fresh-logs-start-${{ matrix.mac }} && git rm -rfq --cached . && git add -f logs && git commit -qm "Logs of ${GITHUB_SHA}" && git push -qf origin fresh-logs-start-${{ matrix.mac }}
