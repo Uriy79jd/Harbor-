@@ -17,21 +17,21 @@
 void k_port_signals(void);
 void k_port_signal_stack(k_thread *t);
 void k_port_signal_stack_end(k_thread *t);
-enum { TLS = 508, ENTRY, THREAD };       /* iOS gives out 256 to 511, macOS up to 767 */
+enum { X18 = 507, TLS, ENTRY, THREAD };       /* iOS gives out 256 to 511, macOS up to 767 */
 static const char *packs[64];
 
 static inline uint64_t *slots(void) { uint64_t v; __asm__("mrs %0, tpidrro_el0" : "=r"(v)); return (uint64_t *)(v & ~7ull); }
 k_thread *k_self(void) { return (k_thread *)slots()[THREAD]; }
 
 bool k_port_init(void) {
-    /* Converted code reads three slots of a thread's keys directly. Make keys until those three are ours, and give the others back. */
+    /* Converted code reads four slots of a thread's keys directly. Make keys until those are ours, and give the others back. */
     pthread_key_t k, other[2048]; int n = 0, got = 0;
-    while (got < 3 && n < 2048 && !pthread_key_create(&k, NULL)) {
-        if (k >= TLS && k <= THREAD) got++; else other[n++] = k;
+    while (got < 4 && n < 2048 && !pthread_key_create(&k, NULL)) {
+        if (k >= X18 && k <= THREAD) got++; else other[n++] = k;
         if (k > THREAD) break;
     }
     while (n) pthread_key_delete(other[--n]);
-    if (got < 3) { k_say("the thread slots are taken"); return false; }
+    if (got < 4) { k_say("the thread slots are taken"); return false; }
     pthread_setspecific(TLS, (void *)0x5150);
     if (slots()[TLS] != 0x5150) { k_say("thread slots are somewhere else"); return false; }
     pthread_setspecific(TLS, NULL);
@@ -43,7 +43,7 @@ void k_port_thread_begin(k_thread *t) {
     pthread_setspecific(TLS, NULL), pthread_setspecific(ENTRY, (void *)k_entry), pthread_setspecific(THREAD, t);
 }
 void k_port_thread_end(k_thread *t) {
-    pthread_setspecific(THREAD, NULL), pthread_setspecific(TLS, NULL);
+    pthread_setspecific(THREAD, NULL), pthread_setspecific(TLS, NULL), pthread_setspecific(X18, NULL);
     k_port_signal_stack_end(t);
 }
 void k_port_set_tls(uint64_t v) { slots()[TLS] = v; }

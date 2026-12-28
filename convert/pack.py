@@ -23,6 +23,7 @@ from concurrent.futures import ProcessPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import image
+import x18
 
 PAGE = image.PAGE
 MOST = 240 << 20                    # of one pack: a jump inside an image never leaves it, and signing stays quick
@@ -35,9 +36,17 @@ def convert(job):
     with open(path, "rb") as f:
         raw = f.read()
     if path.endswith(STUBS):
-        phoff, = struct.unpack_from("<Q", raw, 32)
-        size = image.up(len(raw))
-        code = raw + bytes(size - len(raw))
+        shsize, shnum = struct.unpack_from("<HH", raw, 58)
+        shoff, = struct.unpack_from("<Q", raw, 40)
+        text = []
+        for i in range(shnum):
+            _, _, flags, _, at, size = struct.unpack_from("<IIQQQQ", raw, shoff + shsize * i)
+            if flags & 4:
+                text.append((at, at + (size & ~3)))
+        code, changed = x18.rewrite(raw + bytes(-len(raw) % 16), text, target)
+        print(f"{path}: {changed} uses of x18 replaced, {len(code) - len(raw)} bytes more")
+        code += bytes(-len(code) % PAGE)
+        size = len(code)
         if b"\x01\x00\x00\xd4" in code:
             for i in range(0, len(code), 4):
                 if code[i:i + 4] == b"\x01\x00\x00\xd4":
