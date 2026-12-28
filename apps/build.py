@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Harbor's own OpenHarmony apps: build.py OUT APP...      makes OUT/APP.hap, compiled, packed and signed
+"""Harbor's own OpenHarmony apps: build.py OUT [APP...]    makes OUT/APP.hap, compiled, packed and signed; without APP all of apps/list
 
 An app is a folder here:
     app.json        what a module.json has, "app" and "module" together; what all apps share is added below. Two parts are ours:
@@ -133,9 +133,11 @@ def build(name, out):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) < 3:
+    if len(sys.argv) < 2:
         raise SystemExit(__doc__)
     get_sdk()
     os.makedirs(sys.argv[1], exist_ok=True)
-    for each in sys.argv[2:]:
+    with open(f"{HERE}/list") as f:
+        listed = [line.split()[0] for line in f if line.strip() and not line.startswith("#")]
+    for each in sys.argv[2:] or listed:
         build(each.strip("/").split("/")[-1], os.path.abspath(sys.argv[1]))

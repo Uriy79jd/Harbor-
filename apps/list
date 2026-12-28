@@ -1,0 +1,4 @@
+# Harbor's own apps, a line each:  NAME FOLDER [STOCK_FOLDER ...]
+# NAME is the folder here with the app's source. Its package goes to /system/app/FOLDER, in the place of what the stock image has there. The
+# stock folders after that are left out altogether. apps/install.py does this; build.py builds the apps.
+browser app.harbor.browser com.ohos.browser
