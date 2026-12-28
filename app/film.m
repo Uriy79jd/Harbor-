@@ -1,0 +1,84 @@
+/* The iPhone's cameras for OpenHarmony: on while one of its programs films, off otherwise. iOS asks the person the first time. */
+#import <AVFoundation/AVFoundation.h>
+#include "../kernel/harbor.h"
+
+@interface Film : NSObject <AVCaptureVideoDataOutputSampleBufferDelegate>
+@end
+static void (*tell)(NSString *);
+static dispatch_queue_t work, pictures;     /* turning on and off; what the camera sees */
+static AVCaptureSession *session;
+static Film *film;
+static int filming = -1;                    /* which camera; only on `work` */
+
+@implementation Film {
+    @public int which; bool first;
+}
+- (void)captureOutput:(AVCaptureOutput *)o didOutputSampleBuffer:(CMSampleBufferRef)s fromConnection:(AVCaptureConnection *)c {
+    CVPixelBufferRef p = CMSampleBufferGetImageBuffer(s);
+    if (!p || CVPixelBufferLockBaseAddress(p, kCVPixelBufferLock_ReadOnly)) return;
+    if (CVPixelBufferGetPlaneCount(p) == 2) {
+        size_t w = CVPixelBufferGetWidth(p), h = CVPixelBufferGetHeight(p);
+        if (!first) { first = true; tell([NSString stringWithFormat:@"harbor: the camera gives pictures of %zux%zu", w, h]); }
+        harbor_camera_picture(which, CVPixelBufferGetBaseAddressOfPlane(p, 0), CVPixelBufferGetBytesPerRowOfPlane(p, 0), CVPixelBufferGetBaseAddressOfPlane(p, 1), CVPixelBufferGetBytesPerRowOfPlane(p, 1), (int)w, (int)h);
+    }
+    CVPixelBufferUnlockBaseAddress(p, kCVPixelBufferLock_ReadOnly);
+}
+@end
+
+static void stop(void) {
+    [session stopRunning];
+    session = nil, film = nil, filming = -1;
+}
+static NSString *start(int which, int width, int height, int fps) {
+    AVCaptureDevice *d = [AVCaptureDevice defaultDeviceWithDeviceType:AVCaptureDeviceTypeBuiltInWideAngleCamera mediaType:AVMediaTypeVideo position:which ? AVCaptureDevicePositionFront : AVCaptureDevicePositionBack];
+    if (!d) return @"iOS shows no such camera";
+    NSError *e = nil;
+    AVCaptureDeviceInput *in = [AVCaptureDeviceInput deviceInputWithDevice:d error:&e];
+    if (!in) return e.localizedDescription;
+    AVCaptureSession *s = [AVCaptureSession new];
+    AVCaptureVideoDataOutput *out = [AVCaptureVideoDataOutput new];
+    out.videoSettings = @{ (id)kCVPixelBufferPixelFormatTypeKey: @(kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange) };
+    out.alwaysDiscardsLateVideoFrames = YES;
+    [s beginConfiguration];
+    AVCaptureSessionPreset wish = MAX(width, height) > 640 ? AVCaptureSessionPreset1280x720 : AVCaptureSessionPreset640x480;
+    if ([s canSetSessionPreset:wish]) s.sessionPreset = wish;
+    if (![s canAddInput:in] || ![s canAddOutput:out]) { [s commitConfiguration]; return @"iOS does not let it film"; }
+    [s addInput:in], [s addOutput:out];
+    AVCaptureConnection *c = [out connectionWithMediaType:AVMediaTypeVideo];
+    if (@available(iOS 17, *)) { if ([c isVideoRotationAngleSupported:90]) c.videoRotationAngle = 90; }
+    else if (c.isVideoOrientationSupported) c.videoOrientation = AVCaptureVideoOrientationPortrait;
+    [s commitConfiguration];
+    for (AVFrameRateRange *r in d.activeFormat.videoSupportedFrameRateRanges) if (fps >= r.minFrameRate && fps <= r.maxFrameRate && [d lockForConfiguration:nil]) {
+        d.activeVideoMinFrameDuration = d.activeVideoMaxFrameDuration = CMTimeMake(1, fps);
+        [d unlockForConfiguration];
+        break;
+    }
+    film = [Film new], film->which = which;
+    [out setSampleBufferDelegate:film queue:pictures];
+    session = s, filming = which;
+    [s startRunning];
+    return s.isRunning ? nil : @"iOS did not turn it on";
+}
+
+/* From a thread of a program, which does not wait. */
+static void turn(int which, int width, int height, int fps) {
+    dispatch_async(work, ^{
+        if (!width) { if (filming == which) { stop(); tell(@"harbor: camera off"); } return; }
+        if ([AVCaptureDevice authorizationStatusForMediaType:AVMediaTypeVideo] == AVAuthorizationStatusNotDetermined) {
+            dispatch_semaphore_t asked = dispatch_semaphore_create(0);
+            [AVCaptureDevice requestAccessForMediaType:AVMediaTypeVideo completionHandler:^(BOOL yes) { dispatch_semaphore_signal(asked); }];
+            dispatch_semaphore_wait(asked, DISPATCH_TIME_FOREVER);
+        }
+        stop();
+        NSString *why = [AVCaptureDevice authorizationStatusForMediaType:AVMediaTypeVideo] == AVAuthorizationStatusAuthorized ? start(which, width, height, fps) : @"not allowed in iOS's settings";
+        tell([NSString stringWithFormat:@"harbor: %s camera, %dx%d, %d a second: %@", which ? "front" : "back", width, height, fps, why ?: @"on"]);
+    });
+}
+
+/* Before booting. */
+void film_ready(void (*say)(NSString *)) {
+    tell = say;
+    if (![NSBundle.mainBundle objectForInfoDictionaryKey:@"NSCameraUsageDescription"]) return;       /* iOS ends an app that films without saying why */
+    work = dispatch_queue_create("harbor.camera", DISPATCH_QUEUE_SERIAL), pictures = dispatch_queue_create("harbor.pictures", DISPATCH_QUEUE_SERIAL);
+    harbor_cameras(turn);
+}

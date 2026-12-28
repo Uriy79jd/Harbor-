@@ -38,6 +38,11 @@ int harbor_brightness(void);
 void harbor_drawing(double of[3]);           /* of the last pictures: milliseconds the GPU took on average, the longest, and from one to the next while they came quickly */                /* 0 to 255, as the system wants it */
 void harbor_touch(int finger, int phase, int x, int y);     /* 0 down, 1 moved, 2 up */
 void harbor_button(int code, bool pressed);                 /* 114 volume down, 115 volume up, 116 power, 158 back, 172 home, 640 recent apps */
+/* The cameras: 0 at the back, 1 at the front. Before booting, say how to turn one on, with the size and pictures a second that are wanted, or off
+ * (width 0); without this there are none. Then give pictures, upright: brightness, and colour (blue, red) for each 2 by 2 pixels. Any size does. */
+typedef void (*harbor_camera_switch)(int which, int width, int height, int fps);
+void harbor_cameras(harbor_camera_switch f);
+void harbor_camera_picture(int which, const uint8_t *y, size_t y_stride, const uint8_t *uv, size_t uv_stride, int width, int height);
 #ifdef __cplusplus
 }
 #endif

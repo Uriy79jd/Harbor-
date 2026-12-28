@@ -50,15 +50,16 @@ static int64_t quiet_ioctl(k_file *f, uint64_t cmd, uint64_t arg) { k_missing(f-
 static int quiet_poll(k_file *f, k_poll *w) { return 0; }
 static const k_ops quiet_ops = { .name = "device", .read = null_read, .write = null_write, .ioctl = quiet_ioctl, .poll = quiet_poll, .stat = char_stat };
 
-typedef enum { NUL, ZERO, RANDOM, KMSG, TTY, ASHMEM, TOKEN, BINDER, HWBINDER, VNDBINDER, CARD, RENDER, INPUT0, INPUT1, QUIET } device;
+typedef enum { NUL, ZERO, RANDOM, KMSG, TTY, ASHMEM, TOKEN, BINDER, HWBINDER, VNDBINDER, CARD, RENDER, INPUT0, INPUT1, CAMERA0, CAMERA1, QUIET } device;
 static const struct { const char *path; device d; } devices[] = {
     { "/dev/null", NUL }, { "/dev/zero", ZERO }, { "/dev/full", ZERO }, { "/dev/random", RANDOM }, { "/dev/urandom", RANDOM }, { "/dev/hwrng", RANDOM }, { "/dev/kmsg", KMSG }, { "/dev/tty", TTY }, { "/dev/console", TTY },
-    { "/dev/ashmem", ASHMEM }, { "/dev/access_token_id", TOKEN }, { "/dev/binder", BINDER }, { "/dev/hwbinder", HWBINDER }, { "/dev/vndbinder", VNDBINDER }, { "/dev/cpu_dma_latency", QUIET }, { "/dev/dri/card0", CARD }, { "/dev/dri/renderD128", RENDER }, { "/dev/input/event0", INPUT0 }, { "/dev/input/event1", INPUT1 }, { "/dev/watchdog", QUIET }, { "/dev/block/vdd", QUIET },
+    { "/dev/ashmem", ASHMEM }, { "/dev/access_token_id", TOKEN }, { "/dev/binder", BINDER }, { "/dev/hwbinder", HWBINDER }, { "/dev/vndbinder", VNDBINDER }, { "/dev/cpu_dma_latency", QUIET }, { "/dev/dri/card0", CARD }, { "/dev/dri/renderD128", RENDER }, { "/dev/input/event0", INPUT0 }, { "/dev/input/event1", INPUT1 }, { "/dev/video0", CAMERA0 }, { "/dev/video1", CAMERA1 }, { "/dev/watchdog", QUIET }, { "/dev/block/vdd", QUIET },
 };
-bool k_dev_known(const char *path) { for (size_t i = 0; i < LEN(devices); i++) if (!strcmp(devices[i].path, path)) return true; return false; }
+static bool there(size_t i) { return (devices[i].d != CAMERA0 && devices[i].d != CAMERA1) || k_camera_there(); }
+bool k_dev_known(const char *path) { for (size_t i = 0; i < LEN(devices); i++) if (!strcmp(devices[i].path, path)) return there(i); return false; }
 void k_dev_list(const char *dir, void (*add)(void *, char, const char *), void *arg) {
     size_t l = strlen(dir);
-    for (size_t i = 0; i < LEN(devices); i++) if (!strncmp(devices[i].path, dir, l) && devices[i].path[l] == '/' && !strchr(devices[i].path + l + 1, '/')) add(arg, 'c', devices[i].path + l + 1);
+    for (size_t i = 0; i < LEN(devices); i++) if (there(i) && !strncmp(devices[i].path, dir, l) && devices[i].path[l] == '/' && !strchr(devices[i].path + l + 1, '/')) add(arg, 'c', devices[i].path + l + 1);
 }
 int64_t k_dev_open(const char *path, uint32_t flags, k_file **out) {
     (void)zero_map;
@@ -77,6 +78,7 @@ int64_t k_dev_open(const char *path, uint32_t flags, k_file **out) {
     case BINDER: case HWBINDER: case VNDBINDER: { int64_t r = k_binder_open((int)(d - BINDER), out); if (r >= 0) (*out)->flags = flags & ~(uint32_t)O_L_CLOEXEC; return r; }
     case CARD: case RENDER: { int64_t r = k_drm_open(d == RENDER ? 128 : 0, out); if (r >= 0) (*out)->flags = flags & ~(uint32_t)O_L_CLOEXEC; return r; }
     case INPUT0: case INPUT1: { int64_t r = k_input_open((int)(d - INPUT0), out); if (r >= 0) (*out)->flags = flags & ~(uint32_t)O_L_CLOEXEC; return r; }
+    case CAMERA0: case CAMERA1: { int64_t r = k_camera_open((int)(d - CAMERA0), out); if (r >= 0) (*out)->flags = flags & ~(uint32_t)O_L_CLOEXEC; return r; }
     default: *out = k_file_new(&quiet_ops, NULL, flags);
     }
     return 0;

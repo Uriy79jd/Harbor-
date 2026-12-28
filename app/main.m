@@ -4,6 +4,7 @@
 #import <Metal/Metal.h>
 #import <QuartzCore/CAMetalLayer.h>
 #include "../kernel/harbor.h"
+void film_ready(void (*say)(NSString *));           /* film.m */
 #include <mach/mach.h>
 #include <os/lock.h>
 #include <os/proc.h>
@@ -392,6 +393,7 @@ static void share_from(UIViewController *c, UIView *at, NSString *text) {
         char why[256] = "";
         say([@"harbor: " stringByAppendingString:device()]);
         if (!harbor_init(system.fileSystemRepresentation, root.fileSystemRepresentation, output, NULL, why, sizeof why)) { say([NSString stringWithFormat:@"harbor: cannot start: %s", why]); return; }
+        film_ready(say);
         const char *echo[] = { "/system/bin/toybox", "uname", "-a", NULL };
         int p = harbor_start(echo[0], echo, why, sizeof why);
         say([NSString stringWithFormat:@"harbor: the first program ended with %d %s", p < 0 ? p : harbor_wait(p, 20000), why]);

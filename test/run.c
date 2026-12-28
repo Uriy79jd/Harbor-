@@ -2,6 +2,7 @@
  *   run SYSTEM ROOT [-t seconds] /system/bin/toybox echo hello
  *   run SYSTEM ROOT [-t seconds] boot */
 #include "../kernel/harbor.h"
+#include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -21,6 +22,33 @@ static void save_picture(const char *path) {
     }
     if (o) fclose(o);
     harbor_frame_put(&f);
+}
+
+/* A camera that sees a circle, an arrow that points up, and a line that moves; the front one sees it dark. */
+static struct { volatile int w, h, fps; bool runs; } film[2];
+static void *film_it(void *arg) {
+    int which = (int)(size_t)arg;
+    for (int n = 0;; n++) {
+        int w = film[which].w, h = film[which].h, fps = film[which].fps;
+        if (!w) { usleep(100000); continue; }
+        uint8_t *y = malloc((size_t)(w * h * 3 / 2)), *uv = y + w * h; int m = w < h ? w : h;
+        memset(uv, 128, (size_t)(w * h / 2));
+        for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) {
+            int dx = i - w / 2, dy = j - h / 2, d = dx * dx + dy * dy, up = dy + m / 4;
+            bool ring = d > m * m * 4 / 25 && d < m * m * 5 / 25, arrow = (up > 0 && up < m / 5 && abs(dx) < up) || (up >= m / 5 && up < m / 2 && abs(dx) < m / 20);
+            y[j * w + i] = ring || arrow ? 230 : i / 8 == n % (w / 8) ? 16 : which ? 60 : 120;
+            if (arrow) uv[j / 2 * w + (i & ~1) + 1] = 220;
+        }
+        harbor_camera_picture(which, y, (size_t)w, uv, (size_t)w, w, h);
+        free(y);
+        usleep((useconds_t)(1000000 / fps));
+    }
+    return NULL;
+}
+static void camera_switch(int which, int w, int h, int fps) {
+    printf("==== camera %d: %dx%d, %d a second\n", which, w, h, fps);
+    film[which].h = h, film[which].fps = fps, film[which].w = w;
+    if (!film[which].runs) { pthread_t t; film[which].runs = true; pthread_create(&t, NULL, film_it, (void *)(size_t)which); pthread_detach(t); }
 }
 
 /* A hand from outside: while the system runs, a file named by HARBOR_HAND can say what to do, a line each: "drag X Y X2 Y2 MS", "button CODE",
@@ -60,6 +88,7 @@ int main(int argc, char **argv) {
     if (!strcmp(argv[i], "boot")) {
         int w, h;
         if (getenv("HARBOR_SCREEN") && sscanf(getenv("HARBOR_SCREEN"), "%dx%d", &w, &h) == 2) harbor_screen(w, h, 60);
+        if (getenv("HARBOR_CAMERA")) harbor_cameras(camera_switch);
         const char *first[] = { "/system/bin/toybox", "uname", "-a", NULL };       /* as the app does */
         int pid = harbor_start(first[0], first, why, sizeof why);
         printf("==== the first program ended with %d\n", pid < 0 ? pid : harbor_wait(pid, 20000));
