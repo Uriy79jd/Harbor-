@@ -23,6 +23,32 @@ static void save_picture(const char *path) {
     harbor_frame_put(&f);
 }
 
+/* A hand from outside: while the system runs, a file named by HARBOR_HAND can say what to do, a line each: "drag X Y X2 Y2 MS", "button CODE",
+ * "picture", or "run PROGRAM ARGUMENTS". It is removed once it is read. */
+static void hand(const char *path, const char *picture) {
+    FILE *f = fopen(path, "r");
+    if (!f) return;
+    char line[1024]; unlink(path);
+    while (fgets(line, sizeof line, f)) {
+        int x, y, x2, y2, ms, code;
+        line[strcspn(line, "\n")] = 0;
+        if (sscanf(line, "drag %d %d %d %d %d", &x, &y, &x2, &y2, &ms) == 5) {
+            int n = ms / 20 + 1;
+            harbor_touch(0, 0, x, y);
+            for (int i = 1; i <= n; i++) { usleep((useconds_t)(ms * 1000 / n)); if (x != x2 || y != y2) harbor_touch(0, 1, x + (x2 - x) * i / n, y + (y2 - y) * i / n); }
+            harbor_touch(0, 2, x2, y2);
+        } else if (sscanf(line, "button %d", &code) == 1) { harbor_button(code, true); usleep(100000); harbor_button(code, false); }
+        else if (!strcmp(line, "picture") && picture) save_picture(picture);
+        else if (!strncmp(line, "run ", 4)) {
+            const char *args[32]; int n = 0; char why[256] = "";
+            for (char *w = strtok(line + 4, " "); w && n < 31; w = strtok(NULL, " ")) args[n++] = w;
+            args[n] = NULL;
+            if (n && harbor_start(args[0], args, why, sizeof why) < 0) fprintf(stderr, "%s\n", why);
+        }
+    }
+    fclose(f);
+}
+
 int main(int argc, char **argv) {
     char why[256] = ""; int seconds = 0, i = 3;
     if (argc > 5 && !strcmp(argv[3], "-t")) seconds = atoi(argv[4]), i = 5;
@@ -32,7 +58,7 @@ int main(int argc, char **argv) {
     static char text[1 << 20];
     if (!strcmp(argv[i], "boot")) {
         if (harbor_boot(why, sizeof why) < 0) { fprintf(stderr, "%s\n", why); return 1; }
-        for (int ms = 0; (code = harbor_wait(1, -1)) == 124 && ms < seconds * 1000; ms += 100) { usleep(100000); if (ms % 20000 == 19900 && getenv("HARBOR_PICTURE")) save_picture(getenv("HARBOR_PICTURE")); }
+        for (int ms = 0; (code = harbor_wait(1, -1)) == 124 && ms < seconds * 1000; ms += 100) { usleep(100000); if (ms % 20000 == 19900 && getenv("HARBOR_PICTURE")) save_picture(getenv("HARBOR_PICTURE")); if (getenv("HARBOR_HAND")) hand(getenv("HARBOR_HAND"), getenv("HARBOR_PICTURE")); }
         if (getenv("HARBOR_PICTURE")) save_picture(getenv("HARBOR_PICTURE"));
         uint64_t m[4]; harbor_memory(m);
         harbor_uses(text, sizeof text);
