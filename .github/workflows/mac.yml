@@ -4,7 +4,7 @@ name: Boot on Apple hardware
 on:
   push:
     branches: [claude/fresh-harbor]
-    paths: ['kernel/**', 'convert/**', 'system/**', 'addons/**', 'gpu/**', 'apps/**', 'test/**', 'Makefile', '.github/workflows/mac.yml']
+    paths: ['kernel/**', 'convert/**', 'system/**', 'addons/**', 'gpu/**', 'apps/**', 'ui/**', 'test/**', 'Makefile', '.github/workflows/mac.yml']
   workflow_dispatch:
 concurrency: { group: mac, cancel-in-progress: false }
 permissions: { contents: write }
@@ -19,7 +19,7 @@ jobs:
         id: packs
         with:
           path: packs
-          key: ${{ matrix.kind }}-${{ hashFiles('convert/**', 'system/**', 'addons/**', 'gpu/**', 'apps/**') }}
+          key: ${{ matrix.kind }}-${{ hashFiles('convert/**', 'system/**', 'addons/**', 'gpu/**', 'apps/**', 'ui/**') }}
       - name: Fetch and convert the system
         if: steps.packs.outputs.cache-hit != 'true'
         run: |
@@ -29,6 +29,7 @@ jobs:
           [ ${{ matrix.kind }} = phone ] && bash gpu/build.sh stock
           bash addons/build.sh stock
           python3 apps/build.py haps && python3 apps/install.py stock haps
+          bash ui/lockscreen/install.sh stock
           HARBOR_PLATFORM=${{ matrix.kind == 'phone' && 7 || 1 }} ../py/bin/python convert/pack.py stock packs
       - run: tar -cf - packs | gzip -1 > packs.tgz
       - uses: actions/upload-artifact@v4

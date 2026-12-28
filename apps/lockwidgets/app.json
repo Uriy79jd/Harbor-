@@ -1,0 +1,11 @@
+{
+  "app": { "bundleName": "app.harbor.lockwidgets", "versionCode": 1000000, "versionName": "1.0.0", "icon": "$media:icon", "label": "$string:app_name" },
+  "module": {
+    "name": "lockwidgets", "type": "entry", "description": "$string:app_name",
+    "extensionAbilities": [{
+      "name": "LockFormAbility", "srcEntry": "./ets/form/LockFormAbility.ets", "type": "form", "exported": true,
+      "label": "$string:battery", "description": "$string:battery",
+      "metadata": [{ "name": "ohos.extension.form", "resource": "$profile:form_config" }]
+    }]
+  }
+}
