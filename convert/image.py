@@ -24,7 +24,7 @@ RELATIVE = 1027
 # of the slots that pthread keys stand for; the kernel claims exactly those three (kernel/port_apple.c). On Linux they are in our own TLS.
 APPLE = dict(name="apple", base=0xD53BD060, mask=True, tls=508 * 8, entry=509 * 8)
 LINUX = dict(name="linux", base=0xD53BD040, mask=False, tls=16, entry=24)
-CTR = 0x8444C004                    # cache lines of 64 bytes: what Linux says on a phone
+CTR = 0x320E83E0                            # mov w0, #0x00040004: lines of 64 bytes in both caches
 
 
 class Unsupported(Exception):
@@ -235,9 +235,11 @@ class Image:
                     words = [0xF81F0FE0 | k, t["base"] | k] + ([0x927DF000 | k << 5 | k] if t["mask"] else []) + \
                             [0xF9000000 | (t["tls"] // 8) << 10 | k << 5 | reg, 0xF84107E0 | k]
                 elif which == 0xD53B0020:                   # the shape of the caches
-                    words = [0xD2800000 | (CTR & 0xFFFF) << 5 | reg, 0xF2A00000 | (CTR >> 16) << 5 | reg]
+                    self.patches[at] = CTR | reg
+                    continue
                 elif which & 0xFFFF0000 == 0xD5380000:      # what kind of processor: Linux answers for the kernel, and "nothing special" is allowed
-                    words = [0xD2800000 | reg]
+                    self.patches[at] = 0xD2800000 | reg
+                    continue
                 else:
                     continue
                 self.add(*words)
