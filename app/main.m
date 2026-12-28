@@ -1,5 +1,8 @@
 /* The app around the kernel: shows OpenHarmony's screen, passes touches on, and keeps a report that can be copied, also after a crash. */
 #import <UIKit/UIKit.h>
+#import <IOSurface/IOSurfaceRef.h>
+#import <Metal/Metal.h>
+#import <QuartzCore/CAMetalLayer.h>
 #include "../kernel/harbor.h"
 #include <mach/mach.h>
 #include <os/lock.h>
@@ -105,21 +108,72 @@ static NSString *report(const record *r, bool all) {
 static NSInteger screen_w, screen_h;
 @interface Screen : UIView
 @property (nonatomic) uint64_t shown;
+@property (nonatomic) bool alive;           /* something else than black has been there */
 @end
-@implementation Screen { UITouch *fingers[10]; }
+/* Buffers that the graphics chip has drawn go to the screen without being copied by the processor; any other goes there as an image. */
+@implementation Screen { UITouch *fingers[10]; id<MTLDevice> chip; id<MTLCommandQueue> queue; id<MTLRenderPipelineState> plain, swapped; CALayer *image; }
++ (Class)layerClass { return CAMetalLayer.class; }
+- (instancetype)initWithFrame:(CGRect)r {
+    if (!(self = [super initWithFrame:r])) return nil;
+    chip = MTLCreateSystemDefaultDevice(), queue = [chip newCommandQueue];
+    NSString *text = @"#include <metal_stdlib>\nusing namespace metal; struct V { float4 at [[position]]; float2 p; };"
+        "vertex V corner(uint i [[vertex_id]]) { float2 v = float2(i & 1, i >> 1) * 2; return { float4(v.x * 2 - 1, 1 - v.y * 2, 0, 1), v }; }"
+        "fragment float4 plain(V v [[stage_in]], texture2d<float> t [[texture(0)]]) { constexpr sampler s(filter::linear); return float4(t.sample(s, v.p).rgb, 1); }"
+        "fragment float4 swapped(V v [[stage_in]], texture2d<float> t [[texture(0)]]) { constexpr sampler s(filter::linear); return float4(t.sample(s, v.p).bgr, 1); }";
+    NSError *e = nil;
+    id<MTLLibrary> l = [chip newLibraryWithSource:text options:nil error:&e];
+    MTLRenderPipelineDescriptor *d = [MTLRenderPipelineDescriptor new];
+    d.colorAttachments[0].pixelFormat = MTLPixelFormatBGRA8Unorm, d.vertexFunction = [l newFunctionWithName:@"corner"];
+    if (l) {
+        d.fragmentFunction = [l newFunctionWithName:@"plain"], plain = [chip newRenderPipelineStateWithDescriptor:d error:&e];
+        d.fragmentFunction = [l newFunctionWithName:@"swapped"], swapped = [chip newRenderPipelineStateWithDescriptor:d error:&e];
+    }
+    if (!plain || !swapped) say([NSString stringWithFormat:@"harbor: no Metal: %@", e]);
+    CAMetalLayer *m = (CAMetalLayer *)self.layer;
+    m.device = chip, m.pixelFormat = MTLPixelFormatBGRA8Unorm, m.framebufferOnly = YES, m.opaque = YES;
+    m.drawableSize = CGSizeMake(screen_w, screen_h);
+    image = [CALayer new], image.hidden = YES;
+    [self.layer addSublayer:image];
+    return self;
+}
+- (void)layoutSubviews { [super layoutSubviews]; image.frame = self.bounds; ((CAMetalLayer *)self.layer).drawableSize = CGSizeMake(screen_w, screen_h); }
+- (bool)draw:(const harbor_frame *)f {
+    if (!f->surface || !plain || !swapped) return false;
+    MTLTextureDescriptor *d = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatBGRA8Unorm width:(NSUInteger)f->width height:(NSUInteger)f->height mipmapped:NO];
+    d.usage = MTLTextureUsageShaderRead;
+    id<MTLTexture> t = [chip newTextureWithDescriptor:d iosurface:(IOSurfaceRef)f->surface plane:0];
+    id<CAMetalDrawable> to = t ? [(CAMetalLayer *)self.layer nextDrawable] : nil;
+    if (!to) return false;
+    MTLRenderPassDescriptor *r = [MTLRenderPassDescriptor renderPassDescriptor];
+    r.colorAttachments[0].texture = to.texture, r.colorAttachments[0].loadAction = MTLLoadActionDontCare, r.colorAttachments[0].storeAction = MTLStoreActionStore;
+    id<MTLCommandBuffer> b = [queue commandBuffer];
+    id<MTLRenderCommandEncoder> c = [b renderCommandEncoderWithDescriptor:r];
+    [c setRenderPipelineState:f->swapped ? swapped : plain], [c setFragmentTexture:t atIndex:0], [c drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3], [c endEncoding];
+    [b presentDrawable:to], [b commit];
+    return true;
+}
 - (void)look {
     harbor_frame f;
     if (!harbor_frame_get(&f, self.shown)) return;
     self.shown = f.number;
+    if (f.pixels && !self.alive)
+        for (int y = f.height / 20; y < f.height && !self.alive; y += f.height / 10) for (int x = f.width / 20; x < f.width; x += f.width / 10) if (*(const uint32_t *)((const char *)f.pixels + y * f.stride + x * 4) & 0xFFFFFF) { self.alive = true; break; }
     if (f.pixels) {
-        NSData *d = [NSData dataWithBytes:f.pixels length:(NSUInteger)(f.stride * f.height)];
-        CGDataProviderRef p = CGDataProviderCreateWithCFData((__bridge CFDataRef)d);
-        CGColorSpaceRef c = CGColorSpaceCreateDeviceRGB();
-        CGImageRef i = CGImageCreate(f.width, f.height, 8, 32, f.stride, c, f.swapped ? (CGBitmapInfo)kCGImageAlphaNoneSkipLast : kCGImageAlphaNoneSkipFirst | kCGBitmapByteOrder32Little, p, NULL, false, kCGRenderingIntentDefault);
-        [CATransaction begin]; [CATransaction setDisableActions:YES];
-        self.layer.contents = (__bridge id)i;
-        [CATransaction commit];
-        CGImageRelease(i), CGColorSpaceRelease(c), CGDataProviderRelease(p);
+        bool drawn = [self draw:&f];
+        CGImageRef i = NULL;
+        if (!drawn) {
+            NSData *d = [NSData dataWithBytes:f.pixels length:(NSUInteger)(f.stride * f.height)];
+            CGDataProviderRef p = CGDataProviderCreateWithCFData((__bridge CFDataRef)d);
+            CGColorSpaceRef c = CGColorSpaceCreateDeviceRGB();
+            i = CGImageCreate(f.width, f.height, 8, 32, f.stride, c, f.swapped ? (CGBitmapInfo)kCGImageAlphaNoneSkipLast : kCGImageAlphaNoneSkipFirst | kCGBitmapByteOrder32Little, p, NULL, false, kCGRenderingIntentDefault);
+            CGColorSpaceRelease(c), CGDataProviderRelease(p);
+        }
+        if (i || !image.hidden) {
+            [CATransaction begin]; [CATransaction setDisableActions:YES];
+            image.contents = (__bridge id)i, image.hidden = !i;
+            [CATransaction commit];
+        }
+        if (i) CGImageRelease(i);
     }
     harbor_frame_put(&f);
 }
@@ -196,10 +250,57 @@ static void share_from(UIViewController *c, UIView *at, NSString *text) {
 }
 @end
 
+/* ---- what is there until OpenHarmony draws ---- */
+@interface Splash : UIView
+@end
+@implementation Splash { CAShapeLayer *waves[3]; UILabel *name, *under; }
+- (instancetype)initWithFrame:(CGRect)r {
+    if (!(self = [super initWithFrame:r])) return nil;
+    self.backgroundColor = UIColor.blackColor, self.userInteractionEnabled = NO;
+    self.isAccessibilityElement = YES, self.accessibilityLabel = @"Harbor, powered by OpenHarmony, is starting";
+    for (int i = 0; i < 3; i++) {
+        waves[i] = [CAShapeLayer new];
+        waves[i].fillColor = NULL, waves[i].lineWidth = 5, waves[i].lineCap = kCALineCapRound;
+        waves[i].strokeColor = [UIColor colorWithRed:0.35 - 0.1 * i green:0.78 - 0.14 * i blue:1 alpha:1].CGColor;
+        [self.layer addSublayer:waves[i]];
+    }
+    name = [UILabel new], name.text = @"Harbor", name.textColor = UIColor.whiteColor, name.font = [UIFont systemFontOfSize:44 weight:UIFontWeightSemibold];
+    under = [UILabel new], under.text = @"powered by OpenHarmony", under.textColor = [UIColor colorWithWhite:0.65 alpha:1], under.font = [UIFont systemFontOfSize:17 weight:UIFontWeightRegular];
+    for (UILabel *l in @[ name, under ]) l.textAlignment = NSTextAlignmentCenter, [self addSubview:l];
+    return self;
+}
+- (void)layoutSubviews {
+    CGFloat w = self.bounds.size.width, y = self.bounds.size.height * 0.4, x = w / 2 - 60;
+    for (int i = 0; i < 3; i++) {
+        UIBezierPath *p = [UIBezierPath bezierPath]; CGFloat in = i * 16, at = y + i * 18;
+        [p moveToPoint:CGPointMake(x + in, at)];
+        [p addCurveToPoint:CGPointMake(w / 2, at) controlPoint1:CGPointMake(x + in + (60 - in) / 3, at - 18) controlPoint2:CGPointMake(w / 2 - (60 - in) / 3, at - 18)];
+        [p addCurveToPoint:CGPointMake(x + 120 - in, at) controlPoint1:CGPointMake(w / 2 + (60 - in) / 3, at + 18) controlPoint2:CGPointMake(x + 120 - in - (60 - in) / 3, at + 18)];
+        waves[i].path = p.CGPath;
+    }
+    name.frame = CGRectMake(0, y + 74, w, 54), under.frame = CGRectMake(0, y + 130, w, 24);
+}
+- (void)didMoveToWindow {
+    if (!self.window) return;
+    bool calm = UIAccessibilityIsReduceMotionEnabled();
+    for (int i = 0; i < 3; i++) {
+        CABasicAnimation *draw = [CABasicAnimation animationWithKeyPath:calm ? @"opacity" : @"strokeEnd"];
+        draw.fromValue = calm ? @0.35 : @0, draw.toValue = @1, draw.duration = 1.4, draw.beginTime = CACurrentMediaTime() + 0.18 * i, draw.fillMode = kCAFillModeBackwards;
+        draw.autoreverses = YES, draw.repeatCount = HUGE_VALF, draw.removedOnCompletion = NO;
+        draw.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
+        [waves[i] addAnimation:draw forKey:@"draw"];
+    }
+    name.alpha = under.alpha = 0;
+    [UIView animateWithDuration:0.9 delay:0.3 options:0 animations:^{ self->name.alpha = 1; } completion:nil];
+    [UIView animateWithDuration:0.9 delay:0.9 options:0 animations:^{ self->under.alpha = 1; } completion:nil];
+}
+@end
+
 /* ---- the one view controller ---- */
+enum { BAR = 60 };                          /* points below OpenHarmony's screen, for the buttons: swiping up there belongs to iOS */
 @interface Main : UIViewController
 @end
-@implementation Main { Screen *screen; UITextView *log; UIView *crash; UIButton *gear; CADisplayLink *link; NSTimer *timer; uint64_t logged; }
+@implementation Main { Screen *screen; Splash *splash; UIStackView *bar; UITextView *log; UIView *crash; UIButton *gear; CADisplayLink *link; NSTimer *timer; uint64_t logged; }
 - (BOOL)prefersStatusBarHidden { return YES; }
 - (BOOL)prefersHomeIndicatorAutoHidden { return NO; }
 - (UIRectEdge)preferredScreenEdgesDeferringSystemGestures { return UIRectEdgeAll; }
@@ -211,32 +312,51 @@ static void share_from(UIViewController *c, UIView *at, NSString *text) {
     [b addTarget:self action:action forControlEvents:UIControlEventTouchUpInside];
     return b;
 }
+- (UIButton *)key:(int)code image:(NSString *)image name:(NSString *)name {
+    UIButtonConfiguration *c = UIButtonConfiguration.plainButtonConfiguration;
+    c.image = [UIImage systemImageNamed:image], c.baseForegroundColor = UIColor.whiteColor;
+    c.preferredSymbolConfigurationForImage = [UIImageSymbolConfiguration configurationWithPointSize:18 weight:UIImageSymbolWeightMedium];
+    UIButton *b = [UIButton buttonWithConfiguration:c primaryAction:nil];
+    b.tag = code, b.accessibilityLabel = name;
+    if (code == 158) b.configurationUpdateHandler = ^(UIButton *k) { k.imageView.transform = CGAffineTransformMakeRotation(-M_PI_2); };
+    [b addTarget:self action:@selector(keyDown:) forControlEvents:UIControlEventTouchDown];
+    [b addTarget:self action:@selector(keyUp:) forControlEvents:UIControlEventTouchUpInside | UIControlEventTouchUpOutside | UIControlEventTouchCancel];
+    return b;
+}
+- (void)keyDown:(UIButton *)b { harbor_button((int)b.tag, true); }
+- (void)keyUp:(UIButton *)b { harbor_button((int)b.tag, false); }
 - (void)viewDidLoad {
     UIView *v = self.view;
     v.backgroundColor = UIColor.blackColor;
     screen = [[Screen alloc] initWithFrame:v.bounds];
     screen.multipleTouchEnabled = YES;
     [v addSubview:screen];
+    splash = [[Splash alloc] initWithFrame:v.bounds];
+    [v addSubview:splash];
     log = [[UITextView alloc] initWithFrame:v.bounds];
     log.editable = NO, log.selectable = NO, log.userInteractionEnabled = NO;
     log.backgroundColor = [UIColor colorWithWhite:0 alpha:0.6], log.textColor = [UIColor colorWithWhite:0.85 alpha:1];
     log.font = [UIFont monospacedSystemFontOfSize:9 weight:UIFontWeightRegular];
     [v addSubview:log];
-    UIButtonConfiguration *c = UIButtonConfiguration.grayButtonConfiguration;
-    c.image = [UIImage systemImageNamed:@"gearshape.fill"], c.cornerStyle = UIButtonConfigurationCornerStyleCapsule;
+    bar = [[UIStackView alloc] initWithArrangedSubviews:@[ [self key:158 image:@"triangle" name:@"Back"], [self key:172 image:@"circle" name:@"Home"], [self key:640 image:@"square" name:@"Recent apps"] ]];
+    bar.distribution = UIStackViewDistributionFillEqually, bar.hidden = YES;
+    [v addSubview:bar];
+    UIButtonConfiguration *c = UIButtonConfiguration.plainButtonConfiguration;
+    c.image = [UIImage systemImageNamed:@"gearshape"], c.baseForegroundColor = [UIColor colorWithWhite:0.5 alpha:1];
+    c.preferredSymbolConfigurationForImage = [UIImageSymbolConfiguration configurationWithPointSize:14];
     gear = [UIButton buttonWithConfiguration:c primaryAction:nil];
-    gear.accessibilityLabel = @"Settings", gear.alpha = 0.7;
+    gear.accessibilityLabel = @"Harbor settings and report";
     [gear addTarget:self action:@selector(settings) forControlEvents:UIControlEventTouchUpInside];
     [v addSubview:gear];
     if (before && before->state == 1) [self showCrash]; else [self start];
 }
 - (void)viewDidLayoutSubviews {
     CGRect b = self.view.bounds; UIEdgeInsets s = self.view.safeAreaInsets;
-    CGFloat scale = MIN(b.size.width / screen_w, b.size.height / screen_h);
-    screen.bounds = CGRectMake(0, 0, screen_w * scale, screen_h * scale), screen.center = CGPointMake(CGRectGetMidX(b), CGRectGetMidY(b));
-    log.frame = UIEdgeInsetsInsetRect(b, s);
-    [gear sizeToFit];
-    gear.center = CGPointMake(b.size.width - gear.bounds.size.width / 2 - 12, b.size.height - s.bottom - gear.bounds.size.height / 2 - 12);
+    CGFloat room = b.size.height - BAR, scale = MIN(b.size.width / screen_w, room / screen_h);
+    screen.bounds = CGRectMake(0, 0, screen_w * scale, screen_h * scale), screen.center = CGPointMake(CGRectGetMidX(b), room / 2);
+    splash.frame = b, log.frame = UIEdgeInsetsInsetRect(b, s);
+    bar.frame = CGRectMake(b.size.width * 0.14, room, b.size.width * 0.72, 44);
+    gear.frame = CGRectMake(b.size.width - 60, room, 44, 44);
     crash.frame = b;
 }
 - (void)settings {
@@ -284,15 +404,25 @@ static void share_from(UIViewController *c, UIView *at, NSString *text) {
         say([NSString stringWithFormat:@"harbor: the first program ended with %d %s", p < 0 ? p : harbor_wait(p, 20000), why]);
         p = harbor_boot(why, sizeof why);
         if (p < 0) { say([NSString stringWithFormat:@"harbor: cannot boot: %s", why]); return; }
+        /* OpenHarmony asks for the time zone early, and its own is London. */
+        sleep(2);
+        const char *zone[] = { "/system/bin/param", "set", "persist.time.timezone", NSTimeZone.localTimeZone.name.UTF8String, NULL };
+        harbor_start(zone[0], zone, why, sizeof why);
         say([NSString stringWithFormat:@"harbor: OpenHarmony ended with %d", harbor_wait(p, 0)]);
     }];
     t.stackSize = 4 << 20;
     [t start];
 }
-- (void)frame { [screen look]; }
+- (void)frame {
+    [screen look];
+    if (!splash || !screen.alive) return;
+    UIView *over = splash; splash = nil;
+    bar.hidden = NO;
+    [UIView animateWithDuration:0.5 animations:^{ over.alpha = 0; } completion:^(BOOL done) { [over removeFromSuperview]; }];
+}
 - (void)second {
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{ static os_unfair_lock one = OS_UNFAIR_LOCK_INIT; if (os_unfair_lock_trylock(&one)) { note(); os_unfair_lock_unlock(&one); } });
-    log.hidden = screen.shown && ![NSUserDefaults.standardUserDefaults boolForKey:SHOW_LOG];
+    log.hidden = ![NSUserDefaults.standardUserDefaults boolForKey:SHOW_LOG];
     if (log.hidden || logged == now->written) return;
     logged = now->written;
     /* The last screenful is enough here. */
@@ -317,9 +447,8 @@ static void share_from(UIViewController *c, UIView *at, NSString *text) {
     before = map(last, false), now = map(this, true);
     if (!now) now = calloc(1, sizeof *now);
     setenv("HARBOR_VERBOSE", "1", 1);
-    /* The picture has the phone's shape; it is drawn by the processor for now, so it is kept small. */
     CGSize s = UIScreen.mainScreen.nativeBounds.size;
-    screen_w = 720, screen_h = (NSInteger)(720 * s.height / s.width) & ~1;
+    screen_w = (NSInteger)s.width, screen_h = (NSInteger)(s.height - BAR * UIScreen.mainScreen.nativeScale) & ~1;
     a.idleTimerDisabled = YES;
     self.window = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
     self.window.rootViewController = [Main new];
