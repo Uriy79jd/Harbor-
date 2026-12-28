@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Harbor's own OpenHarmony apps: build.py OUT APP...      makes OUT/APP.hap, compiled, packed and signed
+"""Harbor's own OpenHarmony apps: build.py OUT [APP...]    makes OUT/APP.hap, compiled, packed and signed; without APP all of apps/list
 
 An app is a folder here:
     app.json        what a module.json has, "app" and "module" together; what all apps share is added below. Two parts are ours:
@@ -45,6 +45,17 @@ def get_sdk():
         cat dl/aa dl/ab | sha256sum | grep -q '^{SUM}' || {{ echo 'The SDK did not arrive whole'; exit 1; }}
         cat dl/aa dl/ab | tar xz -C dl --wildcards '*linux/ets-*' '*linux/js-*' '*linux/toolchains-*'
         for z in $(find dl -name '*.zip'); do unzip -qo $z; done; rm -rf dl""", "-", SDK)
+
+
+def know_components():
+    """The compiler has two lists of ArkUI's components, and the one for modules (tsconfig.esm.json) was left behind: no SymbolGlyph, no words in
+    a ForEach. It gets the other one's."""
+    loader = f"{SDK}/ets/build-tools/ets-loader"
+    full, modules = (json.loads(re.sub(r",(\s*[\]}])", r"\1", open(f"{loader}/{n}.json").read())) for n in ("tsconfig", "tsconfig.esm"))
+    if modules["compilerOptions"].get("ets") != full["compilerOptions"]["ets"]:
+        modules["compilerOptions"]["ets"] = full["compilerOptions"]["ets"]
+        with open(f"{loader}/tsconfig.esm.json", "w") as f:
+            json.dump(modules, f, indent=2)
 
 
 def sign(hap, out, bundle, apl="normal", feature="hos_normal_app", acls=(), restricted=()):
@@ -133,9 +144,12 @@ def build(name, out):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) < 3:
+    if len(sys.argv) < 2:
         raise SystemExit(__doc__)
     get_sdk()
+    know_components()
     os.makedirs(sys.argv[1], exist_ok=True)
-    for each in sys.argv[2:]:
+    with open(f"{HERE}/list") as f:
+        listed = [line.split()[0] for line in f if line.strip() and not line.startswith("#")]
+    for each in sys.argv[2:] or listed:
         build(each.strip("/").split("/")[-1], os.path.abspath(sys.argv[1]))

@@ -9,7 +9,7 @@
 
 enum { PLAY, RECORD };
 enum { OPEN, SETUP, PREPARED, RUNNING, XRUN, DRAINING, PAUSED };
-enum { BUFFER = 20480, PERIOD_LEAST = 256, EBADFD = 77 };      /* bytes: at most 116 ms of sound wait to be heard, at 44100 Hz in stereo */
+enum { STEP = 256, BUFFER = 20480, PERIOD_LEAST = 256, EBADFD = 77 };      /* bytes: at most 116 ms of sound wait to be heard, at 44100 Hz in stereo */
 
 typedef struct {
     int way, rate, channels, frame;                             /* frame: bytes of one moment */
@@ -126,6 +126,7 @@ static range ratio(range a, range b, range c) {
     if (rest) r.max++, r.openmax = 1; else r.openmax = r.max != UINT32_MAX && (a.openmax || b.openmax || c.openmin);
     return r;
 }
+static uint32_t least(range r) { return r.min + r.openmin; }
 static range one(uint32_t v) { return (range){ .min = v, .max = v, .integer = 1 }; }
 static int64_t refine(hw_params *p) {
     static const range limits[RANGES] = { [SAMPLE_BITS] = { 16, 16, .integer = 1 }, [FRAME_BITS] = { 16, 32, .integer = 1 }, [CHANNELS] = { 1, 2, .integer = 1 }, [RATE] = { 8000, 48000 },
@@ -156,14 +157,16 @@ static int64_t refine(hw_params *p) {
             for (int j = 0; j < 3; j++) { int w = rules[k][j + 1]; v[j] = w == NO ? one(1) : w == MILLION ? one(1000000) : w == EIGHT ? one(8) : p->r[w]; }
             NARROW(rules[k][0], ratio(v[0], v[1], v[2]))
         }
+        /* A period is a multiple of 256 frames, as with many real cards: so a length of time leaves one size, which programs count on. */
+        range z = p->r[PERIOD_SIZE];
+        z = (range){ .min = least(z) > UINT32_MAX - STEP ? UINT32_MAX : (least(z) + STEP - 1) / STEP * STEP, .max = z.max == UINT32_MAX ? z.max : (z.max - z.openmax) / STEP * STEP, .integer = 1 };
+        NARROW(PERIOD_SIZE, z)
     } while (again);
     p->bits = 16;
     if (p->r[RATE].min == p->r[RATE].max) p->rate_num = p->r[RATE].min, p->rate_den = 1;
     p->wanted = 0;
     return 0;
 }
-static uint32_t least(range r) { return r.min + r.openmin; }
-
 static void drop_memory(stream *s) { if (s->memory) k_put(s->memory); s->memory = NULL, s->ring = NULL; }
 static int64_t set_up(stream *s, hw_params *p) {
     if (s->state == RUNNING || s->state == DRAINING || s->state == PAUSED) return -EBADFD;
@@ -292,7 +295,8 @@ static int64_t pcm_work(k_file *f, uint32_t nr, uint64_t *b) {
 static int64_t call(k_file *f, uint64_t cmd, uint64_t arg, char kind, int64_t (*work)(k_file *, uint32_t, uint64_t *)) {
     uint64_t b[160] = { 0 }; uint64_t n = cmd >> 16 & 0x3FFF; uint32_t way = cmd >> 30 & 3;
     if ((char)(cmd >> 8) != kind || n > sizeof b) return -L_ENOTTY;
-    if (n && !k_copy(b, (void *)arg, n)) return -L_EFAULT;      /* also where only an answer is expected: one of them says there where it was */
+    if (kind == 'A' && (cmd & 0xFF) == 0x45) b[0] = (uint32_t)arg;          /* a pause: the value itself, not where it is */
+    else if (n && !k_copy(b, (void *)arg, n)) return -L_EFAULT;      /* also where only an answer is expected: one of them says there where it was */
     int64_t r = work(f, cmd & 0xFF, b);
     if (r >= 0 && (way & 2) && !k_copy((void *)arg, b, n)) return -L_EFAULT;
     if (kind == 'A' && (cmd & 0xFF) == 0x50 && r >= 0 && !k_copy((void *)arg, b, 8)) return -L_EFAULT;

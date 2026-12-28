@@ -1,0 +1,68 @@
+{
+ "color": [
+  {
+   "name": "ground",
+   "value": "#101114"
+  },
+  {
+   "name": "ground_a",
+   "value": "#4A3512"
+  },
+  {
+   "name": "ground_b",
+   "value": "#1B2B4D"
+  },
+  {
+   "name": "ground_c",
+   "value": "#40203A"
+  },
+  {
+   "name": "card",
+   "value": "#D91F2126"
+  },
+  {
+   "name": "ink",
+   "value": "#EBFFFFFF"
+  },
+  {
+   "name": "quiet",
+   "value": "#A6FFFFFF"
+  },
+  {
+   "name": "faint",
+   "value": "#59FFFFFF"
+  },
+  {
+   "name": "accent",
+   "value": "#FFB833"
+  },
+  {
+   "name": "note_0",
+   "value": "#D91F2126"
+  },
+  {
+   "name": "note_1",
+   "value": "#FF4A4115"
+  },
+  {
+   "name": "note_2",
+   "value": "#FF4F2E1C"
+  },
+  {
+   "name": "note_3",
+   "value": "#FF4D2230"
+  },
+  {
+   "name": "note_4",
+   "value": "#FF1F3357"
+  },
+  {
+   "name": "note_5",
+   "value": "#FF1B4230"
+  },
+  {
+   "name": "note_6",
+   "value": "#FF372B57"
+  }
+ ]
+}
