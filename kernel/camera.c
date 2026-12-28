@@ -18,7 +18,7 @@ static struct { opened *films; } cameras[CAMERAS];
 static harbor_camera_switch turn;
 static k_lock l = K_LOCK_INIT;              /* over cameras and what is opened */
 static k_lock turning = K_LOCK_INIT;        /* over calls to the app, so that they come in order */
-static const struct { int w, h; } sizes[] = { { 640, 480 }, { 1440, 1080 }, { 1280, 720 }, { 1920, 1080 } };
+static const struct { int w, h; } sizes[] = { { 1440, 1080 }, { 640, 480 }, { 1920, 1080 }, { 1280, 720 } };       /* programs take the first of the shape they want */
 static const int rates[] = { 30, 15 };
 static const char *const names[] = { "Back camera", "Front camera" };
 

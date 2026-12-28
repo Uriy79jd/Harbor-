@@ -29,6 +29,16 @@ static void stop(void) {
     [session stopRunning];
     session = nil, film = nil, filming = -1;
 }
+/* The camera's own way of filming that has this shape and is no smaller than needed: iOS's presets for more than 640x480 are all wide, and cut off the top and bottom. */
+static AVCaptureDeviceFormat *of_shape(AVCaptureDevice *d, int width, int height, int fps) {
+    AVCaptureDeviceFormat *best = nil; int least = INT_MAX;
+    for (AVCaptureDeviceFormat *f in d.formats) {
+        CMVideoDimensions z = CMVideoFormatDescriptionGetDimensions(f.formatDescription);
+        if (CMFormatDescriptionGetMediaSubType(f.formatDescription) != kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange || z.width * height != z.height * width || z.width < width || z.width > 2 * width || z.width >= least) continue;
+        for (AVFrameRateRange *r in f.videoSupportedFrameRateRanges) if (fps >= r.minFrameRate && fps <= r.maxFrameRate) best = f, least = z.width;
+    }
+    return best;
+}
 static NSString *start(int which, int width, int height, int fps) {
     AVCaptureDevice *d = [AVCaptureDevice defaultDeviceWithDeviceType:AVCaptureDeviceTypeBuiltInWideAngleCamera mediaType:AVMediaTypeVideo position:which ? AVCaptureDevicePositionFront : AVCaptureDevicePositionBack];
     if (!d) return @"iOS shows no such camera";
@@ -48,6 +58,8 @@ static NSString *start(int which, int width, int height, int fps) {
     if (@available(iOS 17, *)) { if ([c isVideoRotationAngleSupported:0]) c.videoRotationAngle = 0; }        /* as the sensor sees it */
     else if (c.isVideoOrientationSupported) c.videoOrientation = AVCaptureVideoOrientationLandscapeRight;
     if (c.isVideoMirroringSupported) c.automaticallyAdjustsVideoMirroring = NO, c.videoMirrored = NO;
+    AVCaptureDeviceFormat *shape = of_shape(d, width, height, fps);
+    if (shape && [d lockForConfiguration:nil]) { d.activeFormat = shape; [d unlockForConfiguration]; }
     [s commitConfiguration];
     for (AVFrameRateRange *r in d.activeFormat.videoSupportedFrameRateRanges) if (fps >= r.minFrameRate && fps <= r.maxFrameRate && [d lockForConfiguration:nil]) {
         d.activeVideoMinFrameDuration = d.activeVideoMaxFrameDuration = CMTimeMake(1, fps);
