@@ -8,7 +8,16 @@ import json
 import re
 import sys
 
-NEEDED = ["com.ohos.floatingnavigation", "com.ohos.settings"]        # the three buttons for back, home and recent apps; Settings
+NEEDED = {      # bundle: its folder in system/app
+    "com.ohos.floatingnavigation": "com.ohos.floatingnavigation",       # the three buttons for back, home and recent apps
+    "com.ohos.calendardata": "com.ohos.calendardata",                   # where calendar apps keep their events
+    "com.ohos.contacts": "com.ohos.contacts",
+    "com.ohos.settings": "com.ohos.settings",                           # Harbor signs it anew (apps/settings/stock.py)
+    "com.ohos.filemanager": "com.ohos.filemanager",
+    "com.ohos.ringtonelibrary.ringtonelibrarydata": "com.ohos.ringtonelibrary.RingtoneLibraryData",     # the system's sounds
+    "com.ohos.backgroundtaskmgr.resources": "com.ohos.backgroundtaskmgr.resources",                     # texts for apps that go on in the background
+    "com.hmos.mediacontroller": "com.hmos.mediacontroller",             # what plays, with its buttons
+}
 
 
 def signer(app):
@@ -23,8 +32,11 @@ def signer(app):
 def main(system, out):
     rights = json.load(open(f"{system}/system/etc/app/install_list_capability.json"))
     listed = {e["bundleName"]: e for e in rights["install_list"]}
-    for name in NEEDED:
-        for app in glob.glob(f"{system}/system/app/{name}/*.hap"):
+    for name, folder in NEEDED.items():
+        apps = glob.glob(f"{system}/system/app/{folder}/*.hap")
+        if not apps or name not in listed:
+            raise SystemExit(f"{name} is not in this system")
+        for app in apps:
             if signer(app) not in listed[name]["app_signature"]:
                 listed[name]["app_signature"].append(signer(app))
     with open(out, "w") as f:
