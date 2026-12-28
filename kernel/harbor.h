@@ -20,6 +20,7 @@ int harbor_wait(int pid, int milliseconds);
 
 /* OpenHarmony itself: process 1. */
 int harbor_boot(char *why, size_t room);
+int harbor_settle(const char *zone, char *why, size_t room);     /* right after that: the time zone, like "Europe/London", and what suits an iPhone */
 void harbor_shutdown(void);
 int harbor_running(void);                   /* how many programs run */
 void harbor_list(char *text, size_t room);  /* a line for each: number, parent, threads, memory in MB, name */

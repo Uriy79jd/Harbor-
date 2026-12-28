@@ -64,6 +64,7 @@ int main(int argc, char **argv) {
         int pid = harbor_start(first[0], first, why, sizeof why);
         printf("==== the first program ended with %d\n", pid < 0 ? pid : harbor_wait(pid, 20000));
         if (harbor_boot(why, sizeof why) < 0) { fprintf(stderr, "%s\n", why); return 1; }
+        if (getenv("HARBOR_SETTLE")) harbor_settle("America/Detroit", why, sizeof why);
         for (int ms = 0; (code = harbor_wait(1, -1)) == 124 && ms < seconds * 1000; ms += 100) { usleep(100000); if (ms % 20000 == 19900 && getenv("HARBOR_PICTURE")) save_picture(getenv("HARBOR_PICTURE")); if (getenv("HARBOR_HAND")) hand(getenv("HARBOR_HAND"), getenv("HARBOR_PICTURE")); }
         if (getenv("HARBOR_PICTURE")) save_picture(getenv("HARBOR_PICTURE"));
         uint64_t m[4]; harbor_memory(m);

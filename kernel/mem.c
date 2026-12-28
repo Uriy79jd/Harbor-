@@ -213,14 +213,17 @@ int64_t k_mmap(uint64_t at, uint64_t len, uint64_t p, uint64_t flags, k_file *f,
                 if (owned(m, base, len)) {                  /* partly ours: the rest piece by piece */
                     for (uint64_t a = base; a < base + len; a += PAGE)
                         if (!owned(m, a, PAGE) && !k_port_reserve(a, PAGE)) return flags & L_MAP_FIXED_NOREPLACE ? -L_EEXIST : -L_ENOMEM;
-                } else return flags & L_MAP_FIXED_NOREPLACE ? -L_EEXIST : -L_ENOMEM;
+                } else {
+                    if (len >= 256 << 20) k_say("%s[%d]: %#llx+%#llx is taken", PROC->comm, PROC->pid, (unsigned long long)base, (unsigned long long)len);
+                    return flags & L_MAP_FIXED_NOREPLACE ? -L_EEXIST : -L_ENOMEM;
+                }
             }
         }
     } else {
         base = 0;
         if (at && at % PAGE == 0) base = (uint64_t)k_port_reserve(at, len);
         if (!base) base = (uint64_t)k_port_reserve(0, len);
-        if (!base) return -L_ENOMEM;
+        if (!base) { k_say("%s[%d]: no place for %llu MB", PROC->comm, PROC->pid, (unsigned long long)len >> 20); return -L_ENOMEM; }
     }
     k_region r = { .at = base, .len = len, .off = off, .prot = (uint32_t)prot, .shared = shared };
     int64_t e = 0;

@@ -397,10 +397,7 @@ static void share_from(UIViewController *c, UIView *at, NSString *text) {
         say([NSString stringWithFormat:@"harbor: the first program ended with %d %s", p < 0 ? p : harbor_wait(p, 20000), why]);
         p = harbor_boot(why, sizeof why);
         if (p < 0) { say([NSString stringWithFormat:@"harbor: cannot boot: %s", why]); return; }
-        /* OpenHarmony asks for the time zone early, and its own is London. */
-        sleep(2);
-        const char *zone[] = { "/system/bin/param", "set", "persist.time.timezone", NSTimeZone.localTimeZone.name.UTF8String, NULL };
-        harbor_start(zone[0], zone, why, sizeof why);
+        harbor_settle(NSTimeZone.localTimeZone.name.UTF8String, why, sizeof why);
         say([NSString stringWithFormat:@"harbor: OpenHarmony ended with %d", harbor_wait(p, 0)]);
     }];
     t.stackSize = 4 << 20;
