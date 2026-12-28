@@ -3,7 +3,7 @@ name: iPhone app
 on:
   push:
     branches: [claude/fresh-harbor]
-    paths: ['app/**', 'kernel/**', 'convert/**', 'system/**', '.github/workflows/ipa.yml']
+    paths: ['app/**', 'kernel/**', 'convert/**', 'system/**', 'gpu/**', '.github/workflows/ipa.yml']
   workflow_dispatch:
 concurrency: { group: ipa, cancel-in-progress: true }
 permissions: { contents: write }
@@ -17,15 +17,17 @@ jobs:
         id: packs
         with:
           path: packs
-          key: ios-${{ hashFiles('convert/**', 'system/**') }}
+          key: ios-${{ hashFiles('convert/**', 'system/**', 'gpu/**') }}
       - name: Fetch and convert the system
         if: steps.packs.outputs.cache-hit != 'true'
         run: |
           python3 -m venv ../py && ../py/bin/pip -q install numpy
           bash system/get_system.sh stock
+          sudo apt-get -qq install -y gcc-aarch64-linux-gnu libegl-dev >/dev/null
+          bash gpu/build.sh stock
           HARBOR_PLATFORM=2 ../py/bin/python convert/pack.py stock packs
           du -sh packs
-      - run: tar -czf packs.tgz packs
+      - run: tar -cf - packs | gzip -1 > packs.tgz
       - uses: actions/upload-artifact@v4
         with: { name: packs, path: packs.tgz, compression-level: 0, retention-days: 1 }
   compile:

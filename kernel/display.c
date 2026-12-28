@@ -305,7 +305,7 @@ static int64_t card_ioctl(k_file *f, uint64_t cmd, uint64_t arg) {
     case 0xB2: {                            /* a buffer: height, width, bits, flags; handle, pitch, size */
         uint64_t pitch = (uint64_t)w[1] * ((w[2] + 7) / 8), size = UP(pitch * w[0]);
         if (!size || size > 1ull << 30) return -L_EINVAL;
-        k_file *m = k_shm_new("dmabuf", size);
+        k_file *m = w[2] == 32 ? k_shm_picture("dmabuf", (int)w[1], (int)w[0], (int)pitch) : k_shm_new("dmabuf", size);
         if (!m) return -L_ENOMEM;
         if ((r = handle_new(c, m)) < 0) return r;
         w[4] = (uint32_t)r, w[5] = (uint32_t)pitch, q[3] = size;

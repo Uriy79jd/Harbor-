@@ -351,8 +351,8 @@ EGLAPI EGLBoolean EGLAPIENTRY eglWaitNative(EGLint e) { return EGL_TRUE; }
 
 EGLAPI __eglMustCastToProperFunctionPointerType EGLAPIENTRY eglGetProcAddress(const char *name) {
     static void *egl, *gl;
-    if (!egl) { Dl_info i; if (dladdr((void *)eglGetProcAddress, &i)) egl = dlopen(i.dli_fname, RTLD_NOW); }
-    if (!gl) gl = dlopen("libGLESv2.so.2", RTLD_NOW);
+    if (!egl) egl = dlopen("libEGL_impl.so", RTLD_NOW);
+    if (!gl) gl = dlopen("libGLESv2_impl.so", RTLD_NOW);
     void *p = !strncmp(name, "egl", 3) ? egl ? dlsym(egl, name) : NULL : gl ? dlsym(gl, name) : NULL;
     return (__eglMustCastToProperFunctionPointerType)p;
 }

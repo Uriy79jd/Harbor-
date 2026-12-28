@@ -273,7 +273,11 @@ typedef int64_t (*part)(uint64_t, const uint64_t *, bool *);
 static const part parts[] = { k_file_call, k_name_call, k_event_call, k_pipe_call, misc_call };
 static uint8_t whose[512];
 
+__attribute__((weak)) int64_t k_gpu(k_thread *t, uint64_t nr) { return -L_ENOSYS; }
+__attribute__((weak)) void k_gpu_gone(int pid) { }
+
 static int64_t call(k_thread *t, uint64_t nr) {
+    if (nr >= 0x10000) return k_gpu(t, nr);
     const uint64_t *a = t->r.x;
     uint64_t v[6]; memcpy(v, a, sizeof v);
     bool mine;

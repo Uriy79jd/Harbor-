@@ -10,7 +10,7 @@
 extern int k_data_file;                     /* data.bin */
 #define ANON (MAP_PRIVATE | MAP_ANON | MAP_FIXED | MAP_NORESERVE)
 
-typedef struct { int64_t handle; uint64_t size; void *view; _Atomic int refs; char name[64]; k_lock l; uint32_t seals, prot; } k_shm;
+typedef struct { int64_t handle; uint64_t size; void *view; _Atomic int refs; char name[64]; k_lock l; uint32_t seals, prot; void *surface; } k_shm;
 
 /* ---- the list ---- */
 static int first_after(k_memory *m, uint64_t at) {          /* the first region that ends behind at */
@@ -362,6 +362,7 @@ int64_t k_madvise(uint64_t at, uint64_t len, int what) {
 static void shm_free(k_shm *s) {
     if (s->view) munmap(s->view, UP(s->size));
     if (s->handle >= 0) k_port_shm_free(s->handle);
+    if (s->surface) k_port_picture_free(s->surface);
     free(s);
 }
 k_file *k_shm_new(const char *name, uint64_t size) {
@@ -372,6 +373,16 @@ k_file *k_shm_new(const char *name, uint64_t size) {
     if (size && k_shm_resize(f, size)) { k_put(f); return NULL; }
     return f;
 }
+k_file *k_shm_picture(const char *name, int width, int height, int stride) {
+    void *surface = NULL;
+    int64_t h = k_port_shm_picture(width, height, stride, &surface);
+    if (h < 0) return k_shm_new(name, (uint64_t)stride * (uint64_t)height);
+    k_file *f = k_shm_new(name, 0);
+    k_shm *s = f->p;
+    s->handle = h, s->size = UP((uint64_t)stride * (uint64_t)height), s->surface = surface, f->size = s->size;
+    return f;
+}
+void *k_shm_surface(k_file *f) { return ((k_shm *)f->p)->surface; }
 void *k_shm_memory(k_file *f) {
     k_shm *s = f->p;
     lock(&s->l);

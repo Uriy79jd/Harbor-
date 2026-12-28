@@ -621,6 +621,7 @@ static void reap(k_process *p) {            /* with k_tasks held */
 }
 
 static void process_gone(k_process *p) {
+    k_gpu_gone(p->pid);
     k_timer_drop(&p->alarm);
     for (int i = 0; i < 32; i++) if (p->timers[i].used) k_timer_drop(&p->timers[i].t);
     for (int i = 0; i < p->nfd; i++) {

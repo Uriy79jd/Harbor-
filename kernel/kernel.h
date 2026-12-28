@@ -282,7 +282,10 @@ int64_t k_binder_open(int which, k_file **out);                          /* bind
 void k_binder_thread_gone(k_thread *t);
 int64_t k_futex(uint64_t at, uint64_t op, uint64_t val, uint64_t arg, uint64_t at2, uint64_t val3);     /* futex.c */
 void k_futex_wake(uint64_t at, int n);
-int64_t k_gpu(uint64_t n, const uint64_t *a);
+int64_t k_gpu(k_thread *t, uint64_t nr);                                 /* gpu_apple.m */
+void k_gpu_gone(int pid);
+k_file *k_shm_picture(const char *name, int width, int height, int stride);   /* memory that the GPU can see too, where there is one */
+void *k_shm_surface(k_file *f);                                          /* its IOSurface, or NULL */
 int64_t k_input_open(int which, k_file **out);                           /* input.c */
 void k_input_size(int width, int height);
 int64_t k_drm_open(int minor, k_file **out);                                        /* display.c */
@@ -316,6 +319,8 @@ void *k_port_reserve(uint64_t at, uint64_t len);     /* exactly there if at is n
 bool k_port_code(uint64_t at, int pack, uint64_t off, uint64_t len);
 void k_port_read_code(int pack, uint64_t off, void *to, uint64_t len);
 int64_t k_port_shm_new(uint64_t size);      /* a handle */
+int64_t k_port_shm_picture(int width, int height, int stride, void **surface);
+void k_port_picture_free(void *surface);
 void k_port_shm_free(int64_t h);
 bool k_port_shm_map(int64_t h, uint64_t at, uint64_t len, uint64_t off, int prot);
 void *k_port_copy(uint64_t at, uint64_t len);        /* the memory as it is now */

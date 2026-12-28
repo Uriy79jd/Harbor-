@@ -14,5 +14,5 @@
     .set number, number + 1
     .endm
 #define GL(name, stack) GL name
-#include "names.inc"
+#include "names.h"
     .section .note.GNU-stack,"",%progbits

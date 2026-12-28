@@ -3,6 +3,8 @@
 #include "kernel.h"
 #include <dlfcn.h>
 #include <errno.h>
+#include <CoreFoundation/CoreFoundation.h>
+#include <IOSurface/IOSurfaceRef.h>
 #include <mach/mach.h>
 #include <mach-o/dyld.h>
 #include <mach-o/loader.h>
@@ -91,6 +93,29 @@ int64_t k_port_shm_new(uint64_t size) {
     if (mach_make_memory_entry_64(ME, &n, 0, MAP_MEM_NAMED_CREATE | VM_PROT_READ | VM_PROT_WRITE, &h, MACH_PORT_NULL)) return -1;
     return h;
 }
+/* Memory that is a picture as well: the GPU draws on it and reads it as it is. */
+int64_t k_port_shm_picture(int width, int height, int stride, void **surface) {
+    const int bytes = 4, format = 'BGRA'; int64_t size = UP((int64_t)stride * height);
+    const void *k[] = { kIOSurfaceWidth, kIOSurfaceHeight, kIOSurfaceBytesPerElement, kIOSurfaceBytesPerRow, kIOSurfacePixelFormat, kIOSurfaceAllocSize }, *v[6];
+    v[0] = CFNumberCreate(NULL, kCFNumberIntType, &width), v[1] = CFNumberCreate(NULL, kCFNumberIntType, &height), v[2] = CFNumberCreate(NULL, kCFNumberIntType, &bytes);
+    v[3] = CFNumberCreate(NULL, kCFNumberIntType, &stride), v[4] = CFNumberCreate(NULL, kCFNumberIntType, &format), v[5] = CFNumberCreate(NULL, kCFNumberSInt64Type, &size);
+    CFDictionaryRef d = CFDictionaryCreate(NULL, k, v, 6, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+    IOSurfaceRef s = IOSurfaceCreate(d);
+    CFRelease(d);
+    for (int i = 0; i < 6; i++) CFRelease(v[i]);
+    if (!s) { k_say("no picture of %dx%d, %d a line", width, height, stride); return -1; }
+    mach_port_t h = MACH_PORT_NULL; memory_object_size_t n = (memory_object_size_t)size;
+    kern_return_t e = mach_make_memory_entry_64(ME, &n, (memory_object_offset_t)IOSurfaceGetBaseAddress(s), VM_PROT_READ | VM_PROT_WRITE, &h, MACH_PORT_NULL);
+    if (e || n < (uint64_t)size || IOSurfaceGetBytesPerRow(s) != (size_t)stride) {
+        k_say("a picture of %dx%d cannot be shared: %d, %llu of %lld bytes, %zu a line", width, height, e, (unsigned long long)n, size, IOSurfaceGetBytesPerRow(s));
+        if (!e) mach_port_deallocate(ME, h);
+        CFRelease(s);
+        return -1;
+    }
+    *surface = s;
+    return h;
+}
+void k_port_picture_free(void *surface) { CFRelease(surface); }
 void k_port_shm_free(int64_t h) { mach_port_deallocate(ME, (mach_port_t)h); }
 bool k_port_shm_map(int64_t h, uint64_t at, uint64_t len, uint64_t off, int prot) {
     vm_address_t a = at;
