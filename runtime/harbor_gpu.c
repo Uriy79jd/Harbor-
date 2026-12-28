@@ -42,9 +42,43 @@ uint64_t hb_frames(void) { return frames_shown; }
 
 #ifdef HAS_GPU
 /* A context has no screen of its own here, as it does elsewhere: what a program calls framebuffer 0 is one that we made for it. */
-typedef struct { void *native; GLuint frame, color; int w, h; bool used; } context;
+typedef struct { void *native; GLuint frame, color; int w, h; bool used; int owner; } context;
 static context contexts[32];
 static _Thread_local context *current;
+
+static char gpu_name[160] = "not opened";
+const char *hb_gpu_name(void) { return gpu_name; }
+
+/* With gpu_lock held. */
+static void drop(context *c)
+{
+    if (hb_gl_current(c->native)) {
+        if (c->frame) glDeleteFramebuffers(1, &c->frame);
+        if (c->color) glDeleteRenderbuffers(1, &c->color);
+        glFinish();
+    }
+    hb_gl_current(current && current != c ? current->native : NULL);
+    if (current == c) current = NULL;
+    hb_gl_drop(c->native);
+    *c = (context){ 0 };
+}
+
+static bool alive(int pid)
+{
+    bool yes = false;
+    pthread_mutex_lock(&hb_lock);
+    for (hb_process *p = hb_processes; p; p = p->next) if (p->pid == pid && !p->zombie) yes = true;
+    pthread_mutex_unlock(&hb_lock);
+    return yes;
+}
+
+void hb_gpu_reset(void)
+{
+    pthread_mutex_lock(&gpu_lock);
+    for (int i = 0; i < 32; i++) if (contexts[i].used) drop(&contexts[i]);
+    frames_shown = 0;
+    pthread_mutex_unlock(&gpu_lock);
+}
 
 static float real(uint64_t v) { union { uint32_t u; float f; } b = { (uint32_t)v }; return b.f; }
 
@@ -68,6 +102,7 @@ static int64_t make_current(int64_t id, int w, int h)
     glBindFramebuffer(GL_FRAMEBUFFER, c->frame);
     glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, c->color);
     if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) hb_say("[harbor] the screen could not be opened for drawing: %#x\n", glCheckFramebufferStatus(GL_FRAMEBUFFER));
+    snprintf(gpu_name, sizeof gpu_name, "%s, %s, %d x %d", (const char *)glGetString(GL_RENDERER), (const char *)glGetString(GL_VERSION), w, h);
     if (fresh) glViewport(0, 0, w, h); else if (was) glBindFramebuffer(GL_FRAMEBUFFER, (GLuint)was);
     return 0;
 }
@@ -135,11 +170,12 @@ int64_t hb_gpu_call(uint64_t n, const uint64_t *a)
         if (!mine) r = current ? gl_call(n, a) : 0;
     } else if (n == 1000) r = screen_w && hb_gl_ready() ? (int64_t)screen_w << 32 | screen_h : -L_ENODEV;
     else if (n == 1001) {
+        for (int i = 0; i < 32; i++) if (contexts[i].used && !alive(contexts[i].owner)) drop(&contexts[i]);        /* of programs that ended without a word */
         void *share = a[0] >= 1 && a[0] <= 32 ? contexts[a[0] - 1].native : NULL, *native = hb_gl_context(share);
-        for (int i = 0; native && i < 32; i++) if (!contexts[i].used) { contexts[i] = (context){ .native = native, .used = true }; r = i + 1; break; }
+        for (int i = 0; native && i < 32; i++) if (!contexts[i].used) { contexts[i] = (context){ .native = native, .used = true, .owner = hb_self->proc->pid }; r = i + 1; break; }
     } else if (n == 1002) r = make_current((int64_t)a[0], (int)a[1], (int)a[2]);
     else if (n == 1003) r = show();
-    else if (n == 1004 && a[0] >= 1 && a[0] <= 32 && contexts[a[0] - 1].used) { hb_gl_drop(contexts[a[0] - 1].native); contexts[a[0] - 1] = (context){ 0 }; r = 0; }
+    else if (n == 1004 && a[0] >= 1 && a[0] <= 32 && contexts[a[0] - 1].used) { drop(&contexts[a[0] - 1]); r = 0; }
     pthread_mutex_unlock(&gpu_lock);
     return r;
 }
@@ -159,6 +195,8 @@ void hb_gpu_pause(bool on)
 #else
 int64_t hb_gpu_call(uint64_t n, const uint64_t *a) { (void)n; (void)a; (void)gpu_paused; return -L_ENODEV; }
 void hb_gpu_pause(bool on) { gpu_paused = on; }
+void hb_gpu_reset(void) { }
+const char *hb_gpu_name(void) { return "none"; }
 #endif
 
 /* ---- what the app knows about the phone ---- */
@@ -220,6 +258,9 @@ int hb_input_open(void)
     fcntl(p[0], F_SETFD, FD_CLOEXEC);
     fcntl(p[1], F_SETFD, FD_CLOEXEC);
     fcntl(p[1], F_SETFL, O_NONBLOCK);
+#ifdef __APPLE__
+    fcntl(p[1], F_SETNOSIGPIPE, 1);
+#endif
     pthread_mutex_lock(&touch_lock);
     if (nreaders == 8) { close(readers[0]); memmove(readers, readers + 1, 7 * sizeof *readers); nreaders--; }
     readers[nreaders++] = p[1];

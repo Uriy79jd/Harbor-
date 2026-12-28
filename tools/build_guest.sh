@@ -24,4 +24,20 @@ for src in guest/*.c; do
         echo "$p uses x18, which iOS clears; the converter does not handle that yet"; exit 1
     fi
 done
+
+# The graphics driver, and the home program: ordinary OpenHarmony libraries and an ordinary program, loaded by OpenHarmony's own linker.
+link=(-fuse-ld=lld -nostdlib++ -Wl,-z,max-page-size=16384 -Wl,-z,separate-loadable-segments -Wl,--pack-dyn-relocs=none)
+shared=("$sdk/llvm/bin/clang" --target=aarch64-linux-ohos --sysroot="$sdk/sysroot" -O2 -fPIC -fvisibility=hidden -D_GNU_SOURCE -Iguest/include -Wall -shared "${link[@]}")
+"${shared[@]}" -Wl,-soname,libGLESv3_impl.so guest/driver/gles.c -o "$out/libGLESv3_impl.so"
+"${shared[@]}" -Wl,-soname,libGLESv2_impl.so guest/driver/gles.c -o "$out/libGLESv2_impl.so"
+"${shared[@]}" -Wl,-soname,libGLESv1_impl.so guest/driver/gles.c -o "$out/libGLESv1_impl.so"
+"${shared[@]}" -Wl,-soname,libEGL_impl.so guest/driver/egl.c "$out/libGLESv3_impl.so" -o "$out/libEGL_impl.so"
+"$sdk/llvm/bin/clang++" --target=aarch64-linux-ohos --sysroot="$sdk/sysroot" -std=c++17 -O2 -fPIE -pie -fno-exceptions -fno-rtti -fno-threadsafe-statics -D_GNU_SOURCE \
+    -Iguest/include -Ihome -Wall "${link[@]}" home/*.cpp -lEGL -lGLESv3 -o "$out/home.elf"
+for f in "$out"/*.so "$out/home.elf"; do
+    if "$sdk/llvm/bin/llvm-objdump" -d "$f" | grep -E '[[:space:],\[][xw]18([^0-9]|$)' > "$obj/x18"; then
+        echo "$f uses x18, which iOS clears"; head -3 "$obj/x18"; exit 1
+    fi
+done
+"$sdk/llvm/bin/llvm-readelf" -d "$out/home.elf" "$out/libEGL_impl.so" | grep -E "NEEDED|SONAME|File"
 echo "$label"; ls -l "$out"

@@ -892,21 +892,21 @@ int main()
         if (device("screen", t, sizeof t) && sscanf(t, "%d %d %f %f %f %f", &w, &h, &scale, &safe_top, &safe_bottom, &corner) == 6 && w > 0) break;
         usleep(100000);
     }
-    if (!w) { fprintf(stderr, "harbor_home: there is no screen\n"); return 1; }
+    if (!w) { say("there is no screen"); return 1; }
     EGLDisplay d = eglGetDisplay(EGL_DEFAULT_DISPLAY);
     EGLConfig config;
     EGLint n = 0;
     static const EGLint want[] = { EGL_SURFACE_TYPE, EGL_PBUFFER_BIT, EGL_RENDERABLE_TYPE, 0x40, EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8, EGL_ALPHA_SIZE, 8, EGL_NONE };
     static const EGLint three[] = { EGL_CONTEXT_CLIENT_VERSION, 3, EGL_NONE };
-    if (!d || !eglInitialize(d, nullptr, nullptr) || !eglChooseConfig(d, want, &config, 1, &n) || !n) { fprintf(stderr, "harbor_home: the graphics did not open: %#x\n", eglGetError()); return 1; }
+    if (!d || !eglInitialize(d, nullptr, nullptr) || !eglChooseConfig(d, want, &config, 1, &n) || !n) { say("the graphics did not open: %#x", eglGetError()); return 1; }
     const EGLint size[] = { EGL_WIDTH, w, EGL_HEIGHT, h, EGL_NONE };
     EGLSurface surface = eglCreatePbufferSurface(d, config, size);
     EGLContext context = eglCreateContext(d, config, EGL_NO_CONTEXT, three);
-    if (!surface || !context || !eglMakeCurrent(d, surface, surface, context)) { fprintf(stderr, "harbor_home: the screen did not open: %#x\n", eglGetError()); return 1; }
+    if (!surface || !context || !eglMakeCurrent(d, surface, surface, context)) { say("the screen did not open: %#x", eglGetError()); return 1; }
 #ifndef PLACES
 #define PLACES ""
 #endif
-    if (!gfx_open(w, h, scale, PLACES "/system/etc/harbor/letters")) { fprintf(stderr, "harbor_home: could not get ready to draw\n"); return 1; }
+    if (!gfx_open(w, h, scale, PLACES "/system/etc/harbor/letters")) { say("could not get ready to draw"); return 1; }
     if (safe_top < 24) safe_top = 24;
     nav_top = H - (safe_bottom > 0 ? safe_bottom * .5f + 22 : 26) - 26;
     touch_open(scale);
@@ -919,7 +919,7 @@ int main()
     follow_choices();
     set_device("awake", choice.awake ? "1" : "0");
     set_device("ready", "1");
-    printf("harbor_home: drawing at %d x %d\n", w, h);
+    say("drawing at %d x %d", w, h);
 
     double last = clock_now = seconds(), slow = 0, medium = 0;
     boot_began = clock_now;

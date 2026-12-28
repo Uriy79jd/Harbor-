@@ -47,7 +47,7 @@ def main():
 
     for f in sorted(os.listdir(a.own)):
         if f.endswith(".elf"):
-            add(os.path.join(a.own, f), "/harbor/" + f[:-4])
+            add(os.path.join(a.own, f), "/system/bin/harbor_home" if f == "home.elf" else "/harbor/" + f[:-4])
         elif f.endswith(".so"):                         # the graphics driver, where OpenHarmony keeps a phone maker's
             add(os.path.join(a.own, f), "/vendor/lib64/chipsetsdk/" + f)
     have = set()

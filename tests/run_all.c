@@ -38,6 +38,9 @@ int main(int argc, char **argv)
     int bad = 0;
     hb_init(argv[4], argv[3], out, NULL);
     hb_set_device("screen", getenv("HB_SCREEN") ? getenv("HB_SCREEN") : "393 852 1 59 34 55");
+    static const char *const phone[][2] = { { "battery", "76" }, { "network", "wifi 192.168.1.24" }, { "brightness", "0.6" }, { "volume", "0.4" }, { "clock", "-18000 0" }, { "model", "Test" } };
+    for (size_t i = 0; i < sizeof phone / sizeof *phone; i++) hb_set_device(phone[i][0], phone[i][1]);
+    if (getenv("HB_DEMO")) hb_set_device("demo", getenv("HB_DEMO"));
     if (!hb_add_list(argv[1], argv[2])) { printf("no list\n"); return 2; }
     if (argc > 5 && !strcmp(argv[5], "boot")) {
         if (hb_boot(err, sizeof err) < 0) { fprintf(stderr, "%s\n", err); return 127; }

@@ -3,7 +3,8 @@
 #include <stdint.h>
 #include <stddef.h>
 
-double seconds();                                       /* a clock that only goes forward */
+double seconds();
+void say(const char *form, ...) __attribute__((format(printf, 1, 2)));    /* into the system's log */                                       /* a clock that only goes forward */
 bool read_file(const char *path, char *out, size_t cap);
 /* The phone's switches and facts are files in /sys/class/harbor. */
 bool device(const char *name, char *out, size_t cap);

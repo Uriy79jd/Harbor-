@@ -3,14 +3,17 @@
 An experiment: run OpenHarmony, the open-source base of HarmonyOS, natively inside an ordinary iPhone app. No emulator, no JIT, no
 jailbreak.
 
-**Now:** OpenHarmony 7.0's own `init` boots inside the app: it reads the boot scripts and launches the system services, which find each
-other through OpenHarmony's service manager and call each other (binder). Over it stands Harbor's own interface: a home screen, Settings,
-a control panel, recent apps and three-button navigation. The Terminal app is the real shell and command-line tools of OpenHarmony 7.0 on
-the phone's own processor. The System log shows what the system says while it runs, and Tests makes a report to copy.
+**Now:** OpenHarmony 7.0's own `init` boots inside the app, reads the boot scripts and launches the system services, which find each other
+through OpenHarmony's service manager and call each other (binder). One of the programs it starts is Harbor OS's home program (`home/`,
+C++): the boot animation, the home screen, Settings, the System log, recent apps, the control panel and three-button navigation. It draws
+through OpenHarmony's own EGL and OpenGL ES libraries. Below those, `guest/driver/` is a graphics driver that hands each call to the
+iPhone's graphics processor.
 
-The interface is drawn by this app (`app/Sources`), not by OpenHarmony: its drawing service (render_service) starts, but still waits for
-a graphics driver, so there are no OpenHarmony apps (.hap) on screen yet. `overlay/` holds the few settings that are ours, such as the
-device's name.
+The iPhone's side (`app/`) shows none of its own interface: it is one empty view for OpenHarmony's screen, which passes touches in as
+Linux input events (`/dev/input/event0`) and the phone's facts and switches as files (`/sys/class/harbor`).
+
+OpenHarmony's own window system (render_service, ArkUI) does not run yet, so there are no OpenHarmony apps (.hap). `overlay/` holds the few
+files that are ours, such as the device's name.
 
 ## How it works
 
@@ -20,9 +23,7 @@ device's name.
    thread register are redirected.
 3. `runtime/` is a stand-in for the HarmonyOS kernel. iOS gives an app one process, so every HarmonyOS program is a set of threads in
    it, with its own copy of its data beside a second view of its signed code.
-4. `app/` is the iPhone app. One shader (`LightShader.swift`) draws a sun over water and every pane of glass lit by that sun; one clock
-   (`Shell.swift`) moves everything on springs, so that any animation can be interrupted. `tools/light_preview.py` draws the same light
-   in Chrome, and pushing to the `look` branch takes pictures of the interface.
+4. `home/light.inc` is the light: a sun over water, and thick glass that bends what is behind it. `tools/light_preview.py` draws it in Chrome.
 
 ## Building
 

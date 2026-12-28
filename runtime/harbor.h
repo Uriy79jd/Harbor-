@@ -54,6 +54,8 @@ void hb_set_screen(void *layer);            /* the CAEAGLLayer that programs dra
 void hb_vsync(void);                        /* the screen is ready for another frame */
 uint64_t hb_frames(void);                   /* how many frames programs have shown */
 void hb_gpu_pause(bool on);                 /* no drawing while the app is in the background */
+void hb_gpu_reset(void);                    /* forget everything programs drew with, once they have all ended */
+const char *hb_gpu_name(void);
 void hb_touch(int phase, int finger, int x, int y, double seconds);     /* 0 down, 1 moved, 2 up; in pixels */
 /* Facts and switches, which programs read and write as files in /sys/class/harbor. */
 typedef void (*hb_device_fn)(void *user, const char *name, const char *text);

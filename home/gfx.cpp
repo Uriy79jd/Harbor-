@@ -1,4 +1,5 @@
 #include "gfx.h"
+#include "sys.h"
 #include <GLES3/gl3.h>
 #include <fcntl.h>
 #include <math.h>
@@ -105,7 +106,7 @@ static GLuint shader(GLenum kind, const char *const *parts, int n)
     glCompileShader(s);
     GLint ok;
     glGetShaderiv(s, GL_COMPILE_STATUS, &ok);
-    if (!ok) { char why[1500] = ""; glGetShaderInfoLog(s, sizeof why, nullptr, why); fprintf(stderr, "harbor_home: a drawing program is not accepted: %s\n", why); }
+    if (!ok) { char why[1500] = ""; glGetShaderInfoLog(s, sizeof why, nullptr, why); say("a drawing program is not accepted: %s", why); }
     return s;
 }
 
@@ -117,7 +118,7 @@ static bool link(Program &p, const char *const *v, int nv, const char *const *f,
     glLinkProgram(p.id);
     GLint ok;
     glGetProgramiv(p.id, GL_LINK_STATUS, &ok);
-    if (!ok) { char why[1500] = ""; glGetProgramInfoLog(p.id, sizeof why, nullptr, why); fprintf(stderr, "harbor_home: a drawing program does not fit together: %s\n", why); return false; }
+    if (!ok) { char why[1500] = ""; glGetProgramInfoLog(p.id, sizeof why, nullptr, why); say("a drawing program does not fit together: %s", why); return false; }
 #define FIND(field, name) p.field = glGetUniformLocation(p.id, name)
     FIND(screen, "SCREEN"); FIND(look, "LOOK"); FIND(more, "MORE"); FIND(sun, "SUN"); FIND(deep, "DEEP"); FIND(r, "R"); FIND(top, "TOP"); FIND(mid, "MID"); FIND(low, "LOW");
     FIND(rect, "RECT"); FIND(size, "SIZE"); FIND(frame, "FRAME"); FIND(frame_r, "FRAME_R"); FIND(scale, "SCALE"); FIND(part, "PART"); FIND(hole, "HOLE"); FIND(hole_r, "HOLE_R");

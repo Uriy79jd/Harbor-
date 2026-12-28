@@ -4,6 +4,7 @@
 #include <fcntl.h>
 #include <math.h>
 #include <poll.h>
+#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -14,6 +15,20 @@
 #ifndef PLACES
 #define PLACES ""                       /* on another computer, where the test files are */
 #endif
+
+void say(const char *form, ...)
+{
+    char t[1200];
+    va_list a;
+    va_start(a, form);
+    int n = snprintf(t, sizeof t, "<6>harbor_home: ");
+    vsnprintf(t + n, sizeof t - (size_t)n, form, a);
+    va_end(a);
+    int f = open("/dev/kmsg", O_WRONLY | O_CLOEXEC);
+    if (f < 0) { fprintf(stderr, "%s\n", t + 3); return; }
+    if (write(f, t, strlen(t)) < 0) { }
+    close(f);
+}
 
 double seconds()
 {
@@ -117,7 +132,10 @@ const char *system_parameter(const char *key, const char *otherwise)
     for (int i = 0; i < 12; i++) { if (!strcmp(known[i].key, key)) return known[i].value; if (!known[i].key[0] && free_one < 0) free_one = i; }
     if (!looked) {
         looked = true;
-        if (void *lib = dlopen("libbegetutil.z.so", RTLD_NOW)) get = (int (*)(const char *, char *, unsigned *))dlsym(lib, "SystemGetParameter");
+        if (void *lib = dlopen("libbegetutil.z.so", RTLD_NOW)) {
+            get = (int (*)(const char *, char *, unsigned *))dlsym(lib, "SystemReadParam");
+            if (!get) say("OpenHarmony's parameters cannot be read: %s", dlerror());
+        } else say("OpenHarmony's parameters cannot be read: %s", dlerror());
     }
     char value[128] = "";
     unsigned n = sizeof value;
