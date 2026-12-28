@@ -84,8 +84,8 @@ final class ScreenController: UIViewController {
 
     override var prefersStatusBarHidden: Bool { true }
     override var prefersHomeIndicatorAutoHidden: Bool { true }
-    /// The first pull from the top belongs to Harbor OS's control panel; the second is iOS's.
-    override var preferredScreenEdgesDeferringSystemGestures: UIRectEdge { [.top, .right] }
+    /// The first pull from the top belongs to Harbor OS's control center; the second is iOS's.
+    override var preferredScreenEdgesDeferringSystemGestures: UIRectEdge { [.top, .left] }
     override var preferredStatusBarUpdateAnimation: UIStatusBarAnimation { .none }
 
     override func viewDidAppear(_ animated: Bool) {

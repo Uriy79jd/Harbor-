@@ -92,3 +92,9 @@ INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
 DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
+
+
+The Terminal's letters are drawn from DejaVu Sans Mono (https://dejavu-fonts.github.io), whose license allows this use:
+Fonts are (c) Bitstream; DejaVu changes are in public domain. Bitstream Vera is a trademark of Bitstream, Inc.
+
+The emoji are drawn from Noto Color Emoji (c) Google LLC, SIL Open Font License, Version 1.1.

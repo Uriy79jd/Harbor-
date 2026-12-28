@@ -2,6 +2,7 @@ import AVFoundation
 import CoreMotion
 import MediaPlayer
 import Network
+import Photos
 import UIKit
 
 /// The phone's own parts, for the programs inside: facts go to files in /sys/class/harbor, and what they write there is done here.
@@ -66,6 +67,7 @@ final class Phone {
             let megabytes = size / 1_000_000
             DispatchQueue.main.async { [weak self] in self?.appSize = megabytes }
         }
+        photosNow()
         tell()
         timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.tell() } }
     }
@@ -99,8 +101,79 @@ final class Phone {
         case "haptic": if text == "soft" { soft.impactOccurred(intensity: 0.8) } else { light.impactOccurred(intensity: 0.7) }
         case "copy": UIPasteboard.general.string = System.report()
         case "power": if text == "restart" { onRestart?() }
+        case "photos": photos(ask: text == "ask")
+        case "photo": if let n = Int(text) { largePhoto(n) }
         case "ready": onReady?()
         default: break
+        }
+    }
+
+    // MARK: photos, for the Gallery. Small copies go into OpenHarmony's /data/harbor/photos; a large one follows when a photo is opened.
+
+    private var assets: PHFetchResult<PHAsset>?
+    private static let album = System.root.appendingPathComponent("data/harbor/photos")
+
+    private func photosNow() { hb_set_device("photo", "-1 none"); hb_set_device("photos", "unknown"); photos(ask: false) }
+
+    private func photos(ask: Bool) {
+        switch PHPhotoLibrary.authorizationStatus(for: .readWrite) {
+        case .authorized, .limited: readPhotos()
+        case .notDetermined:
+            guard ask else { return }
+            hb_set_device("photos", "asking")
+            PHPhotoLibrary.requestAuthorization(for: .readWrite) { _ in DispatchQueue.main.async { [weak self] in self?.photos(ask: false) } }
+        default: hb_set_device("photos", "refused")
+        }
+    }
+
+    private var readsPhotos = false
+    private func readPhotos() {
+        guard !readsPhotos else { return }
+        readsPhotos = true
+        let how = PHFetchOptions()
+        how.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
+        how.fetchLimit = 400
+        let all = PHAsset.fetchAssets(with: .image, options: how), album = Self.album
+        assets = all
+        DispatchQueue.global(qos: .userInitiated).async {
+            try? FileManager.default.removeItem(at: album)
+            try? FileManager.default.createDirectory(at: album, withIntermediateDirectories: true)
+            let one = PHImageRequestOptions()
+            one.isSynchronous = true
+            one.isNetworkAccessAllowed = false
+            one.deliveryMode = .highQualityFormat
+            one.resizeMode = .fast
+            hb_set_device("photos", "ready 0")
+            for i in 0..<all.count {
+                autoreleasepool {
+                    var data: Data?
+                    PHImageManager.default().requestImage(for: all.object(at: i), targetSize: CGSize(width: 260, height: 260), contentMode: .aspectFill, options: one) { image, _ in data = image?.jpegData(compressionQuality: 0.8) }
+                    try? (data ?? Data()).write(to: album.appendingPathComponent("\(i).jpg"))
+                }
+                if i % 6 == 5 || i == all.count - 1 { hb_set_device("photos", "ready \(i + 1)") }
+            }
+            DispatchQueue.main.async { [weak self] in self?.readsPhotos = false }
+        }
+    }
+
+    private func largePhoto(_ n: Int) {
+        guard let assets, n >= 0, n < assets.count else { return }
+        hb_set_device("photo", "\(n) wait")
+        let how = PHImageRequestOptions()
+        how.isNetworkAccessAllowed = true               // it may be in iCloud
+        how.deliveryMode = .highQualityFormat
+        let to = Self.album.appendingPathComponent("large.jpg")
+        PHImageManager.default().requestImage(for: assets.object(at: n), targetSize: CGSize(width: 2048, height: 2048), contentMode: .aspectFit, options: how) { image, _ in
+            DispatchQueue.global(qos: .userInitiated).async {
+                guard let image else { return }
+                // Upright, whatever way the camera was held.
+                let format = UIGraphicsImageRendererFormat()
+                format.scale = 1
+                let size = CGSize(width: image.size.width * image.scale, height: image.size.height * image.scale)
+                let data = UIGraphicsImageRenderer(size: size, format: format).jpegData(withCompressionQuality: 0.9) { _ in image.draw(in: CGRect(origin: .zero, size: size)) }
+                try? data.write(to: to)
+                hb_set_device("photo", "\(n) ready")
+            }
         }
     }
 

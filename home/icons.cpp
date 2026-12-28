@@ -11,8 +11,10 @@ void icon_draw(int a, Vec m, float s, float o)
     now.alpha *= o;
     switch (a) {
     case app_settings:
-        glow({ 0, 0 }, 30, hex(0xffffff, .18f));
-        symbol(sym_gear, { 0, 0 }, 44, white);
+        ring({ -23, -23, 46, 46 }, 23, 1.6f, hex(0xffffff, .30f));
+        symbol(sym_gear, { 0, 1.2f }, 45, hex(0x20262e, .28f));
+        symbol(sym_gear, { 0, 0 }, 45, white);
+        ring({ -9.5f, -9.5f, 19, 19 }, 9.5f, 1.3f, hex(0x5d6878, .55f));
         break;
     case app_gallery: {
         /* A view: the evening sun over two hills. */
@@ -31,12 +33,13 @@ void icon_draw(int a, Vec m, float s, float o)
         break;
     }
     case app_browser:
-        ring({ -19, -19, 38, 38 }, 19, 2.3f, white);
-        arc({ 0, 0 }, 7.2f, 0, 0, 0, white);
-        symbol(sym_globe, { 0, 0 }, 0, white);
-        box({ -18, -1.1f, 36, 2.2f }, 1, white);
-        box({ -1.1f, -18, 2.2f, 36 }, 1, white);
-        ring({ -9, -18.5f, 18, 37 }, 9, 2.1f, white);
+        /* The globe, lit from above. */
+        box({ -19, -19, 38, 38 }, 19, white, hex(0xd4e8ff));
+        ring({ -9.2f, -19, 18.4f, 38 }, 9.2f, 1.9f, hex(0x1a72ee));
+        box({ -19, -.95f, 38, 1.9f }, 0, hex(0x1a72ee));
+        box({ -.95f, -19, 1.9f, 38 }, 0, hex(0x1a72ee));
+        box({ -16.6f, -10.2f, 33.2f, 1.7f }, .8f, hex(0x1a72ee, .75f));
+        box({ -16.6f, 8.5f, 33.2f, 1.7f }, .8f, hex(0x1a72ee, .75f));
         break;
     case app_notes: {
         box({ -15, -19, 30, 38 }, 6, white, hex(0xf4f1e6));
@@ -83,7 +86,7 @@ void icon_draw(int a, Vec m, float s, float o)
         line({ -5, 0 }, { -13, 8 }, 3.4f, hex(0x55f0a0));
         box({ 1, 6.6f, 14, 3.4f }, 1.7f, white);
         break;
-    case app_log: symbol(sym_pulse, { 0, 0 }, 42, white); break;
+    case app_log: symbol(sym_pulse, { 0, 0 }, 44, white); break;
     }
     now = was;
 }

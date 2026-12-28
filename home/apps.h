@@ -6,6 +6,7 @@ enum { app_settings, app_gallery, app_browser, app_notes, app_calculator, app_cl
 struct App { const char *name; Color color; void (*draw)(); bool (*back)(); void (*closed)(); };
 extern const App app[apps];
 void icon_draw(int a, Vec middle, float size, float opacity);           /* what is on a round icon; its glass is drawn before */
+extern bool page_dark;                                  /* the open app is dark, whatever the theme: said in every frame */
 extern bool keep_moving;                                /* an app shows something that changes by itself */
 void open_app(int a, const Rect *from = nullptr);
 void lock_now();

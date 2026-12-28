@@ -4,7 +4,7 @@ import UIKit
 /// OpenHarmony: getting it ready, starting it, stopping it, and what it says.
 enum System {
     private static let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-    private static let root = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("root")
+    static let root = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("root")
     private static let crashNote = documents.appendingPathComponent("harbor-crash.txt")
     private static let marker = documents.appendingPathComponent("harbor-running")
     static let log = SystemLog(inside: root.appendingPathComponent("data/log/harbor/boot.txt"), copy: documents.appendingPathComponent("harbor-boot.txt"))

@@ -25,7 +25,7 @@ struct Clock { int hour, minute, weekday, day, month; bool is24; };
 Clock tell_time();
 
 /* The person's choices, kept in /data/harbor. */
-struct Choices { char pass[40] = ""; bool correct = true; int light = 4, look = 0, speed = 1; bool effects = true, tilt = true, buzz = true, back_right = false, awake = false; };
+struct Choices { char pass[40] = ""; bool correct = true; int size = 1; int light = 4, look = 0, speed = 1; bool effects = true, tilt = true, buzz = true, back_right = false, awake = false; };
 extern Choices choice;
 void load_choices();
 void save_choices();
@@ -43,5 +43,6 @@ char *whole_file(const char *path, size_t *n, size_t most);            /* to be 
 #define HOMES PLACES "/data/harbor/"
 struct Touch { bool down, began, ended; float x, y, vx, vy; };
 bool touch_open(float scale);
+void touch_scale(float scale);
 int touch_file();
 bool touch_read(Touch &t);                              /* false when there is nothing more to read */

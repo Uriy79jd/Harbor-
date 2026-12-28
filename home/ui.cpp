@@ -1,5 +1,7 @@
 #include "ui.h"
 
+extern bool keep_moving;
+
 double clock_now;
 float dt, pace = 1;
 Theme theme;
@@ -46,8 +48,8 @@ void shine(uint32_t id, Rect r, float radius, Color c)
     m.x = fmaxf(r.x, fminf(r.x + r.w, m.x));
     m.y = fmaxf(r.y, fminf(r.y + r.h, m.y));
     float reach = fmaxf(r.w, r.h);
-    glow(m, lerp(reach * 1.15f, fminf(reach, 60) * .9f, k), with(c, .62f * k));
-    box(r, radius, with(c, .16f * k), with(c, .02f * k));
+    glow(m, lerp(reach * 1.15f, fminf(reach, 60) * .9f, k), with(c, .26f * k));
+    box(r, radius, with(c, .07f * k), with(c, .01f * k));
     now = was;
 }
 
@@ -108,7 +110,8 @@ void page_end(Page &p)
     float bottom = H - nav_top + 26;
     p.scroll->most = fmaxf(0, p.y + p.scroll->y - (H - bottom));
     /* It scrolls on under the navigation buttons and fades out before it reaches them. */
-    box({ 0, nav_top - 6, W, H - nav_top + 6 }, 0, with(theme.page, 0), with(theme.page, .92f));
+    box({ 0, nav_top - 34, W, 34 }, 0, with(theme.page, 0), with(theme.page, .94f));
+    box({ 0, nav_top, W, H - nav_top }, 0, with(theme.page, .94f), theme.page);
 }
 
 bool page_back(const Page &p) { return clicked(p.id + 2); }
@@ -161,31 +164,38 @@ bool toggle(Page &p, uint32_t id, const char *name, bool &on, bool first)
     Rect r = { p.x, p.y, p.wide, 56 };
     int i = 0;
     while (i < 23 && seen[i].id && seen[i].id != id) i++;
-    if (seen[i].id != id) { seen[i].id = id; seen[i].at = Spring(on, .30f, .78f); }
+    if (seen[i].id != id) { seen[i].id = id; seen[i].at = Spring(on, .40f, .74f); }
     bool hit = button(id, r);
     if (hit) { on = !on; buzz("light"); }
     seen[i].at.aim(on);
     seen[i].at.step(dt);
     if (visible(p.y, 56)) {
-        float t = seen[i].at.value, k = pressed(id), x = r.x + r.w - 18 - 46;
+        const float w = 48, h = 28;
+        float t = seen[i].at.value, k = clamp01(pressed(id)), go = fminf(1, fabsf(seen[i].at.speed) * .10f), x = r.x + r.w - 17 - w, y = r.y + 28 - h / 2;
         if (!first) hairline(p, p.y, 18);
-        text_in(Regular, 16, r.x + 18, r.y + 33.5f, r.w - 100, theme.text, name);
-        Color lit = mix(with(theme.text, .16f), theme.accent, clamp01(t));
-        glow({ x + 23, r.y + 30 }, 40, with(theme.accent, .30f * clamp01(t)));                  /* it lights up what is around it */
-        box({ x, r.y + 15, 46, 26 }, 13, mix(lit, hex(0xffffff, lit.a), .16f * clamp01(t)), lit);
-        shine(id, { x, r.y + 15, 46, 26 }, 13, hex(0xffffff));
-        /* The knob is white at rest. Touched or on its way, it swells into a drop of glass over the switch. */
-        float move = clamp01(k + 4 * clamp01(t) * (1 - clamp01(t))), w = 20 + 14 * move, h = 20 + 12 * move, cx = x + 13 + 20 * t;
-        Rect knob = { cx - w / 2, r.y + 28 - h / 2, w, h };
-        if (move > .02f && now.s > .98f) {
-            behind({ x - 30, r.y - 6, 106, 68 });
+        text_in(Regular, 16.5f, r.x + 18, r.y + 34, r.w - 100, theme.text, name);
+        Rect track = Rect{ x, y, w, h }.scaled(1 + .03f * k);
+        box(track, track.h / 2, with(theme.text, theme.dark ? .20f : .13f));
+        /* The colour runs out from under the knob until it fills the track; back in the same way. */
+        float cx = x + 14 + (w - 28) * t, fill = clamp01(t);
+        if (fill > .003f) {
+            float left = lerp(cx, track.x, smooth(fill, 0, .85f)), right = lerp(cx, track.x + track.w, smooth(fill, .35f, 1)), a = lerp(cx - 12, left, fill), b = lerp(cx + 12, right, fill), hh = lerp(18, track.h, smooth(fill, 0, .5f));
+            box({ a, track.my() - hh / 2, b - a, hh }, hh / 2, with(theme.accent, smooth(fill, 0, .25f)));
+        }
+        /* The knob: stretched by its own speed, wider while a finger is on it, and glass on its way. */
+        float kw = 24 + 7 * k + 13 * go, kh = 24 - 3.5f * go + 2 * k, move = clamp01(go * 1.3f + k * .8f);
+        cx = lerp(x + 2 + kw / 2, x + w - 2 - kw / 2, t);
+        Rect knob = { cx - kw / 2, r.y + 28 - kh / 2, kw, kh };
+        if (move > .04f && now.s > .98f) {
+            keep_moving = true;
+            behind({ x - 26, r.y - 4, w + 52, 64 });
             Lens g;
-            g.radius = h / 2;
+            g.radius = kh / 2;
             g.blur = 0;
-            g.tint = hex(0xffffff, 1 - .92f * move);
-            g.shadow = .8f;
+            g.tint = hex(0xffffff, 1 - .62f * move);
+            g.shadow = .5f;
             lens(knob, g);
-        } else { glow({ knob.mx(), knob.my() + 2 }, 17, { 0, 0, 0, .22f }); box(knob, h / 2, hex(0xffffff)); }
+        } else { glow({ knob.mx(), knob.my() + 1.5f }, 17, hex(0, .17f)); box(knob, kh / 2, hex(0xffffff)); }
     }
     p.y += 56;
     return hit;
@@ -195,9 +205,8 @@ bool wide_button(Page &p, uint32_t id, const char *name, bool strong)
 {
     float k = pressed(id);
     Rect r = Rect{ p.x, p.y, p.wide, 50 }, q = r.scaled(1 - .03f * k);
-    if (strong) glow({ q.mx(), q.my() + 12 }, q.w * .52f, with(theme.accent, .30f + .25f * clamp01(k)));
     Color base = strong ? theme.accent : theme.card;
-    box(q, 25, mix(base, hex(0xffffff), strong ? .20f : .05f), base);
+    box(q, 25, mix(base, hex(0xffffff), strong ? .09f : .03f), base);
     shine(id, q, 25, strong ? hex(0xffffff) : with(theme.accent, .6f));
     text(Bold, 16.5f, q.mx(), q.my() + 6, strong ? theme.on_accent : theme.accent, name, Center);
     p.y += 50 + 14;
@@ -241,26 +250,43 @@ void page_level(Page &p, uint32_t id, Symbol s, const char *name, float &value)
     Pull u = level(id, r, value, false);
     if (u.held) { value = u.value; set_level(name, value); }
     State was = now;
-    box(r, 23, theme.soft);
-    Rect full = r;
-    full.w = fmaxf(46, r.w * value);
-    box(full, 23, mix(theme.accent, hex(0xffffff), .20f), theme.accent);
-    symbol(s, { r.x + 23, r.my() }, 21, theme.on_accent);
-    /* The handle: a drop of glass that sits on the end of the light, and swells while it is held. */
-    static Spring grip[4];
-    Spring &g0 = grip[id >> 4 & 3];
-    g0.aim(u.held ? 1 : 0, .30f, .70f);
-    g0.step(dt);
-    float k = g0.value, h = 34 + 20 * k, w = 34 + 26 * k, end = fmaxf(r.x + 26, fminf(r.x + r.w - 20, r.x + full.w - 20));
-    if (now.s > .98f && value > .16f) {
-        behind({ end - 70, r.y - 24, 140, 94 });
+    static struct { Spring grip, shown, squeeze; bool set; } all[4];
+    auto &q = all[id >> 4 & 3];
+    if (!q.set) { q.set = true; q.grip = Spring(0, .32f, .68f); q.shown = Spring(value, .16f, .82f); q.squeeze = Spring(0, .40f, .36f, .05f); }
+    q.grip.aim(u.held ? 1 : 0);
+    q.shown.aim(value, u.held ? .10f : .34f, u.held ? 1 : .74f);
+    /* Pulled past an end, the whole bar gives, and swings back. */
+    float raw = u.held ? (press_at.x - now.ox) / now.s - r.x : 0, past = u.held && value >= .999f ? rubber(raw - r.w, 30) : u.held && value <= .001f ? -rubber(-raw, 30) : 0;
+    q.squeeze.aim(past, u.held ? .10f : .42f, u.held ? 1 : .34f);
+    bool moves = q.grip.step(dt);
+    moves |= q.shown.step(dt);
+    moves |= q.squeeze.step(dt);
+    if (moves) keep_moving = true;
+    float k = clamp01(q.grip.value), z = q.squeeze.value, h = 40 + 8 * k - fminf(8, fabsf(z) * .32f), y = r.my();
+    Rect bar = { r.x + fmaxf(0, z) * .35f + fminf(0, z), y - h / 2, r.w + fabsf(z) * .65f, h };
+    float end = bar.x + h / 2 + (bar.w - h) * clamp01(q.shown.value);
+    box(bar, h / 2, theme.soft);
+    box({ bar.x, bar.y, end + h / 2 - bar.x, h }, h / 2, theme.accent);
+    symbol(s, { bar.x + h / 2 + 1, y }, 19 + 2 * k, with(theme.on_accent, smooth(end - bar.x, h * .9f, h * 1.7f)));
+    float kw = h - 8 + 14 * k + fminf(18, fabsf(q.shown.speed) * 6), kh = h - 8 + 6 * k;
+    Rect knob = { fmaxf(bar.x + 4 - 6 * k, fminf(bar.x + bar.w - 4 + 6 * k - kw, end - kw / 2)), y - kh / 2, kw, kh };
+    if (now.s > .98f && k > .03f) {
+        behind({ knob.x - 40, r.y - 60, kw + 80, 130 });
         Lens g;
-        g.radius = h / 2;
+        g.radius = kh / 2;
         g.blur = 0;
-        g.tint = hex(0xffffff, .80f - .74f * clamp01(k));
-        g.shadow = .8f;
-        lens({ end - w / 2, r.my() - h / 2, w, h }, g);
-    } else if (value > .16f) box({ end - 17, r.my() - 17, 34, 34 }, 17, hex(0xffffff, .82f));
+        g.tint = hex(0xffffff, 1 - .78f * k);
+        g.shadow = .6f;
+        lens(knob, g);
+        /* What it stands at, in a drop above the finger. */
+        char t[8];
+        snprintf(t, sizeof t, "%d", (int)(value * 100 + .5f));
+        float bw = 46 * k, bh = 32 * k, by = r.y - 10 - 26 * q.grip.value;
+        g = control(bh / 2, 0);
+        g.opacity = k;
+        lens({ knob.mx() - bw / 2, by - bh / 2, bw, bh }, g);
+        text(Bold, 15 * k, knob.mx(), by + 5.3f * k, with(theme.text, k), t, Center);
+    } else { glow({ knob.mx(), y + 1.5f }, h * .6f, hex(0, .16f)); box(knob, kh / 2, hex(0xffffff)); }
     now = was;
     p.y += 46;
 }
@@ -288,7 +314,7 @@ Rect glass_button(uint32_t id, Rect r, float radius, Color tint, bool over_app)
         Vec m = { (press_at.x - now.ox) / now.s, (press_at.y - now.oy) / now.s };
         m.x = fmaxf(q.x, fminf(q.x + q.w, m.x));
         m.y = fmaxf(q.y, fminf(q.y + q.h, m.y)) + 6;
-        glow(m, fminf(fmaxf(q.w, q.h), 130) * .55f + 38, with(over_app && !theme.dark ? theme.accent : sun, .55f * k));
+        glow(m, fminf(fmaxf(q.w, q.h), 130) * .55f + 38, with(over_app && !theme.dark ? theme.accent : sun, .20f * k));
     }
     if (over_app) {
         Lens g;
@@ -321,7 +347,7 @@ void burst(Vec at, int n, float speed, Vec along)
     static int turn;
     while (n--) {
         float a = roll() * 6.2831853f, v = speed * (.25f + .75f * roll()), r = 6 + 16 * roll();
-        sparks[turn++ % 240] = { { at.x + cosf(a) * r, at.y + sinf(a) * r }, { cosf(a) * v + along.x * (.10f + .22f * roll()), sinf(a) * v + along.y * (.10f + .22f * roll()) - 14 }, 0, .45f + .55f * roll(), 1.8f + 3.4f * roll() * roll() };
+        sparks[turn++ % 240] = { { at.x + cosf(a) * r, at.y + sinf(a) * r }, { cosf(a) * v + along.x * (.10f + .22f * roll()), sinf(a) * v + along.y * (.10f + .22f * roll()) - 14 }, 0, .45f + .55f * roll(), 1.3f + 2.0f * roll() * roll() };
     }
 }
 
@@ -337,8 +363,8 @@ bool sparks_draw()
         float slow = expf(-3.2f * dt), t = s.age / s.life, a = (1 - t) * smooth(t, 0, .12f);
         s.v.x *= slow; s.v.y *= slow;
         s.p.x += s.v.x * dt; s.p.y += s.v.y * dt;
-        if (on_light) { glow(s.p, s.size * 2.6f, with(theme.accent, .55f * a)); box({ s.p.x - s.size * .3f, s.p.y - s.size * .3f, s.size * .6f, s.size * .6f }, s.size * .3f, with(mix(theme.accent, hex(0xffffff), .35f), a)); }
-        else spark(s.p, s.size * 2.4f, with(mix(sun, hex(0xffffff), .35f), a));
+        if (on_light) { glow(s.p, s.size * 2.6f, with(theme.accent, .22f * a)); box({ s.p.x - s.size * .3f, s.p.y - s.size * .3f, s.size * .6f, s.size * .6f }, s.size * .3f, with(mix(theme.accent, hex(0xffffff), .35f), a)); }
+        else spark(s.p, s.size * 2.4f, with(mix(sun, hex(0xffffff), .35f), .55f * a));
     }
     return any;
 }
@@ -362,7 +388,7 @@ void field_line(Field &f, uint32_t id, Rect r, const char *hint, bool on, bool &
     float at = width_to(Regular, 16.5f, f.text, f.text + f.caret), off = on ? fmaxf(0, at - r.w + 8) : 0, base = r.my() + 5.8f;
     if (!f.len) text_in(Regular, 16.5f, r.x, base, r.w, with(theme.text, .42f), hint);
     text(Regular, 16.5f, r.x - off, base, theme.text, f.text);
-    if (on) { extern bool keep_moving; keep_moving = true; if (fmod(clock_now, 1.06) < .62) box({ r.x + at - off, r.my() - 11, 2, 22 }, 1, theme.accent); }
+    if (on) { keep_moving = true; if (fmod(clock_now, 1.06) < .62) box({ r.x + at - off, r.my() - 11, 2, 22 }, 1, theme.accent); }
     now = was;
     tapped = button(id, r);
     if (tapped && on) {

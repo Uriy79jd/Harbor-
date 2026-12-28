@@ -85,8 +85,8 @@ vec3 shining(CTX vec3 c,float d,vec2 n,vec2 at,vec2 sun,float amount,float solid
   vec3 light=mix(SUN.xyz,vec3(1.),.62); float line=smoothstep(-1.9,-1.,d)*(1.-smoothstep(-.6,.4,d));
   float front=pow(max(a,0.),1.6),rear=pow(max(-a,0.),2.4);
   c*=1.-(exp(-in_/4.)*.20*max(-a,0.)+exp(-in_/2.2)*.10)*amount*solid;
-  c+=light*line*(.05+.80*front+.46*rear)*amount*solid;
-  c+=light*(exp(-in_/2.6)*.26*front+exp(-in_/9.)*.13*front+exp(-in_/7.)*.13*rear)*amount*solid;
+  c+=light*line*(.05+.50*front+.24*rear)*amount*solid;
+  c+=light*(exp(-in_/2.6)*.13*front+exp(-in_/9.)*.06*front+exp(-in_/7.)*.05*rear)*amount*solid;
   return c;
 }
 float shadow(vec2 local,vec2 b,float r){ float d=box(local-vec2(0.,min(b.y*.12,7.)),b,r); return exp(-max(d,0.)/11.)*.26; }
@@ -102,8 +102,8 @@ vec4 pane(CTX vec2 local,vec2 b,float r,vec2 at,float frost,float opacity,vec4 t
   c=mix(c,mix(vec3(1.),TOP*.70,dark),mix(.40,.26,dark)*frost)+vec3(.050)*frost*dark*(1.-local.y/b.y*.6);
   c=mix(c,tint.xyz*(1.14-.34*(local.y/b.y*.5+.5)),tint.w);
   vec2 sun=sunPlace(CTX_ SCREEN.y/SCREEN.x)*wide; c=shining(CTX_ c,d,n,at,sun,strength,solid);
-  c+=SUN.xyz*.08*strength*solid*exp(-distance(at,sun)/240.);
-  c+=mix(SUN.xyz,vec3(1.),.45)*glow*(.08+.30*exp(-dot(local/b,local/b)*1.6));
+  c+=SUN.xyz*.03*strength*solid*exp(-distance(at,sun)/240.);
+  c+=mix(SUN.xyz,vec3(1.),.45)*glow*(.04+.13*exp(-dot(local/b,local/b)*1.6));
   float a=(1.-smoothstep(-.5,.5,d)); return vec4(clamp(c,0.,1.)*a*opacity,mix(under,1.,a)*opacity);
 }
 )"

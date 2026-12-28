@@ -26,7 +26,7 @@ static struct {
     Rect level_rect;
     Scroll *scroll;
     float scroll_from;
-    enum { nothing, undecided, scrolling, pulling, paneling, carding, stretching, sliding } doing;
+    enum { nothing, undecided, scrolling, pulling, paneling, carding, stretching, sliding, backing } doing;
 } finger;
 
 void hot(uint32_t id, Rect r, int kind, void *what)
@@ -88,7 +88,7 @@ static Window windows[apps];
 static int order[apps], norder;                         /* used last comes first */
 static Spring away(0, .44f, .90f), overview(0, .42f, .92f), scroll_cards(0, .38f, .88f), panel(0, .42f, .86f), rise(0, 1.7f, 1), turn(1, 1.4f, 1), tilt(0, .5f, 1);
 static bool panel_closing;
-bool keep_moving;
+bool keep_moving, page_dark;
 /* The lock screen. */
 static bool locked = true, asking;
 static Spring opened(0, .62f, .88f), asks(0, .36f, 1), shakes(0, .3f, .18f), holding(0, .2f, 1);
@@ -113,6 +113,28 @@ int light_for(int c)
     return h >= 5 && h < 9 ? 0 : h >= 9 && h < 17 ? 1 : h >= 17 && h < 21 ? 2 : 3;
 }
 
+/* How large everything is: more fits on the screen when a point is smaller. */
+static float phone_scale = 3, phone_top, phone_bottom, phone_corner;
+static int size_now = -1;
+static void arrange();
+static void set_size()
+{
+    static const float sizes[3] = { .75f, .84f, .96f };
+    if (size_now == choice.size) return;
+    size_now = choice.size;
+    float k = sizes[size_now];
+    gfx_scale(phone_scale * k);
+    touch_scale(phone_scale * k);
+    safe_top = fmaxf(24, phone_top / k);
+    safe_bottom = phone_bottom / k;
+    corner = phone_corner / k;
+    nav_top = H - (safe_bottom > 0 ? safe_bottom * .5f + 20 : 24) - 26;
+    arrange();
+    for (auto &w : windows) if (w.shown) { if (mode == in_app && &w == &windows[front]) { w.snap({ 0, 0, W, H }); w.origin = icon_place[front]; } else w.shown = false; }
+    finger.button = finger.level = 0;
+    finger.scroll = nullptr;
+}
+
 static void follow_choices()
 {
     static const float paces[3] = { 1.35f, 1, .72f };
@@ -131,6 +153,7 @@ static void follow_choices()
 
 void choices_changed()
 {
+    set_size();
     follow_choices();
     save_choices();
     set_device("awake", choice.awake ? "1" : "0");
@@ -181,7 +204,7 @@ static void aim_all()
     }
 }
 
-static void close_panel() { if (panel.target != 0) panel.aim(0, .34f * pace, 1); }
+static void close_panel() { if (panel.target != 0) panel.aim(0, .36f * pace, 1); }
 
 static void bring_forward(int app)
 {
@@ -311,11 +334,14 @@ static void unlock()
     opened.aim(1, .70f * pace, .86f);
     asks.aim(0, .3f, 1);
     buzz("soft");
-    burst(hold_at, 34, 330);
+    burst(hold_at, 14, 240);
 }
 
 /* ---- fingers ---- */
 
+static Spring back_pull(0, .28f, .80f), back_y(0, .2f, 1, .05f);
+static bool back_ready;
+static bool in_back_zone(float x, float y) { return !locked && mode == in_app && panel.target < .5f && x < 22 && y > safe_top + 60 && y < nav_top - 10; }
 /* Only the right end of the status bar. */
 static bool in_panel_zone(float x, float y) { return !locked && y < safe_top + 10 && x > W * .58f; }
 
@@ -339,8 +365,8 @@ static void touch_step()
         if (hit && !zone) {
             finger.kind = hit->kind;
             finger.trail = 0;
-            if (hit->kind == hot_level) { finger.level = hit->id; finger.level_now = -1; burst(press_at, 9, 90); }
-            else if (hit->kind != hot_wall) { take_hold(hit->id); if (hit->kind == hot_glass) burst(press_at, 11, 95); }
+            if (hit->kind == hot_level) { finger.level = hit->id; finger.level_now = -1; burst(press_at, 3, 60); }
+            else if (hit->kind != hot_wall) { take_hold(hit->id); if (hit->kind == hot_glass) burst(press_at, 4, 62); }
         }
         card_held = -1;
     }
@@ -348,7 +374,7 @@ static void touch_step()
     if (touch.down && (finger.button || finger.level)) {
         /* Sparks follow a finger that pulls at glass. */
         float mx = touch.x - press_at.x, my = touch.y - press_at.y;
-        if (finger.level || finger.kind == hot_glass) for (finger.trail += hypotf(mx, my); finger.trail > 6; finger.trail -= 6) burst({ touch.x, touch.y }, 1, 26, { touch.vx, touch.vy });
+        if (finger.level || finger.kind == hot_glass) for (finger.trail += hypotf(mx, my); finger.trail > 17; finger.trail -= 17) burst({ touch.x, touch.y }, 1, 18, { touch.vx, touch.vy });
         press_at = { touch.x, touch.y };
     }
     if (finger.doing == finger.undecided && (touch.down || touch.ended) && (fabsf(dx) > 9 || fabsf(dy) > 9)) {      /* a flick can be over by now */
@@ -367,7 +393,8 @@ static void touch_step()
                 r.x += scroll_cards.value * card_step();
                 if (r.has(finger.x, finger.y)) card_held = order[i];
             }
-        } else if (finger.button && finger.kind == hot_key) finger.doing = finger.sliding;
+        } else if (in_back_zone(finger.x, finger.y) && dx > 0 && !up) { finger.doing = finger.backing; back_ready = false; back_y.snap(finger.y); }
+        else if (finger.button && finger.kind == hot_key) finger.doing = finger.sliding;
         else if (finger.scroll && up) finger.doing = finger.scrolling;
         else if (finger.button && finger.kind == hot_glass) finger.doing = finger.stretching;
         else if (finger.button) finger.doing = finger.nothing;
@@ -389,6 +416,15 @@ static void touch_step()
             if (far > 90 && touch.ended) let_go();        /* pulled that far, it does nothing */
         }
         break;
+    case decltype(finger)::backing: {
+        float k = clamp01(dx / 96);
+        back_pull.aim(touch.ended ? 0 : k, touch.ended ? .30f : .08f, touch.ended ? .75f : 1);
+        back_y.aim(touch.y, .16f, 1);
+        bool enough = dx > 58;
+        if (enough != back_ready && !touch.ended) { back_ready = enough; buzz("light"); }
+        if (touch.ended && (back_ready || touch.vx > 500) && dx > 20) go_back();
+        break;
+    }
     case decltype(finger)::sliding:
         for (int i = nhots[last]; i--;) if (hots[last][i].kind == hot_key && hots[last][i].r.has(touch.x, touch.y)) { if (hots[last][i].id != finger.button) { let_go(); take_hold(hots[last][i].id); } break; }
         break;
@@ -413,7 +449,7 @@ static void touch_step()
         if (touch.ended) {
             float speed = panel_closing ? fabsf(touch.vy) > fabsf(touch.vx) ? touch.vy / (H * .36f) : -touch.vx / (W * .72f) : touch.vy / (H * .36f);
             bool on = panel.value + speed * .18f > (panel_closing ? .72f : .38f);
-            panel.aim(on ? 1 : 0, .42f * pace, on ? .80f : 1);
+            panel.aim(on ? 1 : 0, (on ? .46f : .34f) * pace, on ? .68f : 1);
             panel.speed = fmaxf(-7, fminf(7, speed));
         }
         break;
@@ -517,7 +553,7 @@ static void draw_home(float seen)
     State here = now;
     home_place(tray, 1);
     Glass g;
-    g.radius = 38;
+    g.radius = choice.effects ? 38 : tray.h / 2;        /* plain glass: round, like what stands in it */
     glass({ 0, 0, tray.w, tray.h }, g);
     now = here;
     for (int a = 0; a < apps; a++) {
@@ -617,17 +653,17 @@ static void draw_lock(float seen)
         g.strength = (1.2f + .6f * k) * (1 - .5f * out);
         g.opacity = !locked ? 1 - smooth(out, .45f, .95f) : smooth(k, 0, .25f);
         g.glow = .5f * k * (1 - out);
-        glow({ hold_at.x, hold_at.y + 6 }, r * 1.7f, with(sun(), .34f * k * (1 - out)));
+        glow({ hold_at.x, hold_at.y + 6 }, r * 1.7f, with(sun(), .15f * k * (1 - out)));
         glass({ hold_at.x - r, hold_at.y - r, 2 * r, 2 * r }, g);
         if (locked) { arc(hold_at, r + 8, 2.6f, 0, 1, hex(0xffffff, .16f * k)); arc(hold_at, r + 8, 2.6f, 0, clamp01((float)h / .52f), hex(0xffffff, k)); }
         static double sprinkled;
-        if (locked && h > .06 && clock_now > sprinkled) { sprinkled = clock_now + .035; burst(hold_at, 1, 60 + 150 * k); }
+        if (locked && h > .06 && clock_now > sprinkled) { sprinkled = clock_now + .09; burst(hold_at, 1, 40 + 80 * k); }
     }
     if (h > .52 && locked && !asking) {
         finger.button = 0;
         if (Press *p = press_of(300, false)) p->at.aim(0, .3f, 1);
         holding.aim(0);
-        if (choice.pass[0]) { asking = true; typed_code[0] = 0; asks.aim(1, .42f, .9f); buzz("soft"); burst(hold_at, 22, 220); } else unlock();
+        if (choice.pass[0]) { asking = true; typed_code[0] = 0; asks.aim(1, .42f, .9f); buzz("soft"); burst(hold_at, 8, 150); } else unlock();
     }
     asks.step(dt);
     /* The clock is made of glass. */
@@ -776,14 +812,17 @@ static void draw_windows()
 /* Where a piece is while the panel is on its way: the upper ones lead, the rest follow. */
 static State panel_place(Rect r)
 {
-    float p = panel.value, late = fminf(.6f, r.my() / H * .9f), q = fmaxf(0, p - late * (1 - p)), off = fmaxf(0, 1 - q), past = fmaxf(0, p - 1), s = 1 - .16f * off;
-    float mx = r.mx() + (W - r.mx()) * .10f * off, my = r.my() + past * (r.my() - 60) * .9f - off * 56;       /* pulled further than it goes, the rows move apart */
+    /* Each piece pops out of the corner in its turn, a little too far, and settles; closing, they go back into it. */
+    float p = panel.value, far = clamp01((r.my() / H + (W - r.mx()) / W * .35f) * .95f), late = .55f * far, q = p - late * (1 - fminf(1, p)) * 1.6f, in = fmaxf(0, q), past = fmaxf(0, p - 1);
+    float open = in < 1 ? 1 - (1 - in) * (1 - in) : 1, s = lerp(.42f, 1, open) + past * (.7f + .8f * far);
+    float mx = lerp(W - 34, r.mx(), lerp(.30f, 1, open)), my = lerp(safe_top - 14, r.my(), lerp(.30f, 1, open)) + past * (r.my() - 60) * .5f;
     State was = enter(mx - r.w * s / 2, my - r.h * s / 2, s);
-    now.alpha *= smooth(q, .10f, .70f);
+    now.alpha *= smooth(in, .02f, .45f);
     return was;
 }
 
 void notes_new();
+void clock_tick();
 void clock_page(int page);
 static void open_page(int page) { settings_open(page); buzz("light"); open_app(app_settings); }
 
@@ -793,11 +832,12 @@ static void draw_panel()
     State was = now;
     float p = clamp01(panel.value);
     keep_moving = true;
-    backdrop(lerp(2, 26, p), hex(0x0a0d14, .40f * p), smooth(p, 0, .25f));
+    backdrop(lerp(3, 30, p), hex(0x0b0f17, .34f * p), smooth(p, 0, .22f));
+    behind({ 0, 0, W, H });                             /* its pieces stand in that blur */
     now.live = panel.target > .5f;
     hot(100, { 0, 0, W, H });                           /* a touch beside the pieces closes it */
     bool close = clicked(100);
-    const Color white = hex(0xffffff), smoke = hex(0x20242c, .46f), night = hex(0x10151c);
+    const Color white = hex(0xffffff), smoke = hex(0xdfe6f2, .16f), night = hex(0x10151c);
     float wide = fminf(W - 52, 390), x = (W - wide) / 2, gap = 15, one = (wide - gap * 3) / 4, two = one * 2 + gap, y = safe_top + 34;
     if (W > 600) x = W - wide - 24;
     char t[64];
@@ -836,7 +876,7 @@ static void draw_panel()
         float g0 = give[n].value, m = touched[n].value, thin = fminf(fabsf(g0) * .30f, 9) - 5 * m;
         Rect in = { thin / 2, (g0 > 0 ? -g0 * 1.2f : -g0 * .2f) - 3 * m, r.w - thin, r.h + fabsf(g0) + 6 * m };
         float round = 30, full = in.h * clamp01(shown[n].value);
-        glow({ in.x + in.w / 2, in.y + in.h - full }, 90, with(sun(), .45f * clamp01(m)));
+        glow({ in.x + in.w / 2, in.y + in.h - full }, 90, with(sun(), .16f * clamp01(m)));
         Lens g;
         g.radius = round;
         g.tint = smoke;
@@ -848,16 +888,17 @@ static void draw_panel()
         now.clip = { now.ox + in.x * now.s, now.oy + in.y * now.s, in.w * now.s, in.h * now.s };
         now.clip_radius = round * now.s;
         box({ in.x, in.y + in.h - full, in.w, full }, 0, hex(0xffffff, .94f));
-        if (m > .01f && full > 2) glow({ in.x + in.w / 2, in.y + in.h - full }, 46, with(mix(sun(), white, .3f), .8f * clamp01(m)));
+        if (m > .01f && full > 2) glow({ in.x + in.w / 2, in.y + in.h - full }, 46, with(mix(sun(), white, .3f), .35f * clamp01(m)));
         now.clip = clip;
         now.clip_radius = clip_radius;
-        symbol(n ? sym_sound : sym_sun, { in.x + in.w / 2, in.y + in.h - 31 }, 27, mix(white, night, smooth(shown[n].value, .10f, .22f)));
+        if (m > .02f) { snprintf(t, sizeof t, "%d", (int)(v * 100 + .5f)); text(Bold, 14, in.x + in.w / 2, in.y + 26, with(mix(white, night, smooth(shown[n].value, .78f, .90f)), clamp01(m)), t, Center); }
+        symbol(n ? sym_sound : sym_sun, { in.x + in.w / 2, in.y + in.h - 31 }, 25 * (1 + .12f * m) * (.92f + .12f * shown[n].value), mix(white, night, smooth(shown[n].value, .10f, .22f)));
         now = here;
     }
     y += two + gap;
 
     /* Round pieces: four that switch something, four that go somewhere. */
-    static Spring lit[4] = { Spring(0, .3f, 1), Spring(0, .3f, 1), Spring(0, .3f, 1), Spring(0, .3f, 1) };
+    static Spring lit[4] = { Spring(0, .42f, .78f), Spring(0, .42f, .78f), Spring(0, .42f, .78f), Spring(0, .42f, .78f) };
     static const Symbol signs[8] = { sym_torch, sym_moon, sym_cup, sym_drop, sym_lock, sym_compose, sym_clock, sym_gear };
     static const char *const words[8] = { "Flashlight", "Dark mode", "Stay awake", "Light effects", "Lock", "New note", "Timer", "Settings" };
     static const Color lamps[4] = { hex(0xffffff), hex(0xffffff), hex(0xffd76a), hex(0xbfe3ff) };
@@ -868,9 +909,15 @@ static void draw_panel()
         here = panel_place(r);
         float l = 0;
         if (n < 4) { lit[n].aim(on[n]); lit[n].step(dt); l = clamp01(lit[n].value); }
-        if (l > .01f) glow({ one / 2, one / 2 + 3 }, one * .95f, with(lamps[n], .26f * l));      /* a lamp that is on lights what is around it */
-        q = glass_button(id, { 0, 0, one, one }, one / 2, mix(smoke, with(lamps[n & 3], .94f), n < 4 ? l : 0), true);
-        symbol(signs[n], { q.mx(), q.my() }, 28, mix(white, night, l));
+        if (l > .01f) glow({ one / 2, one / 2 + 3 }, one * .95f, with(lamps[n], .12f * l));      /* a lamp that is on lights what is around it */
+        q = glass_button(id, { 0, 0, one, one }, one / 2, smoke, true);
+        if (l > .004f) {                                /* the light spreads from the middle until it fills the glass */
+            float d = fminf(q.w, q.h) * clamp01(l * 1.02f);
+            box({ q.mx() - d / 2, q.my() - d / 2, d, d }, d / 2, with(lamps[n & 3], .94f * smooth(l, 0, .3f)));
+            shine(id, q, one / 2, hex(0xffffff));
+        }
+        float hop = n < 4 ? 1 + fminf(.22f, fabsf(lit[n].speed) * .035f) : 1;
+        symbol(signs[n], { q.mx(), q.my() }, 26 * hop, mix(white, night, smooth(l, .25f, .6f)));
         text(Medium, 11.5f, one / 2, one + 17, hex(0xffffff, .86f), words[n], Center);
         if (clicked(id)) {
             buzz("light");
@@ -890,13 +937,28 @@ static void draw_panel()
     if (close) close_panel();
 }
 
+/* A drop of glass that is pulled out of the edge, with an arrow in it. */
+static void draw_back()
+{
+    float k = back_pull.value;
+    if (k < .01f) return;
+    float w = 16 + 40 * k, h = 78 - 30 * clamp01(k), x = -26 + 40 * k, y = back_y.value;
+    behind({ 0, y - 90, 130, 180 });
+    Lens g;
+    g.radius = fminf(w, h) / 2;
+    g.tint = back_ready ? with(theme.accent, .85f) : control(20, 0).tint;
+    g.shadow = .6f;
+    lens({ x, y - h / 2, w, h }, g);
+    symbol(sym_back, { x + w / 2 - 1, y }, 15 + 8 * clamp01(k), with(back_ready ? hex(0xffffff) : theme.text, smooth(k, .25f, .7f)));
+}
+
 /* ---- the bars ---- */
 
 static void draw_bars(float seen)
 {
     /* Dark on a light app, white on everything else. */
     float dark = 0;
-    if (mode == in_app && !dark_apps && windows[front].shown) {
+    if (mode == in_app && !dark_apps && !page_dark && windows[front].shown) {
         Window &w = windows[front];
         dark = (w.from_icon ? smooth((w.w.value - w.origin.w) / fmaxf(W - w.origin.w, 1), .6f, .95f) : 1) * (1 - overview.value);
     }
@@ -905,7 +967,6 @@ static void draw_bars(float seen)
     State was = now;
     now.alpha *= seen;
     now.live = seen > .5f && !locked;
-    float typing = clamp01((H - keyboard_top()) / 200);
     char t[24];
     float y = safe_top > 50 ? safe_top * .60f : safe_top * .5f, side = W > 360 ? 34 : 18, x = W - side + 4;
     time_text(t, tell_time());
@@ -918,26 +979,13 @@ static void draw_bars(float seen)
     if (phone.battery >= 0) { snprintf(t, sizeof t, "%d", phone.battery); x -= text(Bold, 12.5f, x, y + 4.5f, c, t, Right) + 5; }
     symbol(phone.wifi ? sym_wifi : phone.cell ? sym_cell : sym_nowifi, { x - 9, y }, 18, c);
 
-    /* In an app, the buttons stand in a piece of glass over whatever the app shows there. */
-    float in = 0;
-    if (mode == in_app && windows[front].shown) { Window &v = windows[front]; in = (v.from_icon ? smooth((v.w.value - v.origin.w) / fmaxf(W - v.origin.w, 1), .82f, .99f) : 1) * (1 - overview.value) * (1 - smooth(panel.value, 0, .3f)) * (1 - typing); }
-    if (in > .01f) {
-        float bw = fminf(W - 72, 300);
-        behind({ 0, nav_top - 40, W, H - nav_top + 40 });
-        Lens g;
-        g.radius = 25;
-        g.tint = dark_apps ? hex(0x3a4048, .42f) : hex(0xffffff, .38f);
-        g.shadow = dark_apps ? .9f : .40f;
-        g.opacity = in;
-        lens({ (W - bw) / 2, nav_top + 1, bw, 50 }, g);
-    }
     now.alpha *= smooth(opened.value, .3f, .8f) * (1 - smooth(panel.value, .2f, .8f) * .35f);
     static const Symbol keys[3] = { sym_back, sym_home, sym_recents };
-    float wide = lerp(fminf(W, 440), fminf(W - 72, 300) + 24, in), w = wide / 3, left = (W - wide) / 2;
+    float wide = fminf(W, 440), w = wide / 3, left = (W - wide) / 2;
     for (int n = 0; n < 3; n++) {
         uint32_t id = 200 + (uint32_t)n;
         float k = pressed(id), cx = left + w * ((float)(choice.back_right ? 2 - n : n) + .5f), cy = nav_top + 26;
-        if (k > .01f) glow({ cx, cy }, 30 + 26 * clamp01(k), with(mix(c, sun(), dark < .5f ? .6f : 0), .55f * clamp01(k)));
+        if (k > .01f) glow({ cx, cy }, 26 + 18 * clamp01(k), with(mix(c, sun(), dark < .5f ? .6f : 0), .26f * clamp01(k)));
         symbol(keys[n], { cx, cy }, 23 * (1 - .20f * k), c);
         if (button(id, { cx - w / 2, nav_top, w, H - nav_top })) {
             buzz("light");
@@ -1007,6 +1055,7 @@ static bool draw_boot()
 /* ---- */
 
 static void demo();
+void clock_tick();
 
 int main()
 {
@@ -1015,7 +1064,7 @@ int main()
     int w = 0, h = 0;
     float scale = 3;
     for (int i = 0; i < 100; i++) {
-        if (device("screen", t, sizeof t) && sscanf(t, "%d %d %f %f %f %f", &w, &h, &scale, &safe_top, &safe_bottom, &corner) == 6 && w > 0) break;
+        if (device("screen", t, sizeof t) && sscanf(t, "%d %d %f %f %f %f", &w, &h, &scale, &phone_top, &phone_bottom, &phone_corner) == 6 && w > 0) break;
         usleep(100000);
     }
     if (!w) { say("there is no screen"); return 1; }
@@ -1030,8 +1079,7 @@ int main()
     EGLContext context = eglCreateContext(d, config, EGL_NO_CONTEXT, three);
     if (!surface || !context || !eglMakeCurrent(d, surface, surface, context)) { say("the screen did not open: %#x", eglGetError()); return 1; }
     if (!gfx_open(w, h, scale, PLACES "/system/etc/harbor/letters")) { say("could not get ready to draw"); return 1; }
-    if (safe_top < 24) safe_top = 24;
-    nav_top = H - (safe_bottom > 0 ? safe_bottom * .5f + 22 : 26) - 26;
+    phone_scale = scale;
     if (char *order = whole_file(PLACES "/system/etc/harbor/emoji", nullptr, 8192)) {
         Pixels p = read_picture_file(PLACES "/system/etc/harbor/emoji.png", 4096);
         if (!p.data || !load_emoji(order, p.data, p.w, p.h)) say("the emoji could not be read");
@@ -1041,9 +1089,9 @@ int main()
     if (Pixels p = read_picture_file(HOMES "wallpaper.jpg", 2048); p.data) { photo_wallpaper(image_make(p.data, p.w, p.h)); free(p.data); }
     touch_open(scale);
     load_choices();
+    set_size();
     look_at_phone();
     find_services();
-    arrange();
     light_now = light_for(choice.light);
     light_from = light_to = palettes[light_now];
     light.photo = light_now == wall_photo;
@@ -1066,6 +1114,7 @@ int main()
         if (clock_now - slow > 2) { slow = clock_now; look_at_phone(); follow_choices(); }
         if (clock_now - medium > (booting ? .2 : 2)) { medium = clock_now; find_services(); }
         demo();
+        clock_tick();
 
         bool busy = touch.down || touch.ended || booting || keep_moving;
         keep_moving = false;
@@ -1075,9 +1124,11 @@ int main()
             float v = finger.level == 104 || finger.level == 0x1000u + 36 * 16 ? phone.brightness : phone.volume;
             finger.level_from = finger.level_now = v;
         }
-        busy |= away.step(dt) | overview.step(dt) | scroll_cards.step(dt) | panel.step(dt) | turn.step(dt) | opened.step(dt) | asks.moving() | shakes.moving() | holding.moving();
+        Spring *const all[] = { &away, &overview, &scroll_cards, &panel, &turn, &opened, &back_pull, &back_y };
+        for (Spring *q : all) busy |= q->step(dt);
+        busy |= asks.moving() || shakes.moving() || holding.moving();
         for (auto &v : windows) if (v.shown) busy |= v.step();
-        for (auto &p : presses) if (p.id) busy |= p.at.step(dt) | p.x.step(dt) | p.y.step(dt);
+        for (auto &p : presses) if (p.id) { busy |= p.at.step(dt); busy |= p.x.step(dt); busy |= p.y.step(dt); }
         for (Hot &z : hots[!drawing]) { if (&z - hots[!drawing] >= nhots[!drawing]) break; if (z.kind == hot_scroll) busy |= scroll_step(*(Scroll *)z.what); }
 
         /* How the light falls now. */
@@ -1097,6 +1148,7 @@ int main()
         if (locked || opened.value < 1) light.mist = fmaxf(light.mist, .92f * clamp01(asks.value));
 
         nhots[drawing] = 0;
+        page_dark = false;
         gfx_begin();
         float shown = booting ? smooth(hole.value, .45f, 1) : 1;
         if (booting) booting = draw_boot();
@@ -1112,9 +1164,10 @@ int main()
             now.live = !locked && panel.value < .05f;
             busy |= keyboard_draw();
             now = was;
+            draw_back();
             draw_panel();
             draw_bars(shown);
-            on_light = mode == in_app && !dark_apps && away.value > .7f && panel.value < .4f;
+            on_light = mode == in_app && !dark_apps && !page_dark && away.value > .7f && panel.value < .4f;
             now.live = false;
             keep_moving |= sparks_draw();
         }
@@ -1158,7 +1211,7 @@ static void demo()
         if (at(9, 17.2f)) go_home();
         return;
     }
-    if (!strncmp(what, "panel", 5)) { if (at(2, 6)) { if (what[5]) open_app(app_settings); } if (at(3, 7)) panel.aim(1); return; }
+    if (!strncmp(what, "panel", 5)) { if (at(2, 6)) { if (what[5]) open_app(app_settings); } if (at(3, 7)) panel.aim(1, .46f, .68f); return; }
     if (at(2, 6.2f)) {
         if (!strncmp(what, "page", 4)) { settings_open(atoi(what + 4)); open_app(app_settings); }
         else if (!strncmp(what, "app", 3)) open_app(atoi(what + 3) % apps);

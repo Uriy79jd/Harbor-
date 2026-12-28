@@ -1,5 +1,5 @@
 /* The keyboard: letters, numbers, emoji, and words it guesses, corrects and learns. */
-#include "ui.h"
+#include "apps.h"
 #include <ctype.h>
 #include <stdlib.h>
 #include <strings.h>
@@ -491,6 +491,8 @@ bool keyboard_draw()
     touch_many = up.target > .5f;
     save_learned();
     if (up.value < .002f || !field) return up.moving();
+    struct Kept { Theme t; ~Kept() { theme = t; } } kept = { theme };
+    if (page_dark) theme = theme_for(true);
     static const Look lights = { hex(0xd3d7de), hex(0xffffff), hex(0xb6bcc8), hex(0x14181e), hex(0x4a5160) }, darks = { hex(0x1f2023), hex(0x46484d), hex(0x34363b), hex(0xffffff), hex(0xa8acb4) };
     const Look &l = theme.dark ? darks : lights;
     State was = now;

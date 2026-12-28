@@ -1,17 +1,18 @@
 /* Settings and the System log. */
-#include "ui.h"
+#include "apps.h"
 #include <stdlib.h>
 
-void page_top(const Page &p, const char *title, bool back);
-
-enum { page_main, page_network, page_display, page_sound, page_motion, page_battery, page_storage, page_system, page_about, pages };
-static const char *const names[pages] = { "Settings", "Network", "Display and light", "Sound and touch", "Animations and keys", "Battery", "Storage and memory", "OpenHarmony", "About phone" };
-static const Symbol signs[pages] = { sym_wheel, sym_wifi, sym_sun, sym_sound, sym_windows, sym_battery, sym_storage, sym_chip, sym_info };
-static const uint32_t colors[pages] = { 0, 0x1b7cf2, 0xf79a1c, 0xe8478b, 0x7a5af0, 0x2fb457, 0x11a3b5, 0x3b4a6b, 0x7d8896 };
-static const char *const lights[5] = { "Dawn", "Midday", "Dusk", "Night", "Clock" };
+enum { page_main, page_network, page_display, page_sound, page_motion, page_battery, page_storage, page_system, page_about, page_lock, page_keyboard, pages };
+static const char *const names[pages] = { "Settings", "Network", "Display and wallpaper", "Sound and touch", "Animations and keys", "Battery", "Storage and memory", "OpenHarmony", "About phone", "Lock screen and passcode", "Keyboard" };
+static const Symbol signs[pages] = { sym_gear, sym_wifi, sym_sun, sym_sound, sym_windows, sym_battery, sym_storage, sym_chip, sym_info, sym_lock, sym_pencil };
+static const uint32_t colors[pages] = { 0, 0x1b7cf2, 0xf79a1c, 0xe8478b, 0x7a5af0, 0x2fb457, 0x11a3b5, 0x3b4a6b, 0x7d8896, 0x1f9d8a, 0x5b6472 };
+static const char *const lights[wallpapers] = { "Dawn", "Tide", "Ember", "Night", "Automatic", "Iris", "Fern", "Photo" };
 static int open_page, shown_page;
 static Spring slide(0, .42f, .90f, .0008f);
 static Scroll scrolls[pages];
+static char new_code[8], first_code[8];
+static bool setting_code;
+static Spring code_shake(0, .3f, .18f);
 #define ID(n) (0x1000u + (uint32_t)(n) * 16)
 
 void settings_open(int page) { open_page = page; if (page) shown_page = page; slide.snap(page ? 1 : 0); }
@@ -19,6 +20,7 @@ void settings_open(int page) { open_page = page; if (page) shown_page = page; sl
 bool settings_back()
 {
     if (!open_page) return false;
+    if (setting_code) { setting_code = false; return true; }
     open_page = 0;
     slide.aim(0, .40f * pace, .92f);
     return true;
@@ -43,10 +45,14 @@ static void phone_card(Page &p)
     c.height = .078f;                                   /* the sun stands low behind the glass, whatever the time */
     float sea = H * .615f;
     Rect part = { 0, sea - 108, W, 168 };
+    bool sea_was = light.sea;
+    light.sea = true;
     scene_in(q, 26, c, part, 1);
+    light.sea = sea_was;
     float ph = q.h * .76f, pw = ph * .475f, px = q.x + q.w - pw - 34, py = q.y + (q.h - ph) / 2, map = W / q.w / now.s;
     Light was = light;
     light.palette = c;
+    light.sea = true;
     light.zoom = 1;
     light.mist = light.shade = light.drop = 0;
     light.strength = choice.effects ? 1 : .3f;
@@ -81,18 +87,18 @@ static void main_page()
 {
     Page p = page_begin(ID(0), scrolls[0], names[0], false, 0);
     phone_card(p);
-    static const int groups[3][4] = { { page_network, page_display, page_sound, 0 }, { page_motion, page_battery, page_storage, 0 }, { page_system, page_about, 0, 0 } };
+    static const int groups[3][5] = { { page_network, page_display, page_sound, page_lock, 0 }, { page_keyboard, page_motion, page_battery, page_storage, 0 }, { page_system, page_about, 0, 0, 0 } };
     static const char *const speeds[3] = { "Relaxed", "Standard", "Quick" };
     char count[32];
     snprintf(count, sizeof count, "%d services", nservices);
     for (const auto &group : groups) {
         int n = 0;
         while (n < 4 && group[n]) n++;
-        card_begin(p, 58 * (float)n);
+        card_begin(p, 54 * (float)n);
         for (int i = 0; i < n; i++) {
             int g = group[i];
             const char *v = g == page_network ? link_name() : g == page_display ? lights[choice.light] : g == page_sound ? percent(phone.volume) : g == page_motion ? speeds[choice.speed]
-                : g == page_battery ? battery_text() : g == page_system ? count : nullptr;
+                : g == page_battery ? battery_text() : g == page_system ? count : g == page_lock ? choice.pass[0] ? "On" : "No passcode" : nullptr;
             if (row(p, ID(8 + g), signs[g], hex(colors[g]), names[g], v, !i)) go(g);
         }
         card_end(p);
@@ -105,30 +111,50 @@ static void heading(Page &p, const char *s) { text(Bold, 16, p.x + 18, p.y + 31,
 
 static void display_page(Page &p)
 {
-    float w = (p.wide - 32 - 4 * 8) / 5, h = w * 2;
-    card_begin(p, 46 + h + 40);
-    heading(p, "Light");
-    for (int i = 0; i < 5; i++) {
-        int c = i == 0 ? 4 : i - 1;                     /* the clock first */
-        Rect r = { p.x + 16 + (w + 8) * (float)i, p.y, w, h };
-        uint32_t id = ID(30 + i);
-        float k = pressed(id);
-        Rect q = r.scaled(1 - .05f * k);
-        scene_in(q, 13, palettes[light_for(c)], { 0, 0, W, W * 2 }, 1);
-        if (choice.light == c) ring(q.inset(-3.5f), 16.5f, 2, theme.accent);
-        shine(id, q, 13, hex(0xffffff));
-        if (c == 4) symbol(sym_clock, { q.mx(), q.my() - 8 }, 26, hex(0xffffff));
-        text(Medium, 12.5f, r.mx(), r.y + h + 21, theme.text, lights[c], Center);
-        if (button(id, { r.x, r.y, r.w, r.h + 28 }) && choice.light != c) { choice.light = c; choices_changed(); buzz("light"); }
+    static const int shown[8] = { 4, 0, 1, 2, 3, 5, 6, 7 };
+    float w = (p.wide - 32 - 3 * 10) / 4, h = w * 1.9f, row_h = h + 32;
+    card_begin(p, 46 + row_h * 2 + 4);
+    heading(p, "Wallpaper");
+    for (int i = 0; i < 8; i++) {
+        int c = shown[i];
+        Rect r = { p.x + 16 + (w + 10) * (float)(i % 4), p.y + row_h * (float)(i / 4), w, h };
+        if (r.y > H || r.y + r.h < 0) continue;
+        uint32_t id = ID(30) + (uint32_t)i;
+        Rect q = r.scaled(1 - .04f * pressed(id));
+        float photo = light.photo;
+        light.photo = c == wall_photo;
+        scene_in(q, 16, palettes[light_for(c)], { 0, 0, W, W * 1.9f }, 1);
+        light.photo = photo;
+        if (choice.light == c) ring(q.inset(-3.5f), 19.5f, 2.2f, theme.accent);
+        shine(id, q, 16, hex(0xffffff));
+        if (c == wall_clock) symbol(sym_clock, { q.mx(), q.my() }, 26, hex(0xffffff));
+        if (c == wall_photo) symbol(sym_picture, { q.mx(), q.my() }, 26, hex(0xffffff));
+        text(choice.light == c ? Bold : Regular, 12.5f, r.mx(), r.y + h + 19, theme.text, lights[c], Center);
+        if (button(id, r)) {
+            buzz("light");
+            char t[4];
+            if (c == wall_photo && !read_file(HOMES "wallpaper.jpg", t, sizeof t)) open_app(app_gallery);
+            else if (choice.light != c) { choice.light = c; choices_changed(); }
+        }
     }
-    p.y += h + 40;
+    p.y += row_h * 2 + 4;
     card_end(p);
-    note(p, choice.light == 4 ? "The sun follows your clock: dawn from 5, midday from 9, dusk from 17, night from 21." : "The sun stays there until you choose another time.");
+    note(p, "Automatic follows your clock: dawn from 5, tide from 9, ember from 17, night from 21. To use a photo, open it in Gallery.");
     card_begin(p, 46 + 46 + 18);
     heading(p, "Brightness");
     page_level(p, ID(36), sym_sun, "brightness", phone.brightness);
     p.y += 18;
     card_end(p);
+    card_begin(p, 46 + 46 + 18);
+    heading(p, "Size of everything");
+    static const char *const sizes[3] = { "Small", "Standard", "Large" };
+    int size = choices({ p.x + 16, p.y, p.wide - 32, 44 }, ID(120), sizes, 3, choice.size);
+    p.y += 64;
+    card_end(p);
+    static double size_at;
+    static int size_next;
+    if (size != choice.size && !size_at) { size_next = size; size_at = clock_now + .02; }
+    if (size_at && clock_now > size_at) { size_at = 0; choice.size = size_next; choices_changed(); }
     card_begin(p, 46 + 46 + 18);
     heading(p, "Apps");
     static const char *const looks[3] = { "Automatic", "Light", "Dark" };
@@ -138,11 +164,11 @@ static void display_page(Page &p)
     p.y += 64;
     card_end(p);
     card_begin(p, 56 * 3);
-    bool a = toggle(p, ID(40), "Light effects", choice.effects, true), b = toggle(p, ID(41), "Light moves with the phone", choice.tilt, false),
+    bool a = toggle(p, ID(40), "Light effects", choice.effects, true), b = toggle(p, ID(41), "Wallpaper moves with the phone", choice.tilt, false),
          c = toggle(p, ID(42), "Keep the screen on", choice.awake, false);
     if (a || b || c) choices_changed();
     card_end(p);
-    note(p, "Light effects bend what is behind the glass at its edges, and send ripples over the water.");
+    note(p, "Light effects bend what is behind the glass, and let sparks follow your finger.");
 }
 
 static void motion_page(Page &p)
@@ -182,6 +208,65 @@ static void sound_page(Page &p)
     card_begin(p, 56);
     if (toggle(p, ID(51), "Vibrate when I press buttons", choice.buzz, true)) choices_changed();
     card_end(p);
+}
+
+static void lock_page(Page &p)
+{
+    card_begin(p, 56);
+    bool on = choice.pass[0];
+    if (toggle(p, ID(80), "Passcode", on, true)) {
+        if (on) { setting_code = true; new_code[0] = first_code[0] = 0; } else pass_set(nullptr);
+    }
+    card_end(p);
+    if (choice.pass[0]) {
+        if (wide_button(p, ID(81), "Change passcode", false)) { setting_code = true; new_code[0] = first_code[0] = 0; }
+    }
+    if (wide_button(p, ID(82), "Lock now", true)) lock_now();
+    note(p, "Hold a finger on the lock screen to open Harbor OS. With a passcode, it asks for six digits, also when you come back from iOS. The passcode only locks Harbor OS, not your iPhone.");
+}
+
+/* Twice the same six digits. */
+static void draw_new_code()
+{
+    static const char *more;
+    static double more_at;
+    box({ 0, 0, W, H }, 0, theme.page);
+    hot(ID(83), { 0, 0, W, H }, hot_wall);
+    code_shake.step(dt);
+    if (code_shake.moving()) keep_moving = true;
+    int n = (int)strlen(new_code), hit = pass_pad(ID(84), H * .5f - 285, first_code[0] ? "Enter it again" : "Choose a passcode", clock_now - more_at < 4 ? more : first_code[0] ? "To be sure" : "Six digits you will remember", n, code_shake.value, "Cancel", true);
+    if (hit == 11) setting_code = false;
+    else if (hit == 10) { if (n) new_code[n - 1] = 0; }
+    else if (hit >= 0 && n < 6) {
+        new_code[n] = (char)('0' + hit);
+        new_code[++n] = 0;
+        if (n == 6) {
+            if (!first_code[0]) strcpy(first_code, new_code);
+            else if (!strcmp(first_code, new_code)) { pass_set(new_code); setting_code = false; buzz("soft"); burst(press_at, 26, 260); }
+            else { first_code[0] = 0; more = "They were not the same. Start again."; more_at = clock_now; code_shake.value = 1; code_shake.target = 0; code_shake.speed = 900; buzz("soft"); }
+            new_code[0] = 0;
+        }
+    }
+}
+
+static char try_text[200];
+static Field try_field = { try_text, sizeof try_text, 0, 0 };
+static bool trying;
+static void keyboard_page(Page &p)
+{
+    card_begin(p, 56);
+    if (toggle(p, ID(90), "Correct words as I type", choice.correct, true)) choices_changed();
+    card_end(p);
+    Rect r = { p.x, p.y, p.wide, 54 };
+    card_begin(p, 54);
+    bool tapped;
+    field_line(try_field, ID(91), { r.x + 18, r.y, r.w - 36, r.h }, "Try it here", trying, tapped);
+    if (tapped) { trying = true; keyboard_show(); }
+    if (trying && open_page == page_keyboard) { keyboard_for(&try_field, type_line, "done"); if (keyboard_entered()) trying = false; }
+    p.y += 54;
+    card_end(p);
+    if (wide_button(p, ID(92), "Forget learned words", false)) { keyboard_forget(); remove(HOMES "learned"); remove(HOMES "emoji"); buzz("soft"); }
+    note(p, "The keyboard learns the words you write and offers them. What it learns stays on this phone. A word it corrected comes back when you press delete.");
 }
 
 static void network_page(Page &p)
@@ -275,8 +360,11 @@ static void about_page(Page &p)
     note(p, "Harbor OS runs on OpenHarmony, the open-source system. It is not made by Huawei or Apple.");
 }
 
-void settings_draw(float bottom)
+void settings_closed() { settings_open(0); setting_code = trying = false; }
+
+void settings_draw()
 {
+    const float bottom = 0;
     slide.step(dt);
     float t = slide.value;
     State was = now;
@@ -302,12 +390,15 @@ void settings_draw(float bottom)
         case page_storage: storage_page(p); break;
         case page_system: system_page(p); break;
         case page_about: about_page(p); break;
+        case page_lock: lock_page(p); break;
+        case page_keyboard: keyboard_page(p); break;
         }
         page_end(p);
         page_top(p, names[shown_page], true);
         if (page_back(p)) settings_back();
         now = was;
     }
+    if (setting_code) draw_new_code();
 }
 
 /* ---- the System log ---- */
@@ -315,12 +406,10 @@ void settings_draw(float bottom)
 static Scroll log_scroll;
 static char *log_text;
 static double log_read = -10, copied = -10;
-#ifndef PLACES
-#define PLACES ""
-#endif
 
-void log_draw(float bottom)
+void log_draw()
 {
+    const float bottom = 0;
     if (clock_now - log_read > 1) {
         if (!log_text) log_text = (char *)malloc(200000);
         if (log_text && !read_file(PLACES "/data/log/harbor/boot.txt", log_text, 200000)) snprintf(log_text, 100, "Nothing has been written down yet.");
@@ -363,3 +452,25 @@ void log_draw(float bottom)
     page_end(p);
     page_top(p, "System log", false);
 }
+
+/* ---- all of them ---- */
+
+void gallery_draw(); bool gallery_back(); void gallery_closed();
+void browser_draw(); bool browser_back(); void browser_closed();
+void notes_draw(); bool notes_back(); void notes_closed();
+void calculator_draw(); void clock_draw(); void calendar_draw(); bool calendar_back();
+void files_draw(); bool files_back(); void files_closed();
+void terminal_draw(); void terminal_closed();
+
+const App app[apps] = {
+    { "Settings", hex(0x5d6878), settings_draw, settings_back, settings_closed },
+    { "Gallery", hex(0xc0609a), gallery_draw, gallery_back, gallery_closed },
+    { "Browser", hex(0x1a72ee), browser_draw, browser_back, browser_closed },
+    { "Notes", hex(0xf5b417), notes_draw, notes_back, notes_closed },
+    { "Calculator", hex(0xd8dde4), calculator_draw, nullptr, nullptr },
+    { "Clock", hex(0x23282f), clock_draw, nullptr, nullptr },
+    { "Calendar", hex(0xffffff), calendar_draw, calendar_back, nullptr },
+    { "Files", hex(0x2b86f0), files_draw, files_back, files_closed },
+    { "Terminal", hex(0x14181d), terminal_draw, nullptr, terminal_closed },
+    { "System log", hex(0x05999b), log_draw, nullptr, nullptr },
+};

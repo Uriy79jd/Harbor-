@@ -69,7 +69,7 @@ static const char *const lens_fragment =
     "  vec2 e = vec2(.75, 0.), n = vec2(box(local + e.xy, b, r) - box(local - e.xy, b, r), box(local + e.yx, b, r) - box(local - e.yx, b, r)); n = n / (length(n) + 1e-4);\n"
     "  float small = min(b.x, b.y); vec2 g = lens(d, min(small * .92, 26.), min(small * .85, 30.)) * SHAPE.z; float blur = SHAPE.y * mix(.25, 1., clamp(-d / 16., 0., 1.));\n"
     "  vec2 q = at - n * g.x - local * .05 * SHAPE.z, s = n * g.x * .08; vec3 c = vec3(seen(q - s, blur).x, seen(q, blur).y, seen(q + s, blur).z);\n"
-    "  c = mix(c, TINT.rgb, TINT.a); c = shining(c, d, n, at, vec2(SCREEN.x * .7, -60.), SHAPE.z, 1.); c += vec3(GLOW) * (.06 + .26 * exp(-dot(local / b, local / b) * 1.6));\n"
+    "  c = mix(c, TINT.rgb, TINT.a); c = shining(c, d, n, at, vec2(SCREEN.x * .7, -60.), SHAPE.z, 1.); c += vec3(GLOW) * (.03 + .11 * exp(-dot(local / b, local / b) * 1.6));\n"
     "  float a = 1. - smoothstep(-.5, .5, d); o = vec4(clamp(c, 0., 1.) * a * LOOK.w, mix(under, 1., a) * LOOK.w) * inside(at); }\n";
 static const char *const item_vertex =
     "layout(location=0) in vec4 rect; layout(location=1) in vec4 extra; layout(location=2) in vec4 c0; layout(location=3) in vec4 c1; layout(location=4) in vec4 clip; layout(location=5) in vec4 what;\n"
@@ -103,6 +103,14 @@ static const char *const digits_fragment =
     "  vec3 c = vec3(scene((q - s) / wide, soft).x, scene(q / wide, soft).y, scene((q + s) / wide, soft).z);\n"
     "  c = mix(c, vec3(1.), .46 + .10 * smoothstep(0., -7., d)); c = shining(c, d, n, at, sunPlace(SCREEN.y / SCREEN.x) * wide, SHAPE.y * 1.15, 1.);\n"
     "  float a = clamp(.5 - d * SCALE, 0., 1.), under = exp(-max(d, 0.) / 2.6) * .16; o = vec4(clamp(c, 0., 1.) * a, mix(under, 1., a)) * SHAPE.w * inside(at); }\n";
+static const char *const blur_fragment =
+    "uniform sampler2D LETTERS; uniform vec4 PART; in vec2 at; out vec4 o;\n"          /* the step between two samples; the part that is used */
+    "void main() { vec2 u = at / PART.zw; vec3 c = vec3(0.); float all = 0.; for (int i = -7; i <= 7; i++) { float w = exp(-float(i * i) / 22.); c += texture(LETTERS, clamp(u + PART.xy * float(i), vec2(.002), vec2(.998))).rgb * w; all += w; } o = vec4(c / all, 1.); }\n";
+static const char *const soft_fragment =
+    "uniform sampler2D LETTERS; uniform vec4 TINT, SHAPE; in vec2 at; out vec4 o; uniform vec4 PART;\n"
+    "float grain(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }\n"
+    "void main() { vec3 c = texture(LETTERS, vec2(at.x / PART.z, 1. - at.y / PART.w)).rgb; float g = dot(c, vec3(.3, .59, .11)); c = clamp(mix(vec3(g), c, SHAPE.x), 0., 1.); c = mix(c, TINT.rgb, TINT.a);\n"
+    "  c += (grain(gl_FragCoord.xy) - .5) / 160.; o = vec4(c, 1.) * SHAPE.w; }\n";
 static const char *const image_fragment =
     "uniform sampler2D LETTERS; uniform vec4 PANE, PART, SHAPE;\n"
     "void main() { vec2 u = (at - PANE.xy) / PANE.zw; vec4 c = texture(LETTERS, PART.xy + u * PART.zw); float a = c.a * SHAPE.w * inside(at) * clamp(.5 - box(at - PANE.xy - PANE.zw * .5, PANE.zw * .5, SHAPE.x) * SCALE, 0., 1.); o = vec4(c.rgb * a, a); }\n";
@@ -111,7 +119,9 @@ struct Program {
     GLuint id;
     GLint screen, look, more, sun, deep, r, top, mid, low, rect, size, frame, frame_r, scale, part, hole, hole_r, pane, shape, tint, glow, letters, area, behind, wall, photo, letters_size;
 };
-static Program sky, pane, items, through, digits, images;
+static Program sky, pane, items, through, digits, images, blurs, softs;
+static GLuint small_picture[2], small_frame[2];
+static const int small_w = 192, small_h = 416;
 static GLuint picture, picture_frame;       /* what is behind the glass */
 static Rect picture_area;
 static float picture_scale = 1.5f;          /* its pixels per point */
@@ -155,8 +165,8 @@ static Letter *letters;
 static Pair *pairs;
 static uint32_t nletters, npairs;
 static int atlas_w, atlas_h;
-static int16_t quick[6][256];               /* where a face's letters are */
-static const float ems[6] = { 48, 48, 48, 128, 64, 176 };
+static int16_t quick[7][256];               /* where a face's letters are */
+static const float ems[7] = { 48, 48, 48, 128, 64, 176, 40 };
 
 static const Letter *letter(uint32_t face, uint32_t code)
 {
@@ -224,6 +234,8 @@ bool gfx_open(int w, int h, float scale, const char *path)
     const char *t[] = { head, uniforms, core, frame, lens_fragment };
     const char *iv[] = { head, item_vertex }, *i[] = { head, item_fragment };
     const char *dg[] = { head, uniforms, core, frame, digits_fragment }, *im[] = { head, uniforms, core, frame, image_fragment };
+    const char *bl[] = { head, blur_fragment }, *so[] = { head, soft_fragment };
+    if (!link(blurs, v, 2, bl, 2) || !link(softs, v, 2, so, 2)) return false;
     if (!link(digits, v, 2, dg, 5) || !link(images, v, 2, im, 5)) return false;
     if (!link(sky, v, 2, s, 5) || !link(pane, v, 2, g, 5) || !link(items, iv, 2, i, 2) || !link(through, v, 2, t, 5)) return false;
     glGenTextures(1, &picture);
@@ -236,6 +248,19 @@ bool gfx_open(int w, int h, float scale, const char *path)
     glGenFramebuffers(1, &picture_frame);
     glBindFramebuffer(GL_FRAMEBUFFER, picture_frame);
     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, picture, 0);
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glGenTextures(2, small_picture);
+    glGenFramebuffers(2, small_frame);
+    for (int k = 0; k < 2; k++) {
+        glBindTexture(GL_TEXTURE_2D, small_picture[k]);
+        glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, small_w, small_h);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        glBindFramebuffer(GL_FRAMEBUFFER, small_frame[k]);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, small_picture[k], 0);
+    }
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
     glGenVertexArrays(1, &nothing);
     glGenVertexArrays(1, &many);
@@ -276,6 +301,8 @@ static void flush()
     glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4, nlist);
     nlist = 0;
 }
+
+void gfx_scale(float scale) { PX = scale; W = full_w / scale; H = full_h / scale; }
 
 void gfx_begin()
 {
@@ -403,15 +430,50 @@ void lens(Rect r0, const Lens &g)
 
 void backdrop(float blur, Color tint, float opacity)
 {
+    /* What is there, made small through the picture's own smaller copies, then blurred sideways and upright, three times over. */
     behind({ 0, 0, W, H });
-    Lens g;
-    g.radius = 0;
-    g.blur = blur;
-    g.tint = tint;
-    g.strength = 0;
-    g.shadow = 0;
-    g.opacity = opacity;
-    lens({ -90, -90, W + 180, H + 180 }, g);
+    float o = opacity * now.alpha;
+    if (o < .004f) return;
+    glDisable(GL_BLEND);
+    glViewport(0, 0, small_w, small_h);
+    glBindVertexArray(nothing);
+    glUseProgram(images.id);                            /* first copy: the picture as it is, small */
+    glUniform1i(images.letters, 0);
+    glUniform2f(images.size, W, H);
+    glUniform4f(images.frame, -50, -50, W + 100, H + 100);
+    glUniform1f(images.frame_r, 0);
+    glUniform1f(images.scale, 1);
+    glUniform4f(images.pane, 0, 0, W, H);
+    float u = W * picture_scale / 1024, v = H * picture_scale / 1024;
+    glUniform4f(images.part, 0, v, u, -v);
+    glUniform4f(images.shape, 0, 0, 0, 1);
+    glUniform4f(images.rect, 0, 0, W, H);
+    glBindFramebuffer(GL_FRAMEBUFFER, small_frame[0]);
+    glBindTexture(GL_TEXTURE_2D, picture);
+    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+    glUseProgram(blurs.id);
+    glUniform1i(blurs.letters, 0);
+    glUniform2f(blurs.size, W, H);
+    glUniform4f(blurs.rect, 0, H, W, 0);
+    for (int k = 0; k < 6; k++) {
+        float reach = blur / 7 * (k < 2 ? .55f : k < 4 ? .85f : 1.15f);         /* points from one sample to the next */
+        glUniform4f(blurs.part, k & 1 ? 0 : reach / W, k & 1 ? reach / H : 0, W, H);
+        glBindFramebuffer(GL_FRAMEBUFFER, small_frame[!(k & 1)]);
+        glBindTexture(GL_TEXTURE_2D, small_picture[k & 1]);
+        glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+    }
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glViewport(0, 0, (GLsizei)full_w, (GLsizei)full_h);
+    glEnable(GL_BLEND);
+    glUseProgram(softs.id);
+    glUniform1i(softs.letters, 0);
+    glUniform2f(softs.size, W, H);
+    glUniform4f(softs.rect, 0, 0, W, H);
+    glUniform4f(softs.part, 0, 0, W, H);
+    glUniform4f(softs.tint, tint.r, tint.g, tint.b, tint.a);
+    glUniform4f(softs.shape, 1.45f, 0, 0, o);
+    glBindTexture(GL_TEXTURE_2D, small_picture[0]);
+    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
 }
 
 void glass_text(float size, float x, float base, const char *s, float strength, float opacity)

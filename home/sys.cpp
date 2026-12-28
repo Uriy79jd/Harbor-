@@ -278,6 +278,7 @@ void load_choices()
         *eq = 0;
         int v = atoi(eq + 1);
         if (!strcmp(l, "pass")) snprintf(choice.pass, sizeof choice.pass, "%s", eq + 1);
+        else if (!strcmp(l, "size") && v >= 0 && v <= 2) choice.size = v;
         else if (!strcmp(l, "correct")) choice.correct = v;
         else if (!strcmp(l, "light") && v >= 0 && v <= 7) choice.light = v;
         else if (!strcmp(l, "look") && v >= 0 && v <= 2) choice.look = v;
@@ -295,8 +296,8 @@ void save_choices()
     mkdir(PLACES "/data/harbor", 0700);
     FILE *f = fopen(CHOICES, "w");
     if (!f) return;
-    fprintf(f, "light=%d\nlook=%d\nspeed=%d\neffects=%d\ntilt=%d\nbuzz=%d\nback_right=%d\nawake=%d\npass=%s\ncorrect=%d\n", choice.light, choice.look, choice.speed, choice.effects, choice.tilt,
-            choice.buzz, choice.back_right, choice.awake, choice.pass, choice.correct);
+    fprintf(f, "light=%d\nlook=%d\nspeed=%d\neffects=%d\ntilt=%d\nbuzz=%d\nback_right=%d\nawake=%d\npass=%s\ncorrect=%d\nsize=%d\n", choice.light, choice.look, choice.speed, choice.effects, choice.tilt,
+            choice.buzz, choice.back_right, choice.awake, choice.pass, choice.correct, choice.size);
     fclose(f);
 }
 
@@ -316,6 +317,7 @@ bool touch_open(float scale)
     screen = open(PLACES "/dev/input/event0", O_RDONLY | O_CLOEXEC | O_NONBLOCK);
     return screen >= 0;
 }
+void touch_scale(float scale) { per_point = scale; }
 int touch_file() { return screen; }
 
 bool touch_read(Touch &t)

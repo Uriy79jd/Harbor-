@@ -30,7 +30,7 @@ struct Light {                              /* how the scene is lit and seen at 
 };
 extern Light light;
 
-enum Face { Regular, Medium, Bold, Large, Signs_, Huge };
+enum Face { Regular, Medium, Bold, Large, Signs_, Huge, Mono };
 enum Align { Left, Center, Right };
 
 struct State { float s, ox, oy, alpha; Rect clip; float clip_radius; bool live; };       /* live: what is drawn can be touched */
@@ -46,6 +46,7 @@ extern int emoji_groups[12], emoji_ngroups, emoji_count;
 uint32_t next(const char *&s);              /* the next character of a text */
 float width_to(Face f, float size, const char *s, const char *end);
 int lay_out(Face f, float size, float room, const char *s, int *starts, int cap);        /* where its lines begin */
+void gfx_scale(float scale);                 /* pixels per point */
 void gfx_begin();                           /* a black screen */
 void gfx_end();
 State enter(float x, float y, float scale); /* what follows is drawn there; put `now` back when done */
