@@ -98,6 +98,17 @@ static void on_fault(int sig, siginfo_t *si, void *ctx) {
     signal(sig, SIG_DFL);
 }
 
+bool k_try(void (*fn)(void *), void *arg) {
+    k_thread *t = k_self();
+    jmp_buf here, *old = t->bad_address;
+    if (_setjmp(here)) { t->bad_address = old; return false; }
+    t->bad_address = &here;
+    atomic_signal_fence(memory_order_seq_cst);
+    fn(arg);
+    atomic_signal_fence(memory_order_seq_cst);
+    t->bad_address = old;
+    return true;
+}
 bool k_copy(void *to, const void *from, uint64_t n) {
     k_thread *t = k_self();
     jmp_buf here, *old = t->bad_address;

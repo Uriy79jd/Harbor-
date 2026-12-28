@@ -61,10 +61,11 @@ static bool frozen(k_thread *t) { k_thread *f = atomic_load(&t->proc->freezer); 
 /* Stand still, with t->m held, while somebody has the process to itself. */
 static void stand(k_thread *t) {
     while (frozen(t)) {
+        if (!t->wants) { t->wants = true; k_share_poke(); }
         if (!t->asleep) { t->asleep = true; pthread_cond_broadcast(&t->c); }
         pthread_cond_wait(&t->c, &t->m);
     }
-    t->asleep = false;
+    t->asleep = t->wants = false;
 }
 
 int k_sleep(uint64_t deadline) {

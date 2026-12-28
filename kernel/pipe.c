@@ -70,6 +70,13 @@ static int64_t broken_pipe(bool quiet) {
     return -L_EPIPE;
 }
 
+/* For looking for faults: what programs tell the log service. */
+static void show_log(const char *d, size_t n) {
+    uint16_t kind; int32_t id[2]; memcpy(&kind, d + 2, 2), memcpy(id, d + 20, 8);
+    size_t tag = kind >> 10;
+    if (28 + tag <= n) k_say("log %c %d/%d %.*s: %.*s", "???DIWEF"[kind >> 7 & 7], id[0], id[1], (int)tag, d + 28, (int)(n - 28 - tag), d + 28 + tag);
+}
+
 static int64_t send(k_file *f, sock *s, sock *to, const struct iovec *v, uint64_t nv, k_file **files, int nfile, const int32_t *cred, bool wait, bool quiet) {
     size_t total = 0, done = 0;
     for (uint64_t i = 0; i < nv; i++) total += v[i].iov_len;
@@ -91,7 +98,8 @@ static int64_t send(k_file *f, sock *s, sock *to, const struct iovec *v, uint64_
         }
         if (r < 0) { free_message(m); break; }
         if (cred) memcpy(m->cred, cred, 12); else m->cred[0] = p->pid, m->cred[1] = (int32_t)p->euid, m->cred[2] = (int32_t)p->egid;
-        m->token[0] = t->own_token ? t->token : p->token, m->token[1] = t->first_token;
+        if (k_verbose && s->type == 2 && n > 28 && strstr(to->name + 2, "hilogInput")) show_log(m->data, n);
+        m->token[0] = t->token, m->token[1] = t->first_token;
         if (nfile) m->file = files, m->nfile = nfile, files = NULL, nfile = 0;
         if (s->name_n && s->type == 2) m->from = malloc((size_t)s->name_n), memcpy(m->from, s->name, (size_t)s->name_n), m->from_n = s->name_n;
         while ((r = push(to, m)) == -L_EAGAIN && wait) {

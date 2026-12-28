@@ -69,11 +69,13 @@ void *k_port_copy(uint64_t at, uint64_t len) {
     char *p = mmap(NULL, len, PROT_READ | PROT_WRITE, NEVER, -1, 0);
     if (p == MAP_FAILED) return NULL;
     static const char zero[4096];
-    for (uint64_t i = 0; i < len; i += 4096) if (memcmp((char *)at + i, zero, 4096)) memcpy(p + i, (char *)at + i, 4096);
+    char b[4096];                           /* a mapped file may end before its last page does */
+    for (uint64_t i = 0; i < len; i += 4096) if (k_copy(b, (char *)at + i, 4096) && memcmp(b, zero, 4096)) memcpy(p + i, b, 4096);
     return p;
 }
 void k_port_copy_back(void *copy, uint64_t at, uint64_t len) {
-    for (uint64_t i = 0; i < len; i += 4096) if (memcmp((char *)at + i, (char *)copy + i, 4096)) memcpy((char *)at + i, (char *)copy + i, 4096);
+    char b[4096];
+    for (uint64_t i = 0; i < len; i += 4096) if (k_copy(b, (char *)at + i, 4096) && memcmp(b, (char *)copy + i, 4096)) memcpy((char *)at + i, (char *)copy + i, 4096);
     munmap(copy, len);
 }
 uint64_t k_port_trim(uint64_t len) { return len; }

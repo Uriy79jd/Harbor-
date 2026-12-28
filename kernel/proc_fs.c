@@ -235,7 +235,7 @@ static bool process_text(FILE *f, k_process *p, k_thread *t, const char *r) {
     else if (is(r, "oom_score_adj")) fprintf(f, "%s\n", p->oom);
     else if (is(r, "oom_score") || is(r, "oom_adj") || is(r, "loginuid") || is(r, "sessionid") || is(r, "wchan") || is(r, "sched_group_id") || is(r, "sched_init_task_load") || is(r, "personality")) fprintf(f, "0");
     else if (is(r, "timerslack_ns")) fprintf(f, "50000\n");
-    else if (is(r, "tokenid")) fprintf(f, "%llu\n", (unsigned long long)p->token);
+    else if (is(r, "tokenid")) fprintf(f, "%llu\n", (unsigned long long)(p->threads ? p->threads->token : 0));
     else if (is(r, "attr/current")) fprintf(f, "u:r:init:s0");
     else if (!strncmp(r, "attr/", 5) || is(r, "environ") || is(r, "auxv") || is(r, "sched") || is(r, "clear_refs") || is(r, "sched_rtg_ctrl")) { }
     else if (is(r, "coredump_filter")) fprintf(f, "00000033\n");
@@ -280,6 +280,18 @@ static void note_stat(k_file *f, struct l_stat *s) { s->mode = 0100644, s->dev =
 static void note_close(k_file *f) { note_file *o = f->p; free(o->text), free(o); }
 static const k_ops note_ops = { .name = "proc", .read = note_read, .write = note_write, .seek = note_seek, .stat = note_stat, .close = note_close };
 
+/* A way back to how a process sees the file tree. */
+static void ns_stat(k_file *f, struct l_stat *s) { s->mode = 0100444, s->dev = 4, s->ino = (uint64_t)f->p >> 4; }
+static void ns_close(k_file *f) { if (f->p) k_names_put(f->p); }
+static const k_ops ns_ops = { .name = "ns", .stat = ns_stat, .close = ns_close };
+int64_t k_names_enter(int fd) {
+    k_file *f = k_fd(fd);
+    if (!f) return -L_EBADF;
+    if (f->ops == &ns_ops && f->p) { k_names_use(PROC, k_names_hold(f->p)); strcpy(PROC->cwd, "/"); }
+    k_put(f);
+    return 0;
+}
+
 int64_t k_proc_open(const char *path, uint32_t flags, k_file **out) {
     char *text = NULL, b[64]; size_t n = 0; int which = -1; const char *s;
     lock(&k_tasks);
@@ -292,7 +304,8 @@ int64_t k_proc_open(const char *path, uint32_t flags, k_file **out) {
           if (f->ops == &k_host_ops && f->path) { int64_t e = k_open(f->path, flags & ~(uint32_t)O_L_NOFOLLOW, 0, out); if (e >= 0) { k_put(f); return e; } }
           *out = f;
           return 0;
-      } }
+      }
+      if (p && !strncmp(r, "ns/", 3)) { *out = k_file_new(&ns_ops, is(r + 3, "mnt") && p->names ? k_names_hold(p->names) : NULL, flags); unlock(&k_tasks); return 0; } }
     unlock(&k_tasks);
     FILE *f = open_memstream(&text, &n);
     bool ok = true;

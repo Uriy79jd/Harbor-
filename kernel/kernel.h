@@ -88,7 +88,8 @@ struct k_thread {
     int64_t info[65][4];                    /* si_code and what follows, per signal */
     char name[16];
     pthread_mutex_t m; pthread_cond_t c; bool woken, asleep;      /* asleep: it touches no memory of the program until k_sleep returns */
-    uint64_t token, first_token; bool own_token;
+    uint64_t token, first_token;             /* who it is to services (dev.c) */
+    _Atomic bool wants;                     /* it stands still, and would go on if it could */
     struct k_binder_thread *binder;
     uint64_t last_call;
     void *signal_stack;
@@ -160,7 +161,11 @@ bool k_blocking(const k_file *f);
 
 /* ---- memory ---- */
 typedef struct { uint64_t at, len, off; uint32_t prot; bool shared; const void *obj; char *name; } k_region;       /* obj, off: the same memory for others too */
-struct k_memory { _Atomic int refs; k_lock l; k_region *r; int n, cap; uint64_t total; uint64_t args[2], brk; };
+typedef struct k_saved { struct k_saved *next; k_process *owner; int n; k_region *r; void **copy; } k_saved;      /* a process's memory while another uses its place */
+struct k_memory {
+    _Atomic int refs; k_lock l; k_region *r; int n, cap; uint64_t total; uint64_t args[2], brk;
+    k_saved *out; k_process *live; int sharers; uint64_t rests; k_memory *next_shared;       /* copies made by fork (share.c) */
+};
 typedef struct k_program {                  /* one converted file (convert/pack.py) */
     char *path; int pack; uint64_t code_at, code_size, data_at, data_size, span, entry; bool raw;
 } k_program;
@@ -178,13 +183,20 @@ int64_t k_load(k_memory *m, const k_program *p);             /* a whole program 
 k_file *k_shm_new(const char *name, uint64_t size);
 int64_t k_shm_resize(k_file *f, uint64_t size);
 void *k_shm_memory(k_file *f);                               /* our own view of it */
-void *k_save_memory(k_memory *m);                            /* for fork: the child runs in the parent's place */
-void k_restore_memory(k_memory *m, void *saved);
+k_saved *k_save_memory(k_memory *m, k_process *owner);
+void k_restore_memory(k_memory *m, k_saved *saved);
+void k_forget_saved(k_memory *m, k_saved *saved);
+void k_share(k_process *p, k_process *c, k_saved *saved);    /* share.c: fork */
+void k_share_leave(k_process *p);
+void k_share_poke(void);
 
 /* ---- names ---- */
 typedef struct k_names k_names;             /* what a process sees as its file tree: mounts and its root */
 k_names *k_names_copy(k_names *n);
 void k_names_put(k_names *n);
+k_names *k_names_hold(k_names *n);
+void k_names_use(k_process *p, k_names *n);
+int64_t k_names_enter(int fd);               /* setns */
 extern k_names k_first_names;
 const k_program *k_program_at(const char *path);
 bool k_files_init(const char *system, const char *root);
@@ -215,7 +227,7 @@ struct k_process {
     k_thread *threads; int nthreads;
     _Atomic bool dying;
     _Atomic(k_thread *) freezer; int parked;      /* everybody but this thread stands still */
-    bool zombie, released, stopped, replaced;       /* released: it no longer uses its parent's memory. replaced: it runs another program now */
+    bool zombie, released, stopped, replaced;       /* released: it no longer uses its parent's memory (vfork). replaced: it runs another program now */
     bool kernel_only;
     int status;
     int end_signal;                               /* what its parent gets when it ends */
@@ -223,7 +235,7 @@ struct k_process {
     k_queue children, ended;
     char comm[16]; char *exe, *cmdline; size_t cmdline_len;
     char oom[8]; uint64_t started;
-    uint64_t token, first_token;
+    k_memory *sharing; k_saved *away; _Atomic bool leaving; uint64_t since; _Atomic int pins;    /* share.c. pins: children by vfork that use the memory now */
     k_timer alarm; uint64_t alarm_every;
     struct { k_timer t; bool used; int sig, tid; uint64_t value, every; k_process *p; } timers[32];
     struct k_binder *binders[4];
@@ -233,6 +245,7 @@ extern k_lock k_tasks;
 extern k_process *k_processes;
 extern k_queue k_task_changed;
 #define PROC (k_self()->proc)
+k_thread *k_thread_new(k_process *p);
 k_process *k_process_find(int pid);         /* with k_tasks held */
 int64_t k_clone(k_thread *t);
 int64_t k_execve(const char *path, char *const *argv, char *const *envp);
@@ -276,6 +289,7 @@ extern int k_verbose;
 int k_syscall(k_thread *t);                 /* from enter.S; 1 if the thread is over */
 int k_again(k_thread *t);
 extern char k_resume[], k_resume_end[], k_again_entry[];
+bool k_try(void (*fn)(void *), void *arg);                   /* false if it touched memory that is not there */
 bool k_copy(void *to, const void *from, uint64_t n);         /* to or from a program; false if it is not there. Works with locks held */
 int64_t k_dispatch(k_thread *t);
 

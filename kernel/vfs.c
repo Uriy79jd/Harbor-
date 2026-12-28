@@ -123,6 +123,9 @@ void k_names_put(k_names *n) {
     for (int i = 0; i < n->n; i++) free(n->m[i].at), free(n->m[i].to), free(n->m[i].kind);
     free(n->m), free(n);
 }
+k_names *k_names_hold(k_names *n) { atomic_fetch_add(&n->refs, 1); return n; }
+/* The process sees n from now on. The old one stays if another thread may be looking at it. */
+void k_names_use(k_process *p, k_names *n) { k_names *old = p->names; p->names = n; if (p->nthreads == 1) k_names_put(old); }
 static bool below(const char *p, const char *dir, size_t n) { return !strncmp(p, dir, n) && (!p[n] || p[n] == '/' || (n == 1 && *dir == '/')); }
 /* The one name behind the name a program sees; both full and tidy. */
 static bool real_name(k_names *ns, const char *seen, char out[NAME]) {
@@ -220,7 +223,7 @@ static int64_t walk(k_names *ns, const char *from, const char *name, bool follow
             if (++links > 40) return -L_ELOOP;
             if (!strncmp(p->real, "/proc/", 6) && last) {          /* these lead to an open file, whatever its name says */
                 char fd[NAME]; snprintf(fd, sizeof fd, "%s", p->real);
-                if (strstr(fd, "/fd/")) return 0;
+                if (strstr(fd, "/fd/") || strstr(fd, "/ns/")) return 0;
             }
             if (read_link(p, to, sizeof to) < 0) return -L_EIO;
             char again[NAME * 2];
@@ -550,7 +553,7 @@ static int64_t mount(uint64_t src, uint64_t at, uint64_t type, uint64_t flags) {
     char kind[32] = "";
     if (type) for (int i = 0; i < 31 && (kind[i] = ((char *)type)[i]); i++) { }
     if (r < 0 || !t->kind) { free(t), free(s); return r < 0 ? r : -L_ENOENT; }
-    if (flags & (1 << 17 | 1 << 18 | 1 << 19 | 1 << 20)) goto out;      /* how mounts spread: ours do not */
+    if (!(flags & (4096 | 32)) && (flags & (1 << 17 | 1 << 18 | 1 << 19 | 1 << 20))) goto out;      /* how mounts spread: ours do not */
     k_names *ns = PROC->names;
     if (flags & 32) {                       /* a remount: read-only or not */
         char abs[NAME]; snprintf(abs, sizeof abs, "%s%s", ns->root, t->seen);
@@ -797,6 +800,7 @@ int64_t k_name_call(uint64_t nr, const uint64_t *a, bool *mine) {
         if (r < 0) return r;
         if (p.kind != 'D') return p.kind ? -L_ENOTDIR : -L_ENOENT;
         if (!strcmp(p.seen, "/")) return 0;
+        k_names_use(me, k_names_copy(me->names));       /* others with this view keep theirs */
         lock(&me->names->l);
         { size_t n = strlen(me->names->root); snprintf(me->names->root + n, sizeof me->names->root - n, "%s", p.seen); }
         unlock(&me->names->l);

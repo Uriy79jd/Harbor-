@@ -4,6 +4,7 @@
 
 uint32_t *k_shm_prot(k_file *f);
 char *k_shm_name(k_file *f);
+extern const k_ops k_token_ops;                                          /* token.c */
 
 static int64_t null_read(k_file *f, void *to, uint64_t n, int64_t at) { return 0; }
 static int64_t null_write(k_file *f, const void *p, uint64_t n, int64_t at) { return (int64_t)n; }
@@ -43,21 +44,6 @@ int64_t k_shm_ioctl(k_file *f, uint64_t cmd, uint64_t arg) {
     return -L_ENOTTY;
 }
 
-/* ---- who a program is, as its services see it: access tokens ---- */
-static int64_t token_ioctl(k_file *f, uint64_t cmd, uint64_t arg) {
-    k_thread *t = k_self(); k_process *p = t->proc; uint64_t *v = (uint64_t *)arg;
-    if ((cmd >> 8 & 0xFF) != 'A') return -L_ENOTTY;
-    switch (cmd & 0xFF) {
-    case 1: *v = p->token; return 0;
-    case 2: p->token = *v; return 0;
-    case 3: *v = p->first_token; return 0;
-    case 4: p->first_token = *v; return 0;
-    }
-    k_missing("access token ioctl", cmd, 0);
-    return -L_EINVAL;
-}
-static const k_ops token_ops = { .name = "/dev/access_token_id", .ioctl = token_ioctl, .stat = char_stat };
-
 /* Devices whose programs only want them to be there. */
 static int64_t quiet_ioctl(k_file *f, uint64_t cmd, uint64_t arg) { k_missing(f->path ? f->path : "device", cmd, 0); return -L_ENOTTY; }
 static int quiet_poll(k_file *f, k_poll *w) { return 0; }
@@ -66,7 +52,7 @@ static const k_ops quiet_ops = { .name = "device", .read = null_read, .write = n
 typedef enum { NUL, ZERO, RANDOM, KMSG, TTY, ASHMEM, TOKEN, BINDER, HWBINDER, VNDBINDER, QUIET } device;
 static const struct { const char *path; device d; } devices[] = {
     { "/dev/null", NUL }, { "/dev/zero", ZERO }, { "/dev/full", ZERO }, { "/dev/random", RANDOM }, { "/dev/urandom", RANDOM }, { "/dev/hwrng", RANDOM }, { "/dev/kmsg", KMSG }, { "/dev/tty", TTY }, { "/dev/console", TTY },
-    { "/dev/ashmem", ASHMEM }, { "/dev/access_token_id", TOKEN }, { "/dev/binder", BINDER }, { "/dev/hwbinder", HWBINDER }, { "/dev/vndbinder", VNDBINDER }, { "/dev/cpu_dma_latency", QUIET },
+    { "/dev/ashmem", ASHMEM }, { "/dev/access_token_id", TOKEN }, { "/dev/binder", BINDER }, { "/dev/hwbinder", HWBINDER }, { "/dev/vndbinder", VNDBINDER }, { "/dev/cpu_dma_latency", QUIET }, { "/dev/watchdog", QUIET }, { "/dev/block/vdd", QUIET },
 };
 bool k_dev_known(const char *path) { for (size_t i = 0; i < LEN(devices); i++) if (!strcmp(devices[i].path, path)) return true; return false; }
 void k_dev_list(const char *dir, void (*add)(void *, char, const char *), void *arg) {
@@ -86,7 +72,7 @@ int64_t k_dev_open(const char *path, uint32_t flags, k_file **out) {
     case KMSG: *out = k_file_new(&k_console_ops, (void *)3, flags); break;
     case TTY: *out = k_file_new(&k_console_ops, (void *)1, flags); break;
     case ASHMEM: *out = k_shm_new("dev/ashmem", 0); break;
-    case TOKEN: *out = k_file_new(&token_ops, NULL, flags); break;
+    case TOKEN: *out = k_file_new(&k_token_ops, NULL, flags); break;
     case BINDER: case HWBINDER: case VNDBINDER: { int64_t r = k_binder_open((int)(d - BINDER), out); if (r >= 0) (*out)->flags = flags & ~(uint32_t)O_L_CLOEXEC; return r; }
     default: *out = k_file_new(&quiet_ops, NULL, flags);
     }

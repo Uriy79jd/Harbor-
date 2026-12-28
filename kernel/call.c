@@ -85,7 +85,8 @@ static int64_t misc(uint64_t nr, const uint64_t *a, k_thread *t) {
     }
     case 260: { k_ended e = { 0 }; r = k_wait((int)a[0], (int)a[2], &e); if (r > 0 && a[1]) *(int *)a[1] = e.status; if (r > 0 && a[3]) memset((void *)a[3], 0, 144); return r; }
     case 96: t->clear_tid = a[0]; return t->tid;
-    case 97: case 268: return 0;            /* unshare, setns: every process has its own table of mounts anyway */
+    case 97: if (a[0] & 0x20000) k_names_use(p, k_names_copy(p->names)); return 0;      /* unshare: of its own, only the mounts */
+    case 268: return k_names_enter((int)a[0]);
     case 98: return k_futex(a[0], a[1], a[2], a[3], a[4], a[5]);
     case 99: return 0;
     case 100: *(uint64_t *)a[1] = 0; return 0;

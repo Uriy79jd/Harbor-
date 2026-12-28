@@ -198,6 +198,11 @@ static void say_end(k_thread *t, int sig, const int64_t info[4]) {
         if (rec[0] <= fp) break;
         fp = rec[0];
     }
+    uint64_t o;
+    if (k_verbose && k_copy(&o, (void *)t->r.x[0], 8)) {        /* often an object */
+        describe(t->proc, o, pc, sizeof pc);
+        k_say("    x0 points to %s", pc);
+    }
     if (k_verbose) for (int i = 0; i < 31; i += 4)
         k_say("    x%-2d %016llx %016llx %016llx %016llx", i, (unsigned long long)t->r.x[i], (unsigned long long)t->r.x[i + 1], (unsigned long long)t->r.x[i + 2], i + 3 < 31 ? (unsigned long long)t->r.x[i + 3] : 0ull);
 }
@@ -205,7 +210,7 @@ static void say_end(k_thread *t, int sig, const int64_t info[4]) {
 void k_fault(k_thread *t, int sig, uint64_t address, int code) {
     int64_t info[4] = { code, 0, 0, (int64_t)address };
     uint64_t h = t->proc->act[sig].handler;
-    if (k_verbose) say_end(t, sig, info);
+    if (k_verbose > 1) say_end(t, sig, info);
     if (h <= 1 || (t->blocked & BIT(sig))) { t->proc->act[sig].handler = 0; atomic_fetch_and(&t->blocked, ~BIT(sig)); }
     memcpy(t->info[sig], info, sizeof info);
     atomic_fetch_or(&t->pending, BIT(sig));
@@ -294,7 +299,7 @@ void k_thaw(k_process *p) {
 }
 
 /* ---- starting ---- */
-static k_thread *new_thread(k_process *p) {
+k_thread *k_thread_new(k_process *p) {
     k_thread *t = NULL;
     if (posix_memalign((void **)&t, 16, sizeof *t)) return NULL;
     memset((void *)t, 0, sizeof *t);
@@ -360,7 +365,7 @@ k_process *k_process_new(k_process *from) {
     memcpy(p->cloexec, from->cloexec, (size_t)p->nfd);
     for (int i = 0; i < p->nfd; i++) if (from->fd[i]) p->fd[i] = k_hold(from->fd[i]);
     unlock(&from->files_l);
-    p->names = k_names_copy(from->names);
+    p->names = k_names_hold(from->names);
     memcpy(p->cwd, from->cwd, sizeof p->cwd), memcpy(p->oom, from->oom, sizeof p->oom), memcpy(p->comm, from->comm, 16);
     p->umask = from->umask, p->caps = from->caps;
     p->uid = from->uid, p->euid = from->euid, p->suid = from->suid, p->gid = from->gid, p->egid = from->egid, p->sgid = from->sgid;
@@ -369,7 +374,6 @@ k_process *k_process_new(k_process *from) {
     p->exe = from->exe ? strdup(from->exe) : NULL;
     p->cmdline_len = from->cmdline_len, p->cmdline = malloc(p->cmdline_len + 1);
     if (from->cmdline_len) memcpy(p->cmdline, from->cmdline, from->cmdline_len);
-    p->token = from->token, p->first_token = from->first_token;
     return p;
 }
 
@@ -377,7 +381,7 @@ int64_t k_clone(k_thread *t) {
     k_process *p = t->proc, *c = p;
     uint64_t flags = t->r.x[0], stack = t->r.x[1], ptid = t->r.x[2], tls = t->r.x[3], ctid = t->r.x[4];
     bool thread = flags & 0x10000, shares = flags & 0x100;
-    k_thread *n = new_thread(p);
+    k_thread *n = k_thread_new(p);
     memcpy(&n->r, &t->r, sizeof n->r);
     n->r.x[0] = 0;
     if (stack) {                            /* the way back pops two registers from the new stack */
@@ -387,46 +391,63 @@ int64_t k_clone(k_thread *t) {
     }
     n->tls = flags & 0x80000 ? tls : k_port_tls();
     n->blocked = t->blocked;
-    n->token = t->token, n->first_token = t->first_token, n->own_token = t->own_token;
+    n->token = t->token, n->first_token = t->first_token;
     memcpy(n->name, t->name, 16);
     if (flags & 0x200000) n->clear_tid = ctid;
-    void *saved = NULL;
+    k_saved *saved = NULL;
     if (!thread) {
         c = n->proc = k_process_new(p);
+        if (flags & 0x20000) k_names_use(c, k_names_copy(p->names));
         c->mem = p->mem;
         atomic_fetch_add(&p->mem->refs, 1);
         c->end_signal = (int)(flags & 255);
         n->alt_sp = t->alt_sp, n->alt_size = t->alt_size;
         if (!shares) {
             if (!k_freeze(p)) { free(n); return -L_EINTR; }
-            saved = k_save_memory(p->mem);
+            while (p->pins) { struct timespec s = { 0, 50000 }; nanosleep(&s, NULL); }
+            saved = k_save_memory(p->mem, p);
         } else if (!(flags & 0x4000)) { n->alt_size = 0; }
     }
     lock(&k_tasks);
-    if (atomic_load(&p->dying)) { unlock(&k_tasks); free(n); return -L_EINTR; }
+    if (atomic_load(&p->dying)) { unlock(&k_tasks); free(n); if (saved) { k_forget_saved(p->mem, saved); k_thaw(p); } return -L_EINTR; }
     int id = n->tid = new_id();
     if (!thread) c->pid = id, c->next = k_processes, k_processes = c;
     add_thread(c, n);
     unlock(&k_tasks);
-    if (flags & 0x100000) k_copy((void *)ptid, &id, 4);
+    if (!saved && (flags & 0x100000)) k_copy((void *)ptid, &id, 4);
     if (flags & 0x1000000) k_copy((void *)ctid, &id, 4);
-    if (!run(n)) { k_say("no more threads"); lock(&k_tasks); k_thread **q = &c->threads; while (*q != n) q = &(*q)->next; *q = n->next; c->nthreads--; unlock(&k_tasks); free(n); if (saved) { k_restore_memory(p->mem, saved); k_thaw(p); } return -L_EAGAIN; }
-    if (!thread && (!shares || (flags & 0x4000))) {
-        /* Nothing may interrupt this: the memory is the child's until it is done with it. */
+    if (saved) k_share(p, c, saved);
+    bool waits = !thread && !saved && (flags & 0x4000);
+    if (waits) p->pins++;
+    if (!run(n)) {
+        k_say("no more threads");
+        lock(&k_tasks);
+        k_thread **q = &c->threads;
+        while (*q != n) q = &(*q)->next;
+        *q = n->next, c->nthreads--;
+        unlock(&k_tasks);
+        free(n);
+        if (saved) { k_share_leave(c); k_park(t); }
+        if (waits) p->pins--;
+        return -L_EAGAIN;
+    }
+    if (saved) {                            /* until it is this process's turn */
+        k_park(t);
+        if (flags & 0x100000) k_copy((void *)ptid, &id, 4);
+    }
+    if (waits) {                            /* vfork: the memory is the child's until it is done with it, and nothing may interrupt that */
         k_waiter w = { .fn = k_wake_waiter, .arg = t };
-        uint64_t since = k_now(); bool said = false;
         k_queue_add(&c->ended, &w);
         pthread_mutex_lock(&t->m);
         t->asleep = true;
         while (!c->released) {
             struct timespec s; clock_gettime(CLOCK_REALTIME, &s); s.tv_sec += 1;
             pthread_cond_timedwait(&t->c, &t->m, &s);
-            if (!said && k_now() - since > 10000000000ull) { said = true; k_say("%s[%d]: its copy %d still runs after 10 s, and %d stands still", p->comm, p->pid, id, p->pid); }
         }
         t->asleep = false, t->woken = false;
         pthread_mutex_unlock(&t->m);
         k_queue_del(&w);
-        if (saved) { k_restore_memory(p->mem, saved); k_thaw(p); }
+        p->pins--;
     }
     return id;
 }
@@ -535,7 +556,7 @@ int64_t k_execve(const char *path, char *const *argv, char *const *envp) {
     memcpy(w, aux, sizeof aux);
 
     k_port_set_tls(t->tls = 0);
-    t->clear_tid = 0, t->alt_size = 0, t->late_unmap[1] = 0, t->own_token = false;
+    t->clear_tid = 0, t->alt_size = 0, t->late_unmap[1] = 0;
     base_name(first, p->comm);
     memcpy(t->name, p->comm, 16);
     lock(&k_tasks);
@@ -551,7 +572,8 @@ int64_t k_execve(const char *path, char *const *argv, char *const *envp) {
         unlock(&p->files_l);
         if (c) k_put(c);
     }
-    if (old) k_memory_put(old);             /* the parent's, if this was a copy of it: then it still uses it */
+    k_share_leave(p);
+    if (old) k_memory_put(old);
     release(p);
     p->replaced = true;
     if (k_verbose) k_say("%s[%d] runs %s", p->comm, p->pid, first);
@@ -560,7 +582,7 @@ int64_t k_execve(const char *path, char *const *argv, char *const *envp) {
 
 /* The first program, and what the app starts itself. */
 int k_start(k_process *p, const char *path, char *const *argv, char *const *envp, int64_t *why) {
-    k_thread *t = new_thread(p);
+    k_thread *t = k_thread_new(p);
     pthread_t here = pthread_self();
     t->host = here;
     k_thread *was = k_self();
@@ -610,6 +632,7 @@ static void process_gone(k_process *p) {
     k_names_put(p->names), p->names = NULL;
     k_memory *m = p->mem;
     lock(&k_tasks); p->mem = NULL; unlock(&k_tasks);
+    k_share_leave(p);
     if (m) k_memory_put(m);
     if (k_verbose) k_say("%s[%d] ended, status %#x", p->comm, p->pid, p->status);
     lock(&k_tasks);

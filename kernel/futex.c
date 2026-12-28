@@ -21,12 +21,15 @@ static void link_waiter(waiter *w, uint32_t b) {           /* at the end: first 
     w->prev = p, w->next = NULL, *p = w;
 }
 
+/* A process and its copy have different memory at the same address. */
+static bool other(const waiter *w) { k_process *p = w->t->proc, *me = PROC; return !w->obj && p != me && p->sharing && me->sharing; }
+
 static int wake(key k, int n, uint32_t bits) {
     uint32_t b = bucket(k); int done = 0;
     lock(&table[b].l);
     for (waiter *w = table[b].first, *x; w && done < n; w = x) {
         x = w->next;
-        if (w->at != k.at || w->obj != k.obj || !(w->bits & bits)) continue;
+        if (w->at != k.at || w->obj != k.obj || !(w->bits & bits) || other(w)) continue;
         unlink_waiter(w);
         k_thread *t = w->t;
         /* From when gone is set, w may be on a stack that is used for something else; the thread itself cannot end before it is woken. */
@@ -135,7 +138,7 @@ int64_t k_futex(uint64_t at, uint64_t op, uint64_t val, uint64_t arg, uint64_t a
         if (b != c) lock(&table[MAX(b, c)].l);
         for (waiter *w = table[b].first, *x; w && most > 0; w = x) {
             x = w->next;
-            if (w->at != k.at || w->obj != k.obj) continue;
+            if (w->at != k.at || w->obj != k.obj || other(w)) continue;
             unlink_waiter(w);
             w->at = k2.at, w->obj = k2.obj;
             link_waiter(w, c);

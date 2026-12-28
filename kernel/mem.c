@@ -239,6 +239,17 @@ int64_t k_mmap(uint64_t at, uint64_t len, uint64_t p, uint64_t flags, k_file *f,
 
 static bool on_it(uint64_t at, uint64_t len) { k_thread *t = k_self(); return t->r.sp >= at && t->r.sp <= at + len; }
 
+/* Really unmaps [at, end), except for what a process that is out still has there. */
+static void unmap(k_memory *m, uint64_t at, uint64_t end, const k_saved *s) {
+    for (; s; s = s->next)
+        for (int i = 0; i < s->n && at < end; i++) {
+            uint64_t a = s->r[i].at, b = a + s->r[i].len;
+            if (b <= at || a >= end) continue;
+            if (a > at) unmap(m, at, a, s->next);
+            at = b;
+        }
+    if (at < end) munmap((void *)at, end - at);
+}
 int64_t k_munmap(k_memory *m, uint64_t at, uint64_t len) {
     if (at % PAGE) { uint64_t d = UP(at) - at; if (len <= d) return 0; at += d, len -= d; }
     len = UP(len);
@@ -248,7 +259,7 @@ int64_t k_munmap(k_memory *m, uint64_t at, uint64_t len) {
     lock(&m->l);
     for (int i = first_after(m, at); i < m->n && m->r[i].at < at + len; i++) {
         uint64_t a = MAX(at, m->r[i].at), b = MIN(at + len, m->r[i].at + m->r[i].len);
-        munmap((void *)a, b - a);
+        unmap(m, a, b, m->out);
     }
     cut(m, at, len);
     unlock(&m->l);
@@ -439,34 +450,38 @@ static void program_stat(k_file *f, struct l_stat *s) { const k_program *g = f->
 const k_ops k_program_ops = { .name = "program", .read = program_read, .seek = shm_seek, .stat = program_stat };
 
 /* ---- fork ----
- * A child made by fork expects a copy of its parent's memory at the same addresses, and there is only one of each address. So the parent stands
- * still while the child uses its memory, until the child runs another program or ends; then the parent's comes back. */
-typedef struct { int n; k_region *r; void **copy; } k_saved;
-void *k_save_memory(k_memory *m) {
+ * What a process has while a copy of it, or the one it was copied from, uses the same addresses (share.c). */
+typedef struct { uint64_t at, len; void *copy; } copying;
+static void copy_out(void *arg) { copying *c = arg; c->copy = k_port_copy(c->at, c->len); }
+
+k_saved *k_save_memory(k_memory *m, k_process *owner) {
     k_saved *s = calloc(1, sizeof *s);
     lock(&m->l);
-    s->r = malloc(sizeof *s->r * (size_t)m->n), s->copy = calloc((size_t)m->n, sizeof(void *)), s->n = m->n;
+    s->owner = owner, s->r = malloc(sizeof *s->r * (size_t)(m->n + 1)), s->copy = calloc((size_t)m->n + 1, sizeof(void *)), s->n = m->n;
     for (int i = 0; i < m->n; i++) {
         s->r[i] = part(&m->r[i], m->r[i].at, m->r[i].len);
-        if ((m->r[i].prot & 3) == 3 && !m->r[i].shared) s->copy[i] = k_port_copy(m->r[i].at, m->r[i].len);
+        if ((m->r[i].prot & 3) != 3 || m->r[i].shared) continue;
+        copying c = { m->r[i].at, m->r[i].len, NULL };
+        if (!k_try(copy_out, &c)) k_say("%s[%d]: cannot save %#llx+%#llx %s", owner->comm, owner->pid, (unsigned long long)c.at, (unsigned long long)c.len, m->r[i].name ? m->r[i].name : "");
+        else s->copy[i] = c.copy;
     }
+    s->next = m->out, m->out = s;
     unlock(&m->l);
     return s;
 }
-void k_restore_memory(k_memory *m, void *saved) {
-    k_saved *s = saved;
+static void unlist(k_memory *m, k_saved *s) { k_saved **q = &m->out; while (*q != s) q = &(*q)->next; *q = s->next; }
+void k_forget_saved(k_memory *m, k_saved *s) {
     lock(&m->l);
-    /* What the child added goes; what it took away, or took over, comes back. */
-    for (int i = 0; i < m->n; i++) {
-        uint64_t at = m->r[i].at, end = at + m->r[i].len;
-        for (int j = 0; j < s->n && at < end; j++) {
-            if (s->r[j].at + s->r[j].len <= at || s->r[j].at >= end) continue;
-            if (s->r[j].at > at) munmap((void *)at, s->r[j].at - at);
-            at = s->r[j].at + s->r[j].len;
-        }
-        if (at < end) munmap((void *)at, end - at);
-        drop(&m->r[i]);
-    }
+    unlist(m, s);
+    for (int i = 0; i < s->n; i++) { drop(&s->r[i]); if (s->copy[i]) munmap(s->copy[i], s->r[i].len); }
+    unlock(&m->l);
+    free(s->r), free(s->copy), free(s);
+}
+void k_restore_memory(k_memory *m, k_saved *s) {
+    lock(&m->l);
+    /* What nobody has any more goes. */
+    for (int i = 0; i < m->n; i++) { unmap(m, m->r[i].at, m->r[i].at + m->r[i].len, m->out); drop(&m->r[i]); }
+    unlist(m, s);
     m->n = 0;
     for (int i = 0; i < s->n; i++) {
         k_region *r = &s->r[i];

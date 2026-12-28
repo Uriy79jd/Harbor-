@@ -213,7 +213,7 @@ static int64_t send_call(bproc *p, bthread *t, const struct tr *d, bool reply, u
     if (!b) k_say("binder: no room in %s[%d] for %llu bytes from %s[%d]", to->p->comm, to->pid, (unsigned long long)(data + offs), me->comm, me->pid);
     c = calloc(1, sizeof *c);
     c->code = d->code, c->flags = d->flags, c->pid = me->pid, c->uid = me->euid, c->reply = reply, c->from_p = p;
-    c->token = kt->own_token ? kt->token : me->token, c->first_token = kt->own_token ? kt->first_token : me->first_token;
+    c->token = kt->token, c->first_token = kt->first_token;
     lock(&L);
     uint64_t room = b ? b->at + data + offs : 0;
     uint64_t last = 0;
@@ -532,7 +532,7 @@ static int64_t binder_ioctl(k_file *f, uint64_t cmd, uint64_t arg) {
     }
     case 0x6203: case 0x6206: case 0x620E: case 0x6221: return 0;
     case 0x620F: *(uint8_t *)(arg + 4) = 1; return 0;
-    case 0x621E: *(uint64_t *)arg &= 1 | 1 << 2; return 0;
+    case 0x621E: *(uint64_t *)arg = 1 | 1 << 2; return 0;
     case 0x621F: { bthread *t = thread_of(p); uint64_t v[4] = { t->caller_token, t->caller_first }; memcpy((void *)arg, v, 32); return 0; }
     case 0x6220: { bthread *t = thread_of(p); uint64_t v[5] = { t->caller_token, t->caller_first, 0, 0, (uint64_t)t->caller_pid }; memcpy((void *)arg, v, 40); return 0; }
     case 0x62A2: { uint64_t v[2] = { p->size / 2, p->size }; memcpy((void *)arg, v, 16); return 0; }
