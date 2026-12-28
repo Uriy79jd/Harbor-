@@ -33,7 +33,7 @@ jobs:
         with: { name: packs, path: packs.tgz, compression-level: 0, retention-days: 1 }
   compile:
     runs-on: ${{ matrix.mac }}
-    strategy: { fail-fast: false, matrix: { mac: [macos-26, macos-15] } }
+    strategy: { fail-fast: false, matrix: { mac: [macos-26, macos-15, macos-15-intel] } }
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -59,6 +59,8 @@ jobs:
         run: |
           for i in $(seq 200); do
             [ "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=app" -q .total_count)" != 0 ] && exit 0
+            [ "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs" -q '[.jobs[]|select((.name|startswith("compile")) and .status!="completed")]|length')" = 0 ] && sleep 20 && \
+              [ "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=app" -q .total_count)" = 0 ] && { echo "No Mac was free, or none could compile it"; exit 1; }
             sleep 15
           done
           exit 1
