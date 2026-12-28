@@ -3,3 +3,4 @@
 # stock folders after that are left out altogether. apps/install.py does this; build.py builds the apps.
 browser app.harbor.browser com.ohos.browser
 calendar com.ohos.calendar
+calculator com.example.distributedcalc

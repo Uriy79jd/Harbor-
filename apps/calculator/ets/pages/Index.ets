@@ -3,9 +3,10 @@ import { vibrator } from '@kit.SensorServiceKit';
 import { pasteboard } from '@kit.BasicServicesKit';
 import { Sum, Keys } from '../model/Keys';
 import { Memory } from '../model/Memory';
-import { Key } from './Key';
+import { GlassButton } from '../common/Glass';
 
 const EDGE = 18, GAP = 11, BAR = 44;
+const OPERATOR = '#D9FF8A1F';
 const MAIN: string[][] = [['C', '()', '%', '÷'], ['7', '8', '9', '×'], ['4', '5', '6', '−'], ['1', '2', '3', '+'], ['±', '0', '.', '=']];
 const MORE: string[][] = [['2nd', 'sin(', 'cos(', 'tan(', 'π'], ['√(', '²', '^', '⁻¹', 'e'], ['ln(', 'log(', '!', '(', ')']];
 const SECOND: string[][] = [['2nd', 'sin⁻¹(', 'cos⁻¹(', 'tan⁻¹(', 'π'], ['∛(', '³', '^', '⁻¹', 'e'], ['ln(', 'log(', '!', '(', ')']];
@@ -49,6 +50,8 @@ struct Index {
   @State degrees: boolean = true;
   @State list: boolean = false;
   @State history: Sum[] = [];
+  @StorageProp('roomTop') top: number = 44;
+  @StorageProp('roomBottom') bottom: number = 48;
   @State wide: number = 0;
   @State high: number = 0;
   private keys: Keys = new Keys();
@@ -138,7 +141,6 @@ struct Index {
       Column().width('100%').height('100%').radialGradient({ center: ['100%', '65%'], radius: '80%', colors: [[$r('app.color.blob_a'), 0], [$r('app.color.blob_a0'), 1]] })
     }
     .width('100%').height('100%').backgroundColor($r('app.color.back'))
-    .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
     .hitTestBehavior(HitTestMode.None)
   }
 
@@ -161,25 +163,26 @@ struct Index {
   @Builder
   bar() {
     Row({ space: GAP }) {
-      Key({ symbol: $r('sys.symbol.arrow_counterclockwise_clock'), spoken: 'History', wide: 56, high: BAR, letters: 22, press: () => {
+      GlassButton({ symbol: $r('sys.symbol.arrow_counterclockwise_clock'), hint: 'History', w: 56, h: BAR, corner: BAR / 2, textSize: 22, ink: $r('app.color.text'), onPress: () => {
         this.feel();
         this.list = true;
       } })
-      Key({ label: 'ƒ(x)', spoken: 'Scientific', wide: 64, high: BAR, letters: 18, on: this.more, press: () => {
+      GlassButton({ label: 'ƒ(x)', hint: 'Scientific', w: 64, h: BAR, corner: BAR / 2, textSize: 18, ink: $r('app.color.text'), selected: this.more, onPress: () => {
         this.feel();
         this.getUIContext().animateTo({ duration: 260, curve: Curve.EaseOut }, () => {
           this.more = !this.more;
         });
       } })
       if (this.more) {
-        Key({ label: this.degrees ? 'Deg' : 'Rad', spoken: this.degrees ? 'Degrees' : 'Radians', wide: 64, high: BAR, letters: 17, press: () => this.angle() })
+        GlassButton({ label: this.degrees ? 'Deg' : 'Rad', hint: this.degrees ? 'Degrees' : 'Radians', w: 64, h: BAR, corner: BAR / 2,
+          textSize: 17, ink: $r('app.color.text'), onPress: () => this.angle() })
       }
       Blank()
-      Key({ symbol: $r('sys.symbol.delete_left'), spoken: 'Delete', wide: 64, high: BAR, letters: 24, repeats: true, press: () => {
+      GlassButton({ symbol: $r('sys.symbol.delete_left'), hint: 'Delete', w: 64, h: BAR, corner: BAR / 2, textSize: 24, ink: $r('app.color.text'), quick: true, onPress: () => {
         this.feel();
         this.keys.back();
         this.look();
-      } })
+      }, onHold: () => this.hit('C') })
     }
     .width('100%').padding({ left: EDGE, right: EDGE })
   }
@@ -191,7 +194,7 @@ struct Index {
         Text('History').fontSize(22).fontWeight(FontWeight.Bold).fontColor($r('app.color.text'))
         Blank()
         if (this.history.length > 0) {
-          Key({ symbol: $r('sys.symbol.trash'), spoken: 'Clear history', wide: BAR, high: BAR, letters: 20, press: () => {
+          GlassButton({ symbol: $r('sys.symbol.trash'), hint: 'Clear history', w: BAR, h: BAR, corner: BAR / 2, textSize: 20, ink: $r('app.color.text'), onPress: () => {
             this.feel();
             this.memory.clear();
             this.history = [];
@@ -219,7 +222,7 @@ struct Index {
             })
           }, (entry: Sum, i: number) => `${this.history.length - i} ${entry.text}`)
         }
-        .width('100%').layoutWeight(1).divider({ strokeWidth: 0.5, color: $r('app.color.glass'), startMargin: 24, endMargin: 24 })
+        .width('100%').layoutWeight(1).contentEndOffset(this.bottom).divider({ strokeWidth: 0.5, color: $r('app.color.glass'), startMargin: 24, endMargin: 24 })
       }
     }
     .width('100%').height('100%')
@@ -228,35 +231,40 @@ struct Index {
   build() {
     Stack() {
       this.backdrop()
-      Column({ space: GAP }) {
-        this.display()
-        this.bar()
-        if (this.more) {
-          Column({ space: 8 }) {
-            ForEach(this.second ? SECOND : MORE, (row: string[]) => {
+      Column() {
+        Column({ space: GAP }) {
+          this.display()
+          this.bar()
+          if (this.more) {
+            Column({ space: 8 }) {
+              ForEach(this.second ? SECOND : MORE, (row: string[]) => {
+                Row({ space: GAP }) {
+                  ForEach(row, (key: string) => {
+                    GlassButton({ label: label(key), hint: spoken(key), w: this.each(5), h: 38, corner: 19, textSize: 17, ink: $r('app.color.text'),
+                      selected: key === '2nd' && this.second, quick: true, onPress: () => this.hit(key) })
+                  }, (key: string) => key)
+                }
+              }, (row: string[]) => row.join(' '))
+            }.transition(TransitionEffect.OPACITY)
+          }
+          Column({ space: GAP }) {
+            ForEach(MAIN, (row: string[], n: number) => {
               Row({ space: GAP }) {
-                ForEach(row, (key: string) => {
-                  Key({ label: label(key), wide: this.each(5), high: 38, letters: 17, on: key === '2nd' && this.second, press: () => this.hit(key) })
+                ForEach(row, (key: string, at: number) => {
+                  GlassButton({ label: label(key), hint: spoken(key), w: this.each(4), h: this.row(), corner: this.row() / 2, textSize: this.more ? 24 : 30,
+                    ink: at === 3 ? Color.White : $r('app.color.text'), tint: at === 3 ? OPERATOR : '', quick: true, onPress: () => this.hit(key) })
                 }, (key: string) => key)
               }
             }, (row: string[]) => row.join(' '))
-          }.transition(TransitionEffect.OPACITY)
+          }
         }
-        Column({ space: GAP }) {
-          ForEach(MAIN, (row: string[], n: number) => {
-            Row({ space: GAP }) {
-              ForEach(row, (key: string, at: number) => {
-                Key({ label: label(key), spoken: spoken(key), wide: this.each(4), high: this.row(), letters: this.more ? 24 : 30, strong: at === 3, press: () => this.hit(key) })
-              }, (key: string) => key)
-            }
-          }, (row: string[]) => row.join(' '))
-        }
+        .width('100%').layoutWeight(1).padding({ bottom: GAP })
+        .onSizeChange((_: SizeOptions, now: SizeOptions) => {
+          this.wide = now.width as number;
+          this.high = now.height as number;
+        })
       }
-      .width('100%').height('100%').padding({ bottom: GAP })
-      .onAreaChange((_: Area, now: Area) => {
-        this.wide = now.width as number;
-        this.high = now.height as number;
-      })
+      .width('100%').height('100%').padding({ top: this.top, bottom: this.bottom })
     }
     .width('100%').height('100%')
     .bindSheet($$this.list, this.past(), { height: SheetSize.MEDIUM, detents: [SheetSize.MEDIUM, SheetSize.LARGE], dragBar: true, showClose: false,

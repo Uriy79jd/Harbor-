@@ -1,5 +1,6 @@
 import { ConfigurationConstant, UIAbility } from '@kit.AbilityKit';
 import { window } from '@kit.ArkUI';
+import { Room } from '../common/Room';
 
 export default class MainAbility extends UIAbility {
   onCreate(): void {
@@ -7,6 +8,7 @@ export default class MainAbility extends UIAbility {
   }
 
   onWindowStageCreate(stage: window.WindowStage): void {
-    stage.loadContent('pages/Index');
+    stage.getMainWindowSync().setWindowLayoutFullScreen(true).catch(() => {});
+    stage.loadContent('pages/Index').then(() => Room.watch(stage)).catch(() => {});
   }
 }
