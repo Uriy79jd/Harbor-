@@ -36,6 +36,7 @@ bool k_port_packs(const char *dir) {
 }
 
 #define NEVER (MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE)
+uint64_t k_port_top(void) { return 1ull << 47; }
 void *k_port_reserve(uint64_t at, uint64_t len) {
     if (at) {
         void *p = mmap((void *)at, len, PROT_NONE, NEVER | MAP_FIXED_NOREPLACE, -1, 0);

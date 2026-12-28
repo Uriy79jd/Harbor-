@@ -105,12 +105,41 @@ void harbor_memory(uint64_t of[4]) {        /* address space: all, code, closed 
         k_lock_host(&p->mem->l);
         for (int i = 0; i < p->mem->n; i++) {
             const k_region *r = &p->mem->r[i];
-            if (k_verbose > 0 && r->len >= 64 << 20) k_say("%s[%d] has %llu MB at %llx, prot %x, %s", p->comm, p->pid, (unsigned long long)r->len >> 20, (unsigned long long)r->at, r->prot, r->name ? r->name : "");
             of[0] += r->len, of[1] += r->prot & 4 ? r->len : 0, of[2] += r->prot & 7 ? 0 : r->len, of[3] += r->prot & 2 ? r->len : 0;
         }
         k_unlock_host(&p->mem->l);
     }
     k_unlock_host(&k_tasks);
+}
+/* What the address space goes to, by the name of each piece: the thirty largest. */
+void harbor_uses(char *text, size_t room) {
+    static struct { char name[48]; uint64_t len; int n; char kind; } u[600];
+    static k_lock one = K_LOCK_INIT;
+    int n = 0; size_t at = 0; *text = 0;
+    k_lock_host(&one);
+    k_lock_host(&k_tasks);
+    for (k_process *p = k_processes; p; p = p->next) if (p->mem && (p->threads || p->nthreads)) {
+        k_lock_host(&p->mem->l);
+        for (int i = 0; i < p->mem->n; i++) {
+            const k_region *r = &p->mem->r[i];
+            char kind = r->prot & 4 ? 'x' : r->prot & 2 ? 'w' : r->prot ? 'r' : '-';
+            const char *slash = r->name ? strrchr(r->name, '/') : NULL, *name = slash ? kind == 'x' ? "code" : "files" : r->name ? r->name : "";
+            int j = 0;
+            while (j < n && !(u[j].kind == kind && !strncmp(u[j].name, name, 47))) j++;
+            if (j == n) { if (n == (int)LEN(u)) continue; snprintf(u[n].name, 48, "%s", name); u[n].len = 0, u[n].n = 0, u[n++].kind = kind; }
+            u[j].len += r->len, u[j].n++;
+        }
+        k_unlock_host(&p->mem->l);
+    }
+    k_unlock_host(&k_tasks);
+    for (int k = 0; k < 30; k++) {
+        int best = -1;
+        for (int j = 0; j < n; j++) if (u[j].len && (best < 0 || u[j].len > u[best].len)) best = j;
+        if (best < 0 || at >= room) break;
+        at += (size_t)snprintf(text + at, room - at, "%6llu MB in %5d pieces %c %s\n", (unsigned long long)u[best].len >> 20, u[best].n, u[best].kind, u[best].name);
+        u[best].len = 0;
+    }
+    k_unlock_host(&one);
 }
 void harbor_list(char *text, size_t room) {
     size_t at = 0; *text = 0;

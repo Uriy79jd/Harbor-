@@ -477,7 +477,7 @@ static char *strings(char *const *v, size_t *size, int *n) {        /* packed, o
 
 static void base_name(const char *path, char out[16]) { const char *b = strrchr(path, '/'); snprintf(out, 16, "%s", b ? b + 1 : path); }
 
-#define STACK (8ull << 20)
+#define STACK (2ull << 20)
 int64_t k_execve(const char *path, char *const *argv, char *const *envp) {
     k_thread *t = k_self();
     k_process *p = t->proc;

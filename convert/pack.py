@@ -26,6 +26,7 @@ import image
 
 PAGE = image.PAGE
 MOST = 240 << 20                    # of one pack: a jump inside an image never leaves it, and signing stays quick
+EIGHT = struct.pack("<II", 8 << 20, 8192)
 STUBS = "arkcompiler/stub.an"       # ArkCompiler's own ready-made machine code, which is not for the dynamic linker
 
 
@@ -44,6 +45,12 @@ def convert(job):
         return code, b"", size, 0
     if not image.is_program(raw[:20]):
         return None
+    if path.endswith("/ld-musl-aarch64.so.1"):
+        # All programs share the addresses an iPhone gives one app, and most of their threads never touch most of the 8 MB they get if they ask
+        # for nothing. They get 1 MB, twice what iOS gives. The number stands before the default size of the guard below a stack.
+        if raw.count(EIGHT) != 1:
+            raise SystemExit(f"{path}: where is the usual stack size?")
+        raw = raw.replace(EIGHT, struct.pack("<II", 1 << 20, 8192))
     try:
         i = image.Image(raw, target)
     except image.Unsupported as e:

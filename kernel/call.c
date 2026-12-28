@@ -202,7 +202,7 @@ static int64_t misc(uint64_t nr, const uint64_t *a, k_thread *t) {
     case 163: case 261: {                   /* limits */
         uint64_t which = nr == 163 ? a[0] : a[1], to = nr == 163 ? a[1] : a[3];
         uint64_t v[2] = { ~0ull, ~0ull };
-        if (which == 3) v[0] = 8 << 20; else if (which == 7) v[0] = v[1] = FDS; else if (which == 4) v[0] = 0; else if (which == 8) v[0] = v[1] = 65536; else if (which == 13 || which == 14) v[0] = v[1] = 0;
+        if (which == 3) v[0] = 2 << 20; else if (which == 7) v[0] = v[1] = FDS; else if (which == 4) v[0] = 0; else if (which == 8) v[0] = v[1] = 65536; else if (which == 13 || which == 14) v[0] = v[1] = 0;
         if (to) memcpy((void *)to, v, 16);
         return 0;
     }

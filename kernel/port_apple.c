@@ -65,6 +65,14 @@ bool k_port_packs(const char *dir) {
     return true;
 }
 
+uint64_t k_port_top(void) {                 /* no address is higher */
+    static uint64_t top;
+    if (!top) {
+        task_vm_info_data_t v; mach_msg_type_number_t n = TASK_VM_INFO_COUNT;
+        top = !task_info(ME, TASK_VM_INFO, (task_info_t)&v, &n) && v.max_address ? v.max_address : 1ull << 47;
+    }
+    return top;
+}
 void *k_port_reserve(uint64_t at, uint64_t len) {
     vm_address_t a = at;
     if (vm_allocate(ME, &a, len, at ? VM_FLAGS_FIXED : VM_FLAGS_ANYWHERE)) return NULL;

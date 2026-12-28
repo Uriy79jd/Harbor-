@@ -149,6 +149,7 @@ static bool place_host(int fd, uint64_t at, uint64_t len, uint64_t off, int prot
 }
 
 /* ---- calls ---- */
+#define CHECKS (2ull << 30)
 enum { L_MAP_SHARED = 1, L_MAP_PRIVATE = 2, L_MAP_FIXED = 0x10, L_MAP_ANON = 0x20, L_MAP_FIXED_NOREPLACE = 0x100000 };
 
 static bool owned(k_memory *m, uint64_t at, uint64_t len) {         /* is some of it ours already? */
@@ -174,6 +175,7 @@ int64_t k_mmap(uint64_t at, uint64_t len, uint64_t p, uint64_t flags, k_file *f,
     bool fixed = flags & (L_MAP_FIXED | L_MAP_FIXED_NOREPLACE), shared = (flags & 15) != L_MAP_PRIVATE, anon = flags & L_MAP_ANON;
     if (!anon && !f) return -L_EBADF;
     uint64_t in = fixed ? at % PAGE : 0;    /* a place that is only good for Linux's smaller pages */
+    if (len == CHECKS && !p && anon && !fixed) len = MIN(len, k_port_top() >> 17);   /* the C library's table for checked jumps has two bytes for each 256 KB of all addresses there could be; it needs as many as there are */
     len = UP(len + in);
     uint64_t base = fixed ? at - in : 0;
     if (in) {
