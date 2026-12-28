@@ -20,7 +20,7 @@ int k_data_file = -1;
 #define NAME 1024
 
 /* ---- the system as delivered ---- */
-typedef struct node { char *path, *link; k_program *prog; int64_t size; uint32_t mode; char kind; struct node *next, *child, *sibling; } node;
+typedef struct node { char *path, *link; k_program *prog; k_inside *inside; int64_t size; uint32_t mode; char kind; struct node *next, *child, *sibling; } node;
 static node *table[16384];
 static uint32_t hash(const char *s, size_t n) { uint32_t h = 2166136261u; while (n--) h = (h ^ (uint8_t)*s++) * 16777619; return h % LEN(table); }
 static node *find_n(const char *p, size_t n) {
@@ -279,7 +279,51 @@ void k_notify(const char *real, uint32_t mask, uint32_t cookie);
 enum { IN_L_MODIFY = 2, IN_L_ATTRIB = 4, IN_L_CLOSE_WRITE = 8, IN_L_OPEN = 32, IN_L_MOVED_FROM = 64, IN_L_MOVED_TO = 128, IN_L_CREATE = 256, IN_L_DELETE = 512, IN_L_DELETE_SELF = 1024, IN_L_ISDIR = 0x40000000 };
 
 /* ---- files of the host ---- */
+/* ---- libraries inside app packages ----
+ * One that lies in the package as it is gets loaded straight from there: the dynamic linker reads its first page and maps its parts. It then gets
+ * the converted program's first page, whose parts seem to lie INSIDE behind the package (k_mmap knows that). One that is compressed is unpacked
+ * by the system when the app is installed; it is recognised when somebody opens the copy. */
+static k_inside *insides[LEN(table)];
+static uint64_t mark_of(const uint8_t *p, size_t n, uint64_t h) {
+    for (size_t i = 0; i + 8 <= n; i += 8) { uint64_t w; memcpy(&w, p + i, 8); h = (h ^ w) * 0x100000001B3; }
+    return h;
+}
+static const k_program *unpacked(int fd, uint64_t size) {
+    uint8_t b[16384];
+    if (size < 4096 || pread(fd, b, 4, 0) != 4 || memcmp(b, "\177ELF", 4)) return NULL;
+    bool any = false;
+    for (k_inside *i = insides[size % LEN(insides)]; i; i = i->next) any |= i->size == size;
+    if (!any) return NULL;
+    ssize_t n = pread(fd, b, sizeof b, 0);
+    uint64_t h = mark_of(b, (size_t)MAX(n, 0), 0xCBF29CE484222325);
+    if (pread(fd, b, 4096, (off_t)size - 4096) != 4096) return NULL;
+    h = mark_of(b, 4096, h);
+    for (k_inside *i = insides[size % LEN(insides)]; i; i = i->next) if (i->size == size && i->mark == h) return i->prog;
+    return NULL;
+}
+static bool read_first_page(const k_inside *i, uint8_t *to, uint64_t n) {
+    k_port_read_code(i->prog->pack, i->prog->code_at, to, n);
+    uint64_t at; uint16_t each, count;
+    memcpy(&at, to + 32, 8), memcpy(&each, to + 54, 2), memcpy(&count, to + 56, 2);
+    for (int j = 0; j < count && at + 16 <= n; j++, at += each) { uint64_t off; memcpy(&off, to + at + 8, 8); off += INSIDE; memcpy(to + at + 8, &off, 8); }
+    return true;
+}
+const k_inside *k_inside_at(k_file *f, uint64_t off) {
+    for (const k_inside *i = f->inside; i; i = i->next) if (off >= INSIDE + i->at && off < INSIDE + i->at + i->prog->code_size + i->prog->span) return i;
+    return NULL;
+}
+
 static int64_t host_read(k_file *f, void *to, uint64_t n, int64_t at) {
+    if (f->inside && n >= 64 && n <= 4096) {
+        uint64_t from = at < 0 ? (uint64_t)lseek(f->host, 0, SEEK_CUR) : (uint64_t)at;
+        for (const k_inside *i = f->inside; i; i = i->next) if (i->at == from && from) {
+            uint8_t page[4096];
+            read_first_page(i, page, n);
+            if (!k_copy(to, page, n)) return -L_EFAULT;
+            if (at < 0) lseek(f->host, (off_t)n, SEEK_CUR);
+            return (int64_t)n;
+        }
+    }
     ssize_t r = at < 0 ? read(f->host, to, n) : pread(f->host, to, n, at);
     return r < 0 ? k_errno(errno) : r;
 }
@@ -463,8 +507,12 @@ static int64_t open_place(k_place *p, uint32_t flags, uint32_t mode, k_file **ou
         if (!p->stock && (want & 3) == O_WRONLY) want = (want & ~O_WRONLY) | O_RDWR;       /* mapping needs reading */
         int fd = open(h, want);
         if (fd < 0) return k_errno(errno);
+        struct stat s;
+        const k_program *g = !p->stock && !(flags & 3) && !fstat(fd, &s) ? unpacked(fd, (uint64_t)s.st_size) : NULL;
+        if (g) { close(fd); *out = k_file_new(&k_program_ops, (void *)g, flags); (*out)->size = g->code_size + g->data_size; (*out)->path = strdup(p->seen); return 0; }
         *out = k_file_new(&k_host_ops, p->stock ? NULL : strdup(p->real), flags & ~(uint32_t)O_L_TRUNC);
         (*out)->host = fd;
+        if (p->stock) (*out)->inside = p->stock->inside;
         if (flags & O_L_TRUNC) k_notify(p->real, IN_L_MODIFY, 0);
         if (!p->stock) k_notify(p->real, IN_L_OPEN, 0);
     }
@@ -837,7 +885,8 @@ int64_t k_name_call(uint64_t nr, const uint64_t *a, bool *mine) {
             return k_fd_new(f, flags & O_L_CLOEXEC, 0);
         }
         r = open_place(&p, flags, mode, &f);
-        if (k_verbose > 1) k_say("%s[%d] open %s%s%s: %lld", me->comm, me->pid, p.seen, strcmp(p.seen, p.real) ? " = " : "", strcmp(p.seen, p.real) ? p.real : "", (long long)r);
+        bool watched = k_trace_name && (!strncmp(k_trace_name, k_self()->name, 15) || !strncmp(k_trace_name, me->comm, 15));
+        if (k_verbose > 1 || watched) k_say("%s[%d] open %s%s%s: %lld", me->comm, me->pid, p.seen, strcmp(p.seen, p.real) ? " = " : "", strcmp(p.seen, p.real) ? p.real : "", (long long)r);
         return r < 0 ? r : k_fd_new(f, flags & O_L_CLOEXEC, 0);
     }
     case 61:
@@ -934,7 +983,20 @@ bool k_files_init(const char *system, const char *root) {
         x->kind = *line;
         if (*line == 'L') x->link = strdup(rest);
         else if (*line == 'F') sscanf(rest, "%lld %o", (long long *)&x->size, &x->mode);
-        else if (*line == 'P') {
+        else if (*line == 'I') {
+            k_inside i = { 0 }; char name[NAME]; unsigned long long v[3];
+            x->kind = 'F';
+            if (sscanf(rest, "%llu %llu %llx %1023s", v, v + 1, v + 2, name) != 4) return false;
+            node *of = find(name);
+            i.at = v[0], i.size = v[1], i.mark = v[2], i.prog = of ? of->prog : NULL;
+            if (!i.prog) return false;
+            k_inside **list = i.at ? &x->inside : &insides[i.size % LEN(insides)];
+            for (int both = 0; both < 2; both++, list = &insides[i.size % LEN(insides)]) {
+                k_inside *c = malloc(sizeof *c);
+                *c = i, c->next = *list, *list = c;
+                if (!i.at) break;
+            }
+        } else if (*line == 'P') {
             k_program *g = x->prog = calloc(1, sizeof *g);
             unsigned long long v[6];
             if (sscanf(rest, "%d %llu %llu %llu %llu %llu %llu", &g->pack, v, v + 1, v + 2, v + 3, v + 4, v + 5) != 7) return false;

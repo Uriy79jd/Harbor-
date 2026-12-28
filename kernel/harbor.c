@@ -6,7 +6,7 @@
 #include <sys/resource.h>
 #include <sys/stat.h>
 
-int k_verbose;
+int k_verbose; const char *k_trace_name;
 static harbor_output out; static void *out_user;
 extern const k_ops k_console_ops;
 k_process *k_process_new(k_process *from);
@@ -42,6 +42,7 @@ bool harbor_init(const char *system, const char *root, harbor_output o, void *us
     out = o, out_user = user;
     const char *v = getenv("HARBOR_VERBOSE");
     k_verbose = v ? atoi(v) : 0;
+    k_trace_name = getenv("HARBOR_WATCH");
     struct rlimit l;
     if (!getrlimit(RLIMIT_NOFILE, &l)) { l.rlim_cur = MIN(l.rlim_max, 10240); setrlimit(RLIMIT_NOFILE, &l); }
     mkdir(root, 0700);

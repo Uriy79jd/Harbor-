@@ -216,8 +216,13 @@ int64_t k_mmap(uint64_t at, uint64_t len, uint64_t p, uint64_t flags, k_file *f,
             r.off = 0;
             k_put(s);
         }
-    } else if (f->ops == &k_program_ops) {
+    } else if (f->ops == &k_program_ops || (f->inside && off >= INSIDE)) {
         const k_program *g = f->p;
+        if (f->inside) {
+            const k_inside *i = k_inside_at(f, off);
+            if (!i) { if (!fixed) munmap((void *)base, len); return -L_EINVAL; }
+            g = i->prog, r.off = off -= INSIDE + i->at;
+        }
         if (!place_program(g, base, len, off, prot)) e = -L_ENOMEM;
         r.name = strdup(g->path), r.shared = false, r.obj = g;
         if (off < g->code_size) r.prot |= 4;

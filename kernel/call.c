@@ -302,7 +302,8 @@ int k_syscall(k_thread *t) {
     }
     t->bad_address = NULL;
     k_process *p = t->proc;
-    if (k_verbose > 1 && nr != 98 && nr != 113 && nr != 64) k_say("%s[%d/%d] call %llu(%#llx, %#llx, %#llx, %#llx) = %lld", p->comm, p->pid, t->tid, (unsigned long long)nr, (unsigned long long)t->x0, (unsigned long long)t->r.x[1], (unsigned long long)t->r.x[2], (unsigned long long)t->r.x[3], (long long)r);
+    bool watched = k_trace_name && (!strncmp(k_trace_name, t->name, 15) || !strncmp(k_trace_name, p->comm, 15));
+    if ((k_verbose > 1 || watched) && nr != 98 && nr != 113 && nr != 64) k_say("%s[%d/%d] call %llu(%#llx, %#llx, %#llx, %#llx) = %lld", p->comm, p->pid, t->tid, (unsigned long long)nr, (unsigned long long)t->x0, (unsigned long long)t->r.x[1], (unsigned long long)t->r.x[2], (unsigned long long)t->r.x[3], (long long)r);
     bool began = p->replaced && (nr == 221 || nr == 281) && !r;
     if (began) p->replaced = false;
     /* The usual way: nothing waits. */

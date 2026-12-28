@@ -7,7 +7,9 @@ SYSTEM has system/, vendor/ and links.txt (system/get_system.sh). OUT gets:
                   opens each one. With --linux: plain files, to try the kernel on an ordinary Linux machine.
     data.bin      how each one's own data starts out
     index         what is where, a line each:  P path pack code_at code_size data_at data_size span entry   for a program,
-                  L path target   for a link,   F path size mode   for another file,   D path   for a folder
+                  L path target   for a link,   F path size mode   for another file,   D path   for a folder,
+                  I package at size mark program   for a library inside an app package: where it lies in the package (0 if it is
+                  compressed there, then the system unpacks it before use) and how to recognise it. Its program is named package!/name.
     files/        everything that is not a program, untouched
 """
 import hashlib
@@ -15,6 +17,8 @@ import os
 import shutil
 import struct
 import sys
+import tempfile
+import zipfile
 from concurrent.futures import ProcessPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -43,7 +47,7 @@ def convert(job):
     try:
         i = image.Image(raw, target)
     except image.Unsupported as e:
-        raise SystemExit(f"{path}: {e}")
+        return str(e)
     return i.code_bytes, i.data_bytes, i.span, i.entry
 
 
@@ -85,6 +89,31 @@ def dylib(name, size):
     return head.ljust(PAGE, b"\0"), link
 
 
+def mark(raw):
+    """What the kernel recognises an unpacked library by: a sum over its first 16 KB and its last 4."""
+    h = 0xCBF29CE484222325
+    for part in (raw[:16384], raw[-4096:]):
+        for i in range(0, len(part) - 7, 8):
+            h = ((h ^ int.from_bytes(part[i:i + 8], "little")) * 0x100000001B3) & (1 << 64) - 1
+    return h
+
+
+def inside(path, name, tmp):
+    """The libraries in an app package: name, copy of it, its index line."""
+    with zipfile.ZipFile(path) as z, open(path, "rb") as f:
+        for i in z.infolist():
+            raw = z.read(i) if i.filename.endswith(".so") else b""
+            if not image.is_program(raw[:20]):
+                continue
+            f.seek(i.header_offset + 26)
+            n, extra = struct.unpack("<HH", f.read(4))
+            at = 0 if i.compress_type else i.header_offset + 30 + n + extra
+            copy = tempfile.NamedTemporaryFile(dir=tmp, delete=False)
+            copy.write(raw)
+            copy.close()
+            yield f"{name}!/{i.filename}", copy.name, f"I {name} {at} {len(raw)} {mark(raw):x} {name}!/{i.filename}"
+
+
 def main():
     args = [a for a in sys.argv[1:] if a != "--linux"]
     linux = "--linux" in sys.argv
@@ -93,7 +122,8 @@ def main():
     source, out = args
     shutil.rmtree(out, ignore_errors=True)
     os.makedirs(f"{out}/files")
-    programs, index, others, seen = [], [], 0, {}
+    programs, index, others, seen, packed = [], [], 0, {}, []
+    tmp = tempfile.TemporaryDirectory()
     for part in ("system", "vendor"):
         for folder, folders, names in os.walk(f"{source}/{part}"):
             folders.sort()
@@ -111,6 +141,10 @@ def main():
                     info = os.stat(full)
                     index.append(f"F /{rel}/{name} {info.st_size} {info.st_mode & 0o777:o}")
                     others += 1
+                    if name.endswith((".hap", ".hsp")):
+                        for program, copy, line in inside(full, f"/{rel}/{name}", tmp.name):
+                            programs.append((program, copy))
+                            packed.append(line)
     pack, at, n, data_at = None, 0, 0, 0
 
     def finish():
@@ -124,7 +158,14 @@ def main():
 
     target = image.LINUX if linux else image.APPLE
     with ProcessPoolExecutor() as pool, open(f"{out}/data.bin", "wb") as data:
-        for (name, _), (code, start, span, entry) in zip(programs, pool.map(convert, [(f, target) for _, f in programs], chunksize=8)):
+        for (name, _), made in zip(programs, pool.map(convert, [(f, target) for _, f in programs], chunksize=8)):
+            if isinstance(made, str):                       # a library of an app may be missing: only that app will fail
+                if "!/" not in name:
+                    raise SystemExit(f"{name}: {made}")
+                print(f"left out: {name}: {made}")
+                packed = [line for line in packed if not line.endswith(" " + name)]
+                continue
+            code, start, span, entry = made
             key = hashlib.sha256(code + start).digest()
             if key in seen:                                 # the same library under two names
                 index.append(f"P {name} {seen[key]}")
@@ -145,7 +186,7 @@ def main():
     with open(f"{source}/links.txt") as f:
         links = ["L " + line.strip() for line in f if line.strip()]
     with open(f"{out}/index", "w") as f:
-        f.write("\n".join(index + links) + "\n")
+        f.write("\n".join(index + packed + links) + "\n")
     print(f"{len(programs)} programs in {n + 1} packs, {others} other files, {len(links)} links")
 
 

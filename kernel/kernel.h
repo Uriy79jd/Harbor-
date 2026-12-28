@@ -146,6 +146,7 @@ struct k_file {
     int64_t pos;
     uint64_t size;
     char *path;                             /* the name it was opened by, or NULL */
+    const struct k_inside *inside;          /* an app package: the libraries that lie in it (vfs.c) */
     void *p;                                /* what the kind of file keeps */
     k_lock l;
     struct k_item *items;                   /* epolls that watch it */
@@ -169,6 +170,10 @@ struct k_memory {
 typedef struct k_program {                  /* one converted file (convert/pack.py) */
     char *path; int pack; uint64_t code_at, code_size, data_at, data_size, span, entry; bool raw;
 } k_program;
+typedef struct k_inside {                   /* a library inside an app package */
+    struct k_inside *next; const struct k_program *prog; uint64_t at, size, mark;
+} k_inside;
+#define INSIDE (1ull << 40)                 /* such a library's parts seem to lie this far behind the package's end */
 extern const k_ops k_program_ops, k_shm_ops, k_host_ops;
 k_memory *k_memory_new(void);
 void k_memory_put(k_memory *m);
@@ -179,6 +184,7 @@ int64_t k_mremap(uint64_t at, uint64_t old, uint64_t len, uint64_t flags, uint64
 bool k_region_find(k_memory *m, uint64_t at, k_region *out);
 void k_region_add(k_memory *m, uint64_t at, uint64_t len, int prot, const char *name);
 void k_region_name(uint64_t at, uint64_t len, const char *name);
+const k_inside *k_inside_at(k_file *f, uint64_t off);
 int64_t k_load(k_memory *m, const k_program *p);             /* a whole program at a new place: its address */
 k_file *k_shm_new(const char *name, uint64_t size);
 int64_t k_shm_resize(k_file *f, uint64_t size);
@@ -285,7 +291,7 @@ void k_fence_open(k_file **out);                                         /* a fi
 void k_say(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 void k_out(int fd, const char *s, size_t n);
 void k_missing(const char *what, uint64_t a, uint64_t b);                /* once each */
-extern int k_verbose;
+extern int k_verbose; extern const char *k_trace_name;           /* HARBOR_WATCH: the program or thread whose calls to tell */
 
 /* ---- calls ---- */
 int k_syscall(k_thread *t);                 /* from enter.S; 1 if the thread is over */

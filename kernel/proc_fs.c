@@ -292,6 +292,7 @@ static int64_t note_write(k_file *f, const void *p, uint64_t n, int64_t at) {
     note_file *o = f->p; char b[4096];
     uint64_t k = MIN(n, sizeof b - 1);
     memcpy(b, p, k), b[k] = 0;
+    if (o->which >= 0 && strstr(fixed[o->which].path, "/uevent")) return (int64_t)n;      /* asks for the device to be announced again */
     if (o->which >= 0) { lock(&fixed_l); free(fixed[o->which].now); fixed[o->which].now = strdup(b); unlock(&fixed_l); return (int64_t)n; }
     b[strcspn(b, "\n")] = 0;
     const char *r; k_thread *t; int64_t e = (int64_t)n;
