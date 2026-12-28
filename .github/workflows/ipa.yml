@@ -38,11 +38,13 @@ jobs:
         run: |
           mkdir -p empty/files && touch empty/index empty/data.bin
           BUILD="${{ github.run_number }} (${GITHUB_SHA::7})" NUMBER=${{ github.run_number }} bash app/build.sh empty out
-          codesign -f -s - out/Harbor.app/Harbor && codesign --remove-signature out/Harbor.app/Harbor
+          codesign -f -s - out/Harbor.app/Harbor && codesign --remove-signature out/Harbor.app/Harbor; rm -rf out/Harbor.app/_CodeSignature
           xcrun vtool -show-build out/Harbor.app/Harbor
-          tar -C out -cf app.tar Harbor.app
+          tar -C out -cf app.tar Harbor.app; [ -d out/Harbor.dSYM ] && tar -C out -czf symbols.tgz Harbor.dSYM; true
       - uses: actions/upload-artifact@v4
-        with: { name: app, path: app.tar, retention-days: 7, overwrite: true }
+        with: { name: app, path: 'app.tar', retention-days: 7, overwrite: true }
+      - uses: actions/upload-artifact@v4
+        with: { name: symbols, path: symbols.tgz, retention-days: 30, overwrite: true }
   ipa:
     needs: [packs, compile]
     if: always() && needs.packs.result == 'success'
