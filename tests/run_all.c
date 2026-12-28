@@ -44,6 +44,14 @@ int main(int argc, char **argv)
     if (!hb_add_list(argv[1], argv[2])) { printf("no list\n"); return 2; }
     if (argc > 5 && !strcmp(argv[5], "boot")) {
         if (hb_boot(err, sizeof err) < 0) { fprintf(stderr, "%s\n", err); return 127; }
+        /* HB_TOUCH: fingers, as "seconds phase x y, ..." */
+        double at = 0;
+        for (const char *t = getenv("HB_TOUCH"); t && *t; t = strchr(t, ',') ? strchr(t, ',') + 1 : "") {
+            double when; int phase, x, y;
+            if (sscanf(t, "%lf %d %d %d", &when, &phase, &x, &y) != 4) break;
+            if (when > at) { usleep((useconds_t)((when - at) * 1e6)); at = when; }
+            hb_touch(phase, 0, x, y, when);
+        }
         sleep(argc > 6 ? (unsigned)atoi(argv[6]) : 10);
         hb_missing_calls(seen, sizeof seen);
         static char list[16384];

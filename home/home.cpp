@@ -305,7 +305,7 @@ static void touch_step()
         card_held = -1;
     }
     float dx = touch.x - finger.x, dy = touch.y - finger.y;
-    if (finger.doing == finger.undecided && touch.down && (fabsf(dx) > 9 || fabsf(dy) > 9)) {
+    if (finger.doing == finger.undecided && (touch.down || touch.ended) && (fabsf(dx) > 9 || fabsf(dy) > 9)) {      /* a flick can be over by now */
         bool panel_open = panel.target > .5f, up = fabsf(dy) > fabsf(dx);
         if (finger.level) finger.doing = finger.pulling;
         else if (panel_open || in_panel_zone(finger.x, finger.y)) {
@@ -324,9 +324,11 @@ static void touch_step()
         } else if (finger.scroll && up) finger.doing = finger.scrolling;
         else if (finger.button) finger.doing = finger.nothing;
         if (finger.doing != finger.undecided) {
-            finger.x = touch.x;
-            finger.y = touch.y;
-            dx = dy = 0;
+            if (!touch.ended) {
+                finger.x = touch.x;
+                finger.y = touch.y;
+                dx = dy = 0;
+            }
             if (finger.button) { if (Spring *s = press_of(finger.button, false)) s->aim(0, .38f, .55f); finger.button = 0; }
         }
     }
@@ -353,7 +355,7 @@ static void touch_step()
             float speed = panel_closing ? fabsf(touch.vy) > fabsf(touch.vx) ? touch.vy / (H * .36f) : -touch.vx / (W * .72f) : panel_from_side ? -touch.vx / (W * .72f) : touch.vy / (H * .36f);
             bool on = panel.value + speed * .18f > (panel_closing ? .72f : .38f);
             panel.aim(on ? 1 : 0, .42f * pace, on ? .80f : 1);
-            panel.speed = speed;
+            panel.speed = fmaxf(-7, fminf(7, speed));
         }
         break;
     }
@@ -542,7 +544,7 @@ static void draw_window(int a)
     if (seen > .004f) {
         State here = now;
         now.alpha *= seen;
-        now.live = full && panel.value < .05f;
+        now.live = mode == in_app && front == a && open > .85f && overview.value < .05f && panel.value < .05f;      /* it need not have come to rest */
         now.clip = r;
         now.clip_radius = radius;
         float s = fmaxf(r.w / W, r.h / H);
