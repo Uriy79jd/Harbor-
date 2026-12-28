@@ -66,6 +66,7 @@ jobs:
           tail -20 logs/echo.txt
           bash out/start packs root1 -t 30 /system/bin/sh -c 'uname -a; id; (sleep 0.2; echo b) & echo a; wait; ls / | cat; ps -A' > logs/shell.txt 2>&1; echo "shell: $?"
           tail -40 logs/shell.txt
+          (sleep 140; sample "$(pgrep -f 'out/run .*root2.* boot' | tail -1)" 2 -mayDie -file logs/sample.txt) & # where Apple's own code stands, should a thread hang in it
           bash out/start packs root2 -t 150 boot > logs/boot.txt 2>&1; echo "boot: $?"
           sips -s format png logs/screen.ppm --out logs/screen.png; rm -f logs/screen.ppm
           grep -a -A400 '^==== running' logs/boot.txt | grep threads
