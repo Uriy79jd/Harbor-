@@ -32,7 +32,7 @@ int main(int argc, char **argv) {
     static char text[1 << 20];
     if (!strcmp(argv[i], "boot")) {
         if (harbor_boot(why, sizeof why) < 0) { fprintf(stderr, "%s\n", why); return 1; }
-        for (int ms = 0; (code = harbor_wait(1, -1)) == 124 && ms < seconds * 1000; ms += 100) usleep(100000);
+        for (int ms = 0; (code = harbor_wait(1, -1)) == 124 && ms < seconds * 1000; ms += 100) { usleep(100000); if (ms % 20000 == 19900 && getenv("HARBOR_PICTURE")) save_picture(getenv("HARBOR_PICTURE")); }
         if (getenv("HARBOR_PICTURE")) save_picture(getenv("HARBOR_PICTURE"));
         uint64_t m[4]; harbor_memory(m);
         harbor_uses(text, sizeof text);

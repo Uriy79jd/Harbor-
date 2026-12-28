@@ -152,7 +152,8 @@ def main():
                         for program, copy, line in inside(full, f"/{rel}/{name}", tmp.name):
                             programs.append((program, copy))
                             packed.append(line)
-    ours = "system/etc/param/ohos_const/harbor.para"        # the only file that is not the stock system's
+    ours = "system/etc/param/ohos_const/harbor.para"        # Harbor's own settings of the stock system
+    os.makedirs(os.path.dirname(f"{out}/files/{ours}"), exist_ok=True)
     shutil.copyfile(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../system/harbor.para"), f"{out}/files/{ours}")
     index.append(f"F /{ours} {os.path.getsize(f'{out}/files/{ours}')} 500")
     pack, at, n, data_at = None, 0, 0, 0
