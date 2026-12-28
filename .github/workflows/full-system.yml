@@ -1,0 +1,57 @@
+name: Full system
+# Boots the whole OpenHarmony image natively on an Apple Silicon Mac, for work on claude/full-openharmony. What programs said goes to the
+# branch claude/full-openharmony-log, because a run's own log is slow to read by hand.
+on:
+  push:
+    branches: [claude/full-openharmony]
+permissions:
+  contents: write
+concurrency:
+  group: full-system
+  cancel-in-progress: true
+jobs:
+  programs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - id: sdk
+        uses: openharmony-rs/setup-ohos-sdk@cfd996a9cff9e72a7e59827cb5424fcfae4ada3e
+        with:
+          version: "7.0"
+          components: native
+          cache: true
+      - env:
+          OHOS_SDK_NATIVE: ${{ steps.sdk.outputs.ohos_sdk_native }}
+        run: tools/build_guest.sh build/programs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: programs
+          path: build/programs
+  mac:
+    needs: programs
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: programs
+          path: build/programs
+      - id: files
+        uses: actions/cache@v4
+        with:
+          path: files
+          key: system-v7.0.7-1
+      - name: Get the OpenHarmony 7.0 system
+        if: steps.files.outputs.cache-hit != 'true'
+        run: |
+          brew install e2fsprogs
+          PATH="$(brew --prefix e2fsprogs)/sbin:$PATH" tools/get_system.sh files
+      - name: Boot it
+        run: bash tests/full_boot.sh
+      - name: Keep what it said
+        if: always()
+        run: |
+          mkdir -p build/log && cd build/log && git init -q && git checkout -qb log && git add -A
+          git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "Log of ${{ github.sha }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" log:claude/full-openharmony-log

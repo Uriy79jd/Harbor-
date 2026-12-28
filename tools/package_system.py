@@ -59,7 +59,8 @@ def main():
                 continue
             have.add(guest)
             with open(p, "rb") as h:
-                elf = h.read(4) == b"\x7fELF"
+                head = h.read(20)
+            elf = head[:4] == b"\x7fELF" and head[16:20] == b"\3\0\xb7\0" and not f.endswith(".an")    # .an: ArkCompiler's own format
             add(p, guest) if elf else plain.append((p, guest))
     # The image's own links, as far as what they lead to is here.
     links = dict(l.split() for l in open(os.path.join(a.system, "links.txt")) if len(l.split()) == 2)
