@@ -5,7 +5,7 @@ import math, os, struct, sys
 import cv2, numpy as np
 from PIL import Image, ImageDraw, ImageFont
 fonts = sys.argv[1]
-TEXT = "".join(map(chr, range(32, 127))) + "\u2019\u201c\u201d\u2013\u2026\u00b7\u00b0"
+TEXT = "".join(map(chr, range(32, 127))) + "\u2019\u201c\u201d\u2013\u2026\u00b7\u00b0\u2022\u2014\u2018\u20ac\u2039\u203a\u2212\u00d7\u00f7" + "".join(map(chr, [*range(0xa1, 0xad), 0xae, *range(0xb1, 0xb7), *range(0xb8, 0x100), 0x105, 0x107, 0x10d, 0x119, 0x11f, 0x131, 0x141, 0x142, 0x144, 0x151, 0x15b, 0x15e, 0x15f, 0x160, 0x161, 0x171, 0x17a, 0x17c, 0x17d, 0x17e]))
 FACES = [("Inter-Regular.otf", 48, TEXT), ("Inter-Medium.otf", 48, TEXT), ("Inter-SemiBold.otf", 48, TEXT), ("InterDisplay-Light.otf", 128, "0123456789:%Of.,-+ e")]
 MONO = ("/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf", 40, "".join(map(chr, range(32, 127))))          # the terminal
 HUGE = ("InterDisplay-SemiBold.otf", 176, "0123456789:")          # the lock screen's clock, with distances that reach further: it is made of glass

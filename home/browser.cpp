@@ -236,7 +236,7 @@ static void read_page(Doc &d, char *html, const char *type)
                 t[n] = 0;
                 if (!plain_text) plain(t);
                 if (skip) continue;
-                for (char *q = t; *q;) { char *s = q; while (*q && *q != ' ') q++; bool more = *q; *q = 0; if (*s) add(word(d, s, strlen(s)), -1); if (more) { gap(1); q++; } }
+                for (char *q = t; *q;) { char *s = q; while (*q && *q != ' ') q++; bool more = *q; *q = 0; for (size_t n_ = strlen(s); n_;) { size_t k_ = n_ > 32 ? 28 : n_; while (k_ < n_ && (s[k_] & 0xc0) == 0x80) k_++; add(word(d, s, k_), -1); s += k_; n_ -= k_; }       /* an endless word is cut */ if (more) { gap(1); q++; } }
             }
             p = e;
             continue;
@@ -588,7 +588,8 @@ void browser_draw()
         Color sheet = theme.dark ? theme.page : hex(0xffffff);
         box({ 0, 0, W, safe_top + 2 }, 0, sheet);
         box({ 0, safe_top + 2, W, 16 }, 0, sheet, with(sheet, 0));
-        box({ 0, nav_top - 40, W, H - nav_top + 40 }, 0, with(sheet, 0), with(sheet, .85f));
+        box({ 0, nav_top - 84, W, 84 }, 0, with(sheet, 0), with(sheet, .96f));
+        box({ 0, nav_top, W, H - nav_top }, 0, with(sheet, .96f), sheet);
     }
     /* The bar at the bottom, where a thumb reaches it. */
     float y = low - 62, side = 14, room = W - 2 * side, h = 48;

@@ -1056,6 +1056,7 @@ static bool draw_boot()
 /* ---- */
 
 static void demo();
+void terminal_run(const char *);
 void clock_tick();
 
 int main()
@@ -1214,6 +1215,8 @@ static void demo()
         return;
     }
     if (!strncmp(what, "panel", 5)) { if (at(2, 6)) { if (what[5]) open_app(app_settings); } if (at(3, 7)) panel.aim(1, .46f, .68f); return; }
+    if (!strncmp(what, "web ", 4)) { if (at(2, 6.2f)) open_app(app_browser); if (at(3, 7)) browser_open(what + 4); return; }
+    if (!strncmp(what, "run ", 4)) { if (at(2, 6.2f)) open_app(app_terminal); if (at(3, 7)) terminal_run(what + 4); return; }
     if (at(2, 6.2f)) {
         if (!strncmp(what, "page", 4)) { settings_open(atoi(what + 4)); open_app(app_settings); }
         else if (!strncmp(what, "app", 3)) open_app(atoi(what + 3) % apps);

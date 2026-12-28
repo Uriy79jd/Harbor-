@@ -118,7 +118,7 @@ static float differs(const char *typed, int n, const char *w, int m, float most)
         for (int j = 1; j <= m; j++) {
             char c = (char)tolower(w[j - 1]);
             float v = a[j - 1] + (t == c ? 0 : slip(t, c));
-            v = fminf(v, b[j - 1] + (c == '\'' ? .12f : j > 1 && c == tolower(w[j - 2]) ? .5f : .90f));       /* a letter left out */
+            v = fminf(v, b[j - 1] + (c == '\'' ? .12f : strchr("aeiou", c) ? .48f : j > 1 && c == tolower(w[j - 2]) ? .5f : .90f));       /* a letter left out */
             v = fminf(v, a[j] + (i > 1 && t == tolower(typed[i - 2]) ? .5f : .90f));                            /* one too many */
             if (i > 1 && j > 1 && t == tolower(w[j - 2]) && tolower(typed[i - 2]) == c) v = fminf(v, z[j - 2] + .5f);     /* two in the wrong order */
             b[j] = v;
@@ -365,10 +365,10 @@ static bool key(int n, Rect r, const char *label, Symbol s, const Look &l, bool 
     hot(KEY(n), r.inset(-3), hot_key);
     Rect q = stretch(KEY(n), r);
     Color c = strong ? theme.accent : dim ? l.dim : l.key;
-    if (k > .01f) glow({ q.mx(), q.my() + 4 }, q.w * .6f + 26, with(theme.accent, .40f * k));
+    if (k > .01f) glow({ q.mx(), q.my() + 3 }, fminf(q.w * .6f, 40) + 20, with(theme.accent, .16f * k));
     if (!theme.dark) box({ r.x, r.y + 1.2f, r.w, r.h }, 9, hex(0x5a6070, .32f));
     box(q, 9, mix(c, hex(0xffffff), theme.dark ? .05f : 0), c);
-    if (k > .01f) shine(KEY(n), q, 9, with(theme.accent, .75f));
+    if (k > .01f) shine(KEY(n), q, 9, with(theme.accent, .55f));
     Color t = strong ? hex(0xffffff) : l.text;
     if (label) text(Regular, size, q.mx(), q.my() + size * .335f, t, label, Center); else symbol(s, { q.mx(), q.my() }, 24, t);
     return clicked(KEY(n));

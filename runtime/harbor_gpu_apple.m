@@ -10,6 +10,10 @@
 #include <os/lock.h>
 #include "harbor_internal.h"
 
+#ifndef GL_BGRA
+#define GL_BGRA 0x80E1
+#endif
+
 static CAEAGLLayer *screen;
 
 void hb_set_screen(void *layer)
