@@ -62,5 +62,9 @@
   "sign": {
     "apl": "normal",
     "feature": "hos_system_app"
-  }
+  },
+  "granted": [
+    "ohos.permission.READ_CALENDAR",
+    "ohos.permission.WRITE_CALENDAR"
+  ]
 }
