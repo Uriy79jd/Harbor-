@@ -108,7 +108,7 @@ static NSString *report(const record *r, bool all) {
     NSArray *lines = [t componentsSeparatedByString:@"\n"];
     NSMutableArray *out = [NSMutableArray new];
     for (NSString *l in lines)
-        if ([l containsString:@" ended, status"] || [l containsString:@" ended by "] || [l containsString:@" kernel: gpu: "] || [l containsString:@"address space"] || [l containsString:@" kernel: no "] || [l containsString:@"kernel: signal"] || [l containsString:@"called from"] || [l containsString:@"harbor:"] || [l containsString:@"not there:"] || [l containsString:@" log F "] || [l containsString:@"exit with signal"])
+        if ([l containsString:@" ended, status"] || [l containsString:@" ended by "] || [l containsString:@" kernel: gpu: "] || [l containsString:@"address space"] || [l containsString:@" kernel: no "] || [l containsString:@"]: no place for "] || [l containsString:@" is taken"] || [l containsString:@"kernel: signal"] || [l containsString:@"called from"] || [l containsString:@"harbor:"] || [l containsString:@"not there:"] || [l containsString:@" log F "] || [l containsString:@"exit with signal"])
             [out addObject:l.length > 300 ? [l substringToIndex:300] : l];
     if (out.count > 300) [out removeObjectsInRange:NSMakeRange(100, out.count - 300)];
     [s appendFormat:@"\nWhat stands out\n%@\n", [out componentsJoinedByString:@"\n"]];
