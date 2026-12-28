@@ -69,6 +69,7 @@ static NSString *text_of(const record *r) {
 }
 static NSString *notes_of(const record *r) { return [[NSString alloc] initWithBytes:r->notes length:strnlen(r->notes, NOTES) encoding:NSISOLatin1StringEncoding] ?: @""; }
 
+static _Atomic uint64_t pictures; static CFAbsoluteTime last_picture;
 static void note(void) {                    /* how things stand */
     static char list[NOTES / 2], missing[NOTES / 8], uses[4096];
     harbor_list(list, sizeof list), harbor_missing(missing, sizeof missing), harbor_uses(uses, sizeof uses);
@@ -76,8 +77,8 @@ static void note(void) {                    /* how things stand */
     task_vm_info_data_t v; mach_msg_type_number_t n = TASK_VM_INFO_COUNT;
     if (task_info(mach_task_self(), TASK_VM_INFO, (task_info_t)&v, &n)) memset(&v, 0, sizeof v);
     static char next[NOTES];
-    snprintf(next, sizeof next, "after %.0f s: %d programs; memory used %llu MB, still allowed %zu MB; address space %llu MB for programs (code %llu, closed %llu, writable %llu), %llu MB in all, largest possible address %#llx\n%s\nPrograms\n%s\nAsked for but not there\n%s",
-             CFAbsoluteTimeGetCurrent() - began, harbor_running(), (unsigned long long)v.phys_footprint >> 20, os_proc_available_memory() >> 20, (unsigned long long)m[0] >> 20, (unsigned long long)m[1] >> 20,
+    snprintf(next, sizeof next, "after %.0f s: %d programs; %llu pictures shown, the last one %.1f s ago; memory used %llu MB, still allowed %zu MB; address space %llu MB for programs (code %llu, closed %llu, writable %llu), %llu MB in all, largest possible address %#llx\n%s\nPrograms\n%s\nAsked for but not there\n%s",
+             CFAbsoluteTimeGetCurrent() - began, harbor_running(), (unsigned long long)pictures, CFAbsoluteTimeGetCurrent() - last_picture, (unsigned long long)v.phys_footprint >> 20, os_proc_available_memory() >> 20, (unsigned long long)m[0] >> 20, (unsigned long long)m[1] >> 20,
              (unsigned long long)m[2] >> 20, (unsigned long long)m[3] >> 20, (unsigned long long)v.virtual_size >> 20, (unsigned long long)v.max_address, uses, list, missing);
     memcpy(now->notes, next, sizeof next);
 }
@@ -155,7 +156,7 @@ static NSInteger screen_w, screen_h;
 - (void)look {
     harbor_frame f;
     if (!harbor_frame_get(&f, self.shown)) return;
-    self.shown = f.number;
+    self.shown = f.number, pictures = f.number, last_picture = CFAbsoluteTimeGetCurrent();
     if (f.pixels && !self.alive)
         for (int y = f.height / 20; y < f.height && !self.alive; y += f.height / 10) for (int x = f.width / 20; x < f.width; x += f.width / 10) if (*(const uint32_t *)((const char *)f.pixels + y * f.stride + x * 4) & 0xFFFFFF) { self.alive = true; break; }
     if (f.pixels) {

@@ -399,7 +399,11 @@ static int64_t show_surface(Surface *s, Image *i) {
     glActiveTexture(GL_TEXTURE0 + (GLenum)c->unit);
     glViewport(view[0], view[1], view[2], view[3]), glColorMask(mask[0], mask[1], mask[2], mask[3]);
     for (int k = 0; k < 6; k++) if (on[k]) glEnable(caps[k]);
+    GLenum wrong; static _Atomic int told;
+    while ((wrong = glGetError())) if (atomic_fetch_add(&told, 1) < 200) k_say("gpu: error %#x since the last picture of %dx%d", wrong, i->w, i->h);
+    uint64_t from = k_now();
     glFinish();                             /* whoever gets the buffer next is told that it is ready (display.c) */
+    if (k_now() - from > 100000000) k_say("gpu: a picture of %dx%d took %llu ms", i->w, i->h, (unsigned long long)(k_now() - from) / 1000000);
     return ok ? 0 : -L_EINVAL;
 }
 
@@ -474,7 +478,10 @@ static uint64_t gpu(k_thread *t, uint64_t nr) {
     for (; *s; s++, from++) {
         if (*s == '8') { n += n & 1; memcpy(more + n, from, 8), n += 2; } else more[n++] = (uint32_t)*from;
     }
-    @autoreleasepool { return ((caller)k_gpu_call)(functions[i], t->r.x, t->r.q, more, n * 4, NULL); }
+    uint64_t from_when = k_now(), r;
+    @autoreleasepool { r = ((caller)k_gpu_call)(functions[i], t->r.x, t->r.q, more, n * 4, NULL); }
+    if (k_now() - from_when > 100000000) k_say("gpu: %s took %llu ms in %s", names[i].name, (unsigned long long)(k_now() - from_when) / 1000000, t->proc->comm);
+    return r;
 }
 int64_t k_gpu(k_thread *t, uint64_t nr) {
     static dispatch_once_t once;
