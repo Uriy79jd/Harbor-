@@ -1,0 +1,289 @@
+/* Harbor's kernel: what OpenHarmony's programs find where they expect Linux. It lives inside one iOS app, and every OpenHarmony program is
+ * a group of that app's threads with its own memory, files, signals and names. Program code runs directly on the processor; only what it
+ * asks of a kernel arrives here (enter.S, call.c).
+ *
+ * All programs share one address space. So nothing is copied to pass it on: pipes, sockets and binder hand over memory, and waiting for
+ * another program is waiting for another thread.
+ *
+ * Locks, outermost first: tasks (task.c), a process's memory, its file table, then the locks of single objects, queues, and last a
+ * thread's own. Memory of a program is touched with no lock held where that is possible, because the address may be bad: that ends in
+ * EFAULT (call.c), and it cannot if a lock would stay behind. */
+#pragma once
+#include <pthread.h>
+#include <setjmp.h>
+#include <stdatomic.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/types.h>
+#include <sys/uio.h>
+#include "harbor.h"
+#ifdef __APPLE__
+#include <os/lock.h>
+#endif
+
+#define PAGE 16384ull
+#define UP(x) (((uint64_t)(x) + PAGE - 1) & ~(PAGE - 1))
+#define DOWN(x) ((uint64_t)(x) & ~(PAGE - 1))
+#define MIN(a, b) ((a) < (b) ? (a) : (b))
+#define MAX(a, b) ((a) > (b) ? (a) : (b))
+#define LEN(a) (sizeof(a) / sizeof *(a))
+
+/* Linux's error numbers; Apple's differ from 35 on. */
+enum { L_EPERM = 1, L_ENOENT, L_ESRCH, L_EINTR, L_EIO, L_ENXIO, L_E2BIG, L_ENOEXEC, L_EBADF, L_ECHILD, L_EAGAIN, L_ENOMEM, L_EACCES, L_EFAULT, L_EBUSY = 16,
+       L_EEXIST, L_EXDEV, L_ENODEV, L_ENOTDIR, L_EISDIR, L_EINVAL, L_ENFILE, L_EMFILE, L_ENOTTY, L_EFBIG = 27, L_ENOSPC, L_ESPIPE, L_EROFS, L_EMLINK, L_EPIPE,
+       L_ERANGE = 34, L_ENAMETOOLONG = 36, L_ENOSYS = 38, L_ENOTEMPTY, L_ELOOP, L_ENODATA = 61, L_EOVERFLOW = 75, L_ENOTSOCK = 88, L_EDESTADDRREQ, L_EMSGSIZE, L_EPROTOTYPE,
+       L_ENOPROTOOPT, L_EPROTONOSUPPORT, L_EOPNOTSUPP = 95, L_EAFNOSUPPORT = 97, L_EADDRINUSE, L_EADDRNOTAVAIL, L_ENETDOWN, L_ENETUNREACH, L_ECONNABORTED = 103,
+       L_ECONNRESET, L_ENOBUFS, L_EISCONN, L_ENOTCONN, L_ETIMEDOUT = 110, L_ECONNREFUSED, L_EHOSTUNREACH = 113, L_EALREADY, L_EINPROGRESS,
+       /* Not for programs: the call was interrupted. AGAIN: do it again, unless a handler without SA_RESTART ran. ONCE: again only if none ran. */
+       RESTART_AGAIN = 512, RESTART_ONCE = 514 };
+int64_t k_errno(int host);                  /* as a negative Linux number */
+
+/* ---- locks ---- */
+#ifdef __APPLE__
+typedef struct { os_unfair_lock l; } k_lock;
+#define K_LOCK_INIT { OS_UNFAIR_LOCK_INIT }
+static inline void k_lock_host(k_lock *l) { os_unfair_lock_lock(&l->l); }
+static inline void k_unlock_host(k_lock *l) { os_unfair_lock_unlock(&l->l); }
+#else
+typedef struct { pthread_mutex_t l; } k_lock;
+#define K_LOCK_INIT { PTHREAD_MUTEX_INITIALIZER }
+static inline void k_lock_host(k_lock *l) { pthread_mutex_lock(&l->l); }
+static inline void k_unlock_host(k_lock *l) { pthread_mutex_unlock(&l->l); }
+#endif
+
+/* ---- threads ---- */
+typedef struct {                            /* enter.S knows these offsets */
+    uint64_t x[31], sp, pc, pstate, fpsr, fpcr;
+    __uint128_t q[32];
+} k_regs;
+
+typedef struct k_process k_process;
+typedef struct k_file k_file;
+typedef struct k_memory k_memory;
+typedef struct k_thread k_thread;
+struct k_thread {
+    k_regs r;
+    uint64_t host_sp;                       /* where our own stack continues while the program runs */
+    /* ---- */
+    _Atomic bool in_kernel;
+    _Atomic bool kicked;
+    int held;                               /* locks */
+    jmp_buf bad_address;
+    k_process *proc;
+    int tid;
+    pthread_t host;
+    uint64_t x0, deadline;                  /* of the call in progress; a deadline survives the call being done again */
+    uint64_t tls, clear_tid;
+    uint64_t late_unmap[2];                 /* its own stack: given back when it no longer stands on it */
+    _Atomic uint64_t blocked, pending;      /* signals: bit n-1 */
+    uint64_t saved_mask; bool has_saved_mask;
+    uint64_t alt_sp, alt_size; uint32_t alt_flags;
+    bool full;                              /* every register counts on the way out, not only those a call keeps */
+    bool over;
+    int64_t info[65][4];                    /* si_code and what follows, per signal */
+    char name[16];
+    pthread_mutex_t m; pthread_cond_t c; bool woken;
+    uint64_t token, first_token; bool own_token;
+    struct k_binder_thread *binder;
+    int calls_out;
+    uint64_t last_call;
+    void *signal_stack;
+    k_thread *next;                         /* of the same process */
+};
+k_thread *k_self(void);
+static inline void lock(k_lock *l) { k_lock_host(l); k_thread *t = k_self(); if (t) t->held++; }
+static inline void unlock(k_lock *l) { k_thread *t = k_self(); if (t) t->held--; k_unlock_host(l); }
+
+/* ---- waiting ---- */
+typedef struct k_waiter k_waiter;
+typedef struct { k_lock l; k_waiter *first; } k_queue;
+struct k_waiter { k_waiter *next, **prev; k_queue *q; void (*fn)(k_waiter *); void *arg; };
+void k_queue_init(k_queue *q);
+void k_queue_add(k_queue *q, k_waiter *w);
+void k_queue_del(k_waiter *w);
+void k_wake(k_queue *q);
+void k_wake_thread(k_thread *t);
+void k_wake_waiter(k_waiter *w);            /* fn for a waiting thread, which is arg */
+int k_sleep(uint64_t deadline);             /* until woken: 0; -L_ETIMEDOUT; or -L_EINTR. Deadlines are k_now() times, 0 for none */
+bool k_must_stop(k_thread *t);
+uint64_t k_now(void);                       /* nanoseconds, monotonic */
+#define K_WAIT(queue, until, cond) ({ k_waiter w_ = { .fn = k_wake_waiter, .arg = k_self() }; int r_ = 0; k_queue_add(queue, &w_); \
+    while (!(cond) && !(r_ = k_sleep(until))) { } k_queue_del(&w_); r_; })
+typedef struct k_timer { uint64_t when; void (*fn)(void *); void *arg; struct k_timer *next; bool on; } k_timer;
+void k_timer_set(k_timer *t, uint64_t when);        /* 0: off. fn runs on the timer thread */
+void k_timer_drop(k_timer *t);                      /* off, and fn is not running any more */
+
+/* ---- files ---- */
+typedef struct k_poll { void (*add)(struct k_poll *, k_queue *); } k_poll;
+enum { P_IN = 1, P_PRI = 2, P_OUT = 4, P_ERR = 8, P_HUP = 16, P_NVAL = 32, P_RDHUP = 0x2000 };
+enum { O_L_CREAT = 0100, O_L_EXCL = 0200, O_L_TRUNC = 01000, O_L_APPEND = 02000, O_L_NONBLOCK = 04000, O_L_DIRECTORY = 040000, O_L_NOFOLLOW = 0100000,
+       O_L_CLOEXEC = 02000000, O_L_PATH = 010000000 };
+struct l_stat {
+    uint64_t dev, ino; uint32_t mode, nlink, uid, gid; uint64_t rdev, pad1; int64_t size; int32_t blksize, pad2; int64_t blocks;
+    int64_t atime, atime_ns, mtime, mtime_ns, ctime, ctime_ns; uint32_t unused[2];
+};
+typedef struct {
+    const char *name;
+    int64_t (*read)(k_file *, void *, uint64_t, int64_t at);         /* at < 0: from the file's own position */
+    int64_t (*write)(k_file *, const void *, uint64_t, int64_t at);
+    int (*poll)(k_file *, k_poll *);                                 /* what is possible now; tells k_poll which queues would say more */
+    int64_t (*ioctl)(k_file *, uint64_t cmd, uint64_t arg);
+    int64_t (*map)(k_file *, uint64_t at, uint64_t len, int prot, uint64_t flags, uint64_t off);  /* at the address given, which is reserved */
+    int64_t (*seek)(k_file *, int64_t, int);
+    void (*stat)(k_file *, struct l_stat *);
+    void (*close)(k_file *);
+} k_ops;
+struct k_file {
+    const k_ops *ops;
+    _Atomic int refs;
+    _Atomic uint32_t flags;                 /* as in open */
+    int host;                               /* a file of iOS, or -1 */
+    int64_t pos;
+    uint64_t size;
+    char *path;                             /* the name it was opened by, or NULL */
+    void *p;                                /* what the kind of file keeps */
+    k_lock l;
+    struct k_item *items;                   /* epolls that watch it */
+};
+k_file *k_file_new(const k_ops *ops, void *p, uint32_t flags);
+k_file *k_hold(k_file *f);
+void k_put(k_file *f);
+k_file *k_fd(int64_t fd);                   /* give it back with k_put */
+int64_t k_fd_new(k_file *f, bool cloexec, int from);         /* takes the reference over, also when it fails */
+int64_t k_fd_in(k_process *p, k_file *f, bool cloexec, int from);
+void k_text_file(char *text, size_t n, k_file **out);        /* a read-only file with this content, which it owns */
+bool k_blocking(const k_file *f);
+
+/* ---- memory ---- */
+typedef struct { uint64_t at, len, off; uint32_t prot; bool shared; const void *obj; char *name; } k_region;       /* obj, off: the same memory for others too */
+struct k_memory { _Atomic int refs; k_lock l; k_region *r; int n, cap; uint64_t total; uint64_t args[2], brk; };
+typedef struct k_program {                  /* one converted file (convert/pack.py) */
+    char *path; int pack; uint64_t code_at, code_size, data_at, data_size, span, entry; bool raw;
+} k_program;
+extern const k_ops k_program_ops, k_shm_ops, k_host_ops;
+k_memory *k_memory_new(void);
+void k_memory_put(k_memory *m);
+int64_t k_mmap(uint64_t at, uint64_t len, uint64_t prot, uint64_t flags, k_file *f, uint64_t off);
+int64_t k_munmap(k_memory *m, uint64_t at, uint64_t len);
+int64_t k_mprotect(uint64_t at, uint64_t len, uint64_t prot);
+int64_t k_mremap(uint64_t at, uint64_t old, uint64_t len, uint64_t flags, uint64_t to);
+bool k_region_find(k_memory *m, uint64_t at, k_region *out);
+void k_region_name(uint64_t at, uint64_t len, const char *name);
+int64_t k_load(k_memory *m, const k_program *p);             /* a whole program at a new place: its address */
+k_file *k_shm_new(const char *name, uint64_t size);
+int64_t k_shm_resize(k_file *f, uint64_t size);
+void *k_shm_memory(k_file *f);                               /* our own view of it */
+void *k_save_memory(k_memory *m);                            /* for fork: the child runs in the parent's place */
+void k_restore_memory(k_memory *m, void *saved);
+
+/* ---- names ---- */
+typedef struct k_names k_names;             /* what a process sees as its file tree: mounts and its root */
+k_names *k_names_copy(k_names *n);
+void k_names_put(k_names *n);
+extern k_names k_first_names;
+const k_program *k_program_at(const char *path);
+bool k_files_init(const char *system, const char *root);
+int64_t k_open(const char *path, uint32_t flags, uint32_t mode, k_file **out);      /* for ourselves: a full path */
+int64_t k_name_call(uint64_t nr, const uint64_t *a, bool *mine);
+int64_t k_proc_open(const char *path, uint32_t flags, k_file **out);                /* what is below /proc and /sys; -L_ENOENT */
+int k_proc_kind(const char *path, char *link, size_t cap);                          /* 0 nothing, 'f', 'd' or 'l' */
+int k_proc_list(const char *path, void (*add)(void *, char, const char *), void *arg);
+int64_t k_dev_open(const char *path, uint32_t flags, k_file **out);
+bool k_dev_known(const char *path);
+void k_dev_list(const char *dir, void (*add)(void *, char, const char *), void *arg);
+extern char k_root[1024], k_system[1024];
+void k_stat_file(k_file *f, struct l_stat *s);
+
+/* ---- processes ---- */
+typedef struct { uint64_t handler, flags, restorer, mask; } k_action;
+#define FDS 32768
+struct k_process {
+    int pid, ppid, pgid, sid;
+    _Atomic int refs;
+    k_memory *mem;
+    k_lock files_l; k_file **fd; uint8_t *cloexec; int nfd;
+    k_names *names; char cwd[1024]; uint32_t umask;
+    uint32_t uid, euid, suid, gid, egid, sgid, groups[32]; int ngroups;
+    uint64_t caps;
+    k_action act[65];
+    _Atomic uint64_t pending; int64_t info[65][4];
+    k_thread *threads; int nthreads;
+    _Atomic bool dying;
+    _Atomic(k_thread *) freezer; int parked;      /* everybody but this thread stands still */
+    bool zombie, borrows, stopped;
+    int status;
+    k_queue children, ended;
+    char comm[16]; char *exe, *cmdline; size_t cmdline_len;
+    char oom[8]; uint64_t started;
+    uint64_t token, first_token;
+    k_timer alarm; uint64_t alarm_every;
+    struct { k_timer t; bool used; int sig, tid; uint64_t value, every; k_process *p; } timers[32];
+    struct k_binder *binders[4];
+    k_process *next;
+};
+extern k_lock k_tasks;
+extern k_process *k_processes;
+extern k_queue k_task_changed;
+#define PROC (k_self()->proc)
+k_process *k_process_find(int pid);         /* with k_tasks held */
+int64_t k_clone(k_thread *t);
+int64_t k_execve(const char *path, char *const *argv, char *const *envp);
+void k_exit_process(k_process *p, int status);
+int64_t k_wait(int pid, int *status, int options, void *info);
+int64_t k_kill(int pid, int tid, int sig, int code, uint64_t value);
+void k_signal_process(k_process *p, int sig, const int64_t info[4]);     /* with k_tasks held */
+void k_signal_thread(k_thread *t, int sig, const int64_t info[4]);
+void k_fault(k_thread *t, int sig, uint64_t address, int code);          /* the program did something it may not; its registers are in t->r */
+int64_t k_sigreturn(k_thread *t);
+void k_way_out(k_thread *t, int64_t result);                             /* signals, stopping, and the call's result */
+void k_after_interrupt(k_thread *t);
+void k_restart_check(void);
+
+/* ---- the kinds of files there are ---- */
+int64_t k_pipe_call(uint64_t nr, const uint64_t *a, bool *mine);         /* pipe.c: pipes and local sockets */
+int64_t k_net_socket(int domain, int type, int proto);                   /* net.c: the internet */
+int64_t k_event_call(uint64_t nr, const uint64_t *a, bool *mine);        /* event.c: poll, epoll, eventfd, timerfd, signalfd, inotify */
+void k_forget_items(k_file *f);
+void k_signal_arrived(k_process *p);
+int64_t k_binder_open(int which, k_file **out);                          /* binder.c */
+void k_binder_thread_gone(k_thread *t);
+int64_t k_futex(uint64_t at, uint64_t op, uint64_t val, uint64_t arg, uint64_t at2, uint64_t val3);     /* futex.c */
+void k_futex_wake(uint64_t at, int n);
+int64_t k_gpu(uint64_t n, const uint64_t *a);
+int64_t k_input_open(int which, k_file **out);
+int64_t k_drm_open(k_file **out);
+
+/* ---- saying things ---- */
+void k_say(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
+void k_out(int fd, const char *s, size_t n);
+void k_missing(const char *what, uint64_t a, uint64_t b);                /* once each */
+extern int k_verbose;
+
+/* ---- calls ---- */
+void k_syscall(k_thread *t);                /* from enter.S */
+int64_t k_dispatch(k_thread *t);
+
+/* ---- the port: what differs between Apple systems and Linux ---- */
+bool k_port_init(void);
+void k_port_thread_begin(k_thread *t);
+void k_port_thread_end(k_thread *t);
+void k_port_set_tls(uint64_t v);
+uint64_t k_port_tls(void);
+void k_port_kick(k_thread *t);              /* interrupts whatever its host thread is doing */
+void k_port_full(k_thread *t);              /* leave with every register from t->r */
+bool k_port_packs(const char *dir);
+void *k_port_reserve(uint64_t at, uint64_t len);     /* exactly there if at is not 0; NULL if something is there. No access yet */
+bool k_port_code(uint64_t at, int pack, uint64_t off, uint64_t len);
+void k_port_read_code(int pack, uint64_t off, void *to, uint64_t len);
+int64_t k_port_shm_new(uint64_t size);      /* a handle */
+void k_port_shm_free(int64_t h);
+bool k_port_shm_map(int64_t h, uint64_t at, uint64_t len, uint64_t off, int prot);
+void *k_port_copy(uint64_t at, uint64_t len);        /* the memory as it is now */
+void k_port_copy_back(void *copy, uint64_t at, uint64_t len);
+uint64_t k_port_trim(uint64_t len);         /* how much of a large empty reservation to really set aside */
+void k_enter(k_thread *t);                  /* enter.S: runs the program from t->r until k_leave */
+void k_leave(k_thread *t) __attribute__((noreturn));
+void k_entry(void);

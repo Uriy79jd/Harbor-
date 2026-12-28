@@ -1,0 +1,149 @@
+#!/usr/bin/env python3
+"""Turn a stock OpenHarmony system into what the app carries: pack.py [--linux] SYSTEM OUT
+
+SYSTEM has system/, vendor/ and links.txt (system/get_system.sh). OUT gets:
+
+    packN.dylib   the code of all programs and libraries, one after the other. A few large files instead of 3,300, because iOS checks and
+                  opens each one. With --linux: plain files, to try the kernel on an ordinary Linux machine.
+    data.bin      how each one's own data starts out
+    index         what is where, a line each:  P path pack code_at code_size data_at data_size span entry   or  L path target
+    files/        everything that is not a program, untouched
+"""
+import hashlib
+import os
+import shutil
+import struct
+import sys
+from concurrent.futures import ProcessPoolExecutor
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import image
+
+PAGE = image.PAGE
+MOST = 240 << 20                    # of one pack: a jump inside an image never leaves it, and signing stays quick
+STUBS = "arkcompiler/stub.an"       # ArkCompiler's own ready-made machine code, which is not for the dynamic linker
+
+
+def convert(job):
+    path, target = job
+    with open(path, "rb") as f:
+        raw = f.read()
+    if path.endswith(STUBS):
+        phoff, = struct.unpack_from("<Q", raw, 32)
+        size = image.up(len(raw))
+        code = raw + bytes(size - len(raw))
+        if b"\x01\x00\x00\xd4" in code:
+            for i in range(0, len(code), 4):
+                if code[i:i + 4] == b"\x01\x00\x00\xd4":
+                    raise image.Unsupported(f"{path}: a kernel call in ready-made code")
+        return code, b"", size, 0
+    if not image.is_program(raw[:20]):
+        return None
+    try:
+        i = image.Image(raw, target)
+    except image.Unsupported as e:
+        raise SystemExit(f"{path}: {e}")
+    return i.code_bytes, i.data_bytes, i.span, i.entry
+
+
+def is_elf(path):
+    with open(path, "rb") as f:
+        return f.read(4) == b"\x7fELF"
+
+
+def dylib(name, size):
+    """The front page of a library that is nothing but code, and what follows the code. codesign adds the signature itself."""
+    def text(s, n):
+        return s.encode().ljust(n, b"\0")
+
+    def command(kind, body):
+        body += bytes(-len(body) % 8)
+        return struct.pack("<II", kind, 8 + len(body)) + body
+
+    ident = f"@rpath/{name}"
+    end = PAGE + size
+    exports = bytes(8)
+    symbol = struct.pack("<IBBHQ", 1, 0x0F, 1, 0, PAGE)     # one name, so that every tool takes it for an ordinary library
+    strings = b"\0_" + name.split(".")[0].encode() + b"\0"
+    strings += bytes(-len(strings) % 8)
+    link = exports + symbol + strings
+    segment = struct.pack("<16sQQQQiiII", text("__TEXT", 16), 0, end, 0, end, 5, 5, 1, 0) + \
+        struct.pack("<16s16sQQIIIIIIII", text("__text", 16), text("__TEXT", 16), PAGE, size, PAGE, 14, 0, 0, 0x80000400, 0, 0, 0)
+    commands = [
+        command(0x19, segment),
+        command(0x19, struct.pack("<16sQQQQiiII", text("__LINKEDIT", 16), end, image.up(len(link)), end, len(link), 1, 1, 0, 0)),
+        command(0x0D, struct.pack("<IIII", 24, 1, 0x10000, 0x10000) + text(ident, len(ident) + 1)),
+        command(0x80000022, struct.pack("<10I", 0, 0, 0, 0, 0, 0, 0, 0, end, 8)),
+        command(0x02, struct.pack("<4I", end + 8, 1, end + 24, len(strings))),
+        command(0x0B, struct.pack("<18I", 0, 0, 0, 1, 1, *[0] * 13)),
+        command(0x1B, hashlib.md5(f"{name} {size}".encode()).digest()),
+        command(0x32, struct.pack("<IIII", int(os.environ.get("HARBOR_PLATFORM", "2")), 0x110000, 0x1A0000, 0)),
+        command(0x0C, struct.pack("<IIII", 24, 2, 0x5470000, 0x10000) + text("/usr/lib/libSystem.B.dylib", 27)),
+    ]
+    head = struct.pack("<IiiIIIII", 0xFEEDFACF, 0x0100000C, 0, 6, len(commands), sum(map(len, commands)), 0x00100085, 0) + b"".join(commands)
+    return head.ljust(PAGE, b"\0"), link
+
+
+def main():
+    args = [a for a in sys.argv[1:] if a != "--linux"]
+    linux = "--linux" in sys.argv
+    if len(args) != 2:
+        raise SystemExit(__doc__)
+    source, out = args
+    shutil.rmtree(out, ignore_errors=True)
+    os.makedirs(f"{out}/files")
+    programs, others, seen = [], 0, {}
+    for part in ("system", "vendor"):
+        for folder, folders, names in os.walk(f"{source}/{part}"):
+            folders.sort()
+            rel = os.path.relpath(folder, source)
+            os.makedirs(f"{out}/files/{rel}", exist_ok=True)
+            for name in sorted(names):
+                full = f"{folder}/{name}"
+                if os.path.islink(full):
+                    raise SystemExit(f"{full}: links belong in links.txt")
+                if is_elf(full) and (full.endswith(STUBS) or image.is_program(open(full, "rb").read(20))):
+                    programs.append((f"/{rel}/{name}", full))
+                else:
+                    shutil.copyfile(full, f"{out}/files/{rel}/{name}")
+                    others += 1
+    index, pack, at, n, data_at = [], None, 0, 0, 0
+
+    def finish():
+        if pack and not linux:
+            head, link = dylib(f"pack{n}.dylib", at)
+            pack.write(link)
+            pack.seek(0)
+            pack.write(head)
+        if pack:
+            pack.close()
+
+    target = image.LINUX if linux else image.APPLE
+    with ProcessPoolExecutor() as pool, open(f"{out}/data.bin", "wb") as data:
+        for (name, _), (code, start, span, entry) in zip(programs, pool.map(convert, [(f, target) for _, f in programs], chunksize=8)):
+            key = hashlib.sha256(code + start).digest()
+            if key in seen:                                 # the same library under two names
+                index.append(f"P {name} {seen[key]}")
+                continue
+            if pack is None or at + len(code) > MOST:
+                finish()
+                n, at = n + (pack is not None), 0
+                pack = open(f"{out}/pack{n}.{'bin' if linux else 'dylib'}", "wb")
+                if not linux:
+                    pack.write(bytes(PAGE))
+            pack.write(code)
+            data.write(start + bytes(-len(start) % PAGE))
+            seen[key] = f"{n} {at} {len(code)} {data_at} {len(start)} {span} {entry}"
+            index.append(f"P {name} {seen[key]}")
+            at += len(code)
+            data_at += image.up(len(start))
+        finish()
+    with open(f"{source}/links.txt") as f:
+        index += ["L " + line.strip() for line in f if line.strip()]
+    with open(f"{out}/index", "w") as f:
+        f.write("\n".join(index) + "\n")
+    print(f"{len(programs)} programs in {n + 1} packs, {others} other files, {len(index) - len(programs)} links")
+
+
+if __name__ == "__main__":
+    main()
