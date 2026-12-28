@@ -1,15 +1,29 @@
 /* Waiting: threads that wait for something, and things that happen at a time. */
 #include "kernel.h"
 #include <errno.h>
+#include <stdlib.h>
 #include <time.h>
 
+/* HARBOR_SLOW=5 lets time pass five times as slowly: for trying the system on a machine that has to emulate the processor, where its watchdogs
+ * would otherwise end services that are only slow. */
+static uint64_t slow = 1, began, began_wall;
 uint64_t k_now(void) {
 #ifdef __APPLE__
     return clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
 #else
     struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t);
-    return (uint64_t)t.tv_sec * 1000000000 + (uint64_t)t.tv_nsec;
+    uint64_t now = (uint64_t)t.tv_sec * 1000000000 + (uint64_t)t.tv_nsec;
+    if (!began) {
+        const char *s = getenv("HARBOR_SLOW");
+        began_wall = k_wall(), slow = s && atoi(s) > 0 ? (uint64_t)atoi(s) : 1, began = now;
+    }
+    return began + (now - began) / slow;
 #endif
+}
+uint64_t k_wall(void) {
+    if (began_wall && slow > 1) return began_wall + k_now() - began;
+    struct timespec t; clock_gettime(CLOCK_REALTIME, &t);
+    return (uint64_t)t.tv_sec * 1000000000 + (uint64_t)t.tv_nsec;
 }
 
 void k_queue_init(k_queue *q) { k_lock l = K_LOCK_INIT; q->l = l; q->first = NULL; }
@@ -50,7 +64,7 @@ static void wait_until(k_thread *t, uint64_t deadline) {
     pthread_cond_timedwait_relative_np(&t->c, &t->m, &s);
 #else
     struct timespec s; clock_gettime(CLOCK_REALTIME, &s);
-    left += (uint64_t)s.tv_nsec;
+    left = left * slow + (uint64_t)s.tv_nsec;
     s.tv_sec += (time_t)(left / 1000000000), s.tv_nsec = (long)(left % 1000000000);
     pthread_cond_timedwait(&t->c, &t->m, &s);
 #endif
@@ -126,7 +140,7 @@ static void *timer_thread(void *unused) {
                 pthread_cond_timedwait_relative_np(&tc, &tm, &s);
 #else
                 clock_gettime(CLOCK_REALTIME, &s);
-                uint64_t left = when - now + (uint64_t)s.tv_nsec;
+                uint64_t left = (when - now) * slow + (uint64_t)s.tv_nsec;
                 s.tv_sec += (time_t)(left / 1000000000), s.tv_nsec = (long)(left % 1000000000);
                 pthread_cond_timedwait(&tc, &tm, &s);
 #endif

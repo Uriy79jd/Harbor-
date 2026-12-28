@@ -19,7 +19,7 @@ static int64_t put_ts(uint64_t at, uint64_t ns) { int64_t t[2] = { (int64_t)(ns 
 static int64_t clock_now(int c, uint64_t *ns) {
     struct timespec t;
     switch (c) {
-    case 0: case 5: case 8: case 11: clock_gettime(CLOCK_REALTIME, &t); break;
+    case 0: case 5: case 8: case 11: *ns = k_wall(); return 0;
     case 1: case 4: case 6: case 7: case 9: *ns = k_now(); return 0;
     case 2: *ns = (k_now() - PROC->started) / 20; return 0;
     case 3: clock_gettime(CLOCK_THREAD_CPUTIME_ID, &t); break;

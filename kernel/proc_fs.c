@@ -347,8 +347,8 @@ int64_t k_proc_open(const char *path, uint32_t flags, k_file **out) {
     } else if (is(path, "/proc/stat")) {
         fprintf(f, "cpu  1000 0 1000 100000 0 0 0 0 0 0\n");
         for (int i = 0; i < cpus(); i++) fprintf(f, "cpu%d 100 0 100 10000 0 0 0 0 0 0\n", i);
-        struct timespec w; clock_gettime(CLOCK_REALTIME, &w);
-        fprintf(f, "intr 0\nctxt 0\nbtime %lld\nprocesses 100\nprocs_running 1\nprocs_blocked 0\n", (long long)w.tv_sec - (long long)(k_now() / 1000000000));
+        uint64_t w = k_wall();
+        fprintf(f, "intr 0\nctxt 0\nbtime %lld\nprocesses 100\nprocs_running 1\nprocs_blocked 0\n", (long long)((w - k_now()) / 1000000000));
     } else if (is(path, "/proc/uptime")) fprintf(f, "%.2f %.2f\n", (double)k_now() / 1e9, (double)k_now() / 1e9);
     else if (is(path, "/proc/sys/kernel/random/uuid")) { uint8_t r[16]; arc4random_buf(r, 16); fprintf(f, "%02x%02x%02x%02x-%02x%02x-4%01x%02x-a%01x%02x-%02x%02x%02x%02x%02x%02x\n", r[0], r[1], r[2], r[3], r[4], r[5], r[6] & 15, r[7], r[8] & 15, r[9], r[10], r[11], r[12], r[13], r[14], r[15]); }
     else if ((s = cpu_text(path, b))) fputs(s, f);

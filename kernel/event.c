@@ -264,8 +264,8 @@ uint64_t k_when(int clock, const int64_t ts[2], bool absolute) {   /* a moment, 
     uint64_t v = (uint64_t)ts[0] * 1000000000 + (uint64_t)ts[1];
     if (!absolute) return k_now() + v;
     if (clock != 0 && clock != 8) return v;
-    struct timespec w; clock_gettime(CLOCK_REALTIME, &w);
-    int64_t d = (int64_t)v - ((int64_t)w.tv_sec * 1000000000 + w.tv_nsec);
+    uint64_t w = k_wall();
+    int64_t d = (int64_t)v - (int64_t)w;
     return d <= 0 ? 1 : k_now() + (uint64_t)d;
 }
 static void alarm_get(alarm_file *a, int64_t out[4]) {

@@ -30,7 +30,7 @@ jobs:
         with: { name: packs, path: packs.tgz, compression-level: 0, retention-days: 1 }
   compile:
     runs-on: ${{ matrix.mac }}
-    strategy: { fail-fast: false, matrix: { mac: [macos-15, macos-14] } }
+    strategy: { fail-fast: false, matrix: { mac: [macos-15, macos-26] } }
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4

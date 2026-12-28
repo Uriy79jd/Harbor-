@@ -116,8 +116,8 @@ int64_t k_futex(uint64_t at, uint64_t op, uint64_t val, uint64_t arg, uint64_t a
             if (v || s[0] == 0) {
                 if (cmd == 0) deadline = k_now() + v;
                 else if ((op & 256) || cmd == 6) {      /* by the clock on the wall */
-                    struct timespec w; clock_gettime(CLOCK_REALTIME, &w);
-                    int64_t d = (int64_t)v - ((int64_t)w.tv_sec * 1000000000 + w.tv_nsec);
+                    uint64_t w = k_wall();
+                    int64_t d = (int64_t)v - (int64_t)w;
                     deadline = d <= 0 ? 1 : k_now() + (uint64_t)d;
                 } else deadline = v ? v : 1;
             }

@@ -61,8 +61,8 @@ static int64_t input_read(k_file *f, void *to, uint64_t n, int64_t at) {
     if (n < 24) return -L_EINVAL;
     if (o->in == o->out && !k_blocking(f)) return -L_EAGAIN;
     if (K_WAIT(&o->q, 0, o->in != o->out) < 0) return -RESTART_AGAIN;
-    struct timespec w; clock_gettime(CLOCK_REALTIME, &w);
-    uint64_t wall = (uint64_t)w.tv_sec * 1000000000 + (uint64_t)w.tv_nsec - k_now();
+    uint64_t w = k_wall();
+    uint64_t wall = w - k_now();
     for (; n - done >= 24; done += 24) {
         lock(&l);
         bool any = o->in != o->out; event e = any ? o->e[o->out++ % LEN(o->e)] : (event){ 0 };

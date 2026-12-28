@@ -111,7 +111,8 @@ void k_wake_thread(k_thread *t);
 void k_wake_waiter(k_waiter *w);            /* fn for a waiting thread, which is arg */
 int k_sleep(uint64_t deadline);             /* until woken: 0; -L_ETIMEDOUT; or -L_EINTR. Deadlines are k_now() times, 0 for none */
 bool k_must_stop(k_thread *t);
-uint64_t k_now(void);                       /* nanoseconds, monotonic */
+uint64_t k_now(void);
+uint64_t k_wall(void);                      /* since 1970 */                       /* nanoseconds, monotonic */
 #define K_WAIT(queue, until, cond) ({ k_waiter w_ = { .fn = k_wake_waiter, .arg = k_self() }; int r_ = 0; k_queue_add(queue, &w_); \
     while (!(cond) && !(r_ = k_sleep(until))) { } k_queue_del(&w_); r_; })
 typedef struct k_timer { uint64_t when; void (*fn)(void *); void *arg; struct k_timer *next; bool on; } k_timer;

@@ -52,7 +52,11 @@ bool harbor_init(const char *system, const char *root, harbor_output o, void *us
     return true;
 }
 
-static char *const environment[] = { "PATH=/usr/local/bin:/bin:/usr/bin", "HOME=/", "TERM=linux", NULL };
+static char *const environment[] = { "PATH=/usr/local/bin:/bin:/usr/bin", "HOME=/", "TERM=linux",
+#ifdef __APPLE__
+    "GALLIUM_DRIVER=softpipe",              /* the stock graphics driver's other way to draw writes machine code, which iOS does not let an app run */
+#endif
+    NULL };
 static int start(const char *path, const char *const *argv, char *const *envp, char *why, size_t room) {
     k_process *p = k_process_new(NULL);
     for (int i = 0; i < 3; i++) p->fd[i] = k_file_new(&k_console_ops, (void *)(uint64_t)(i ? i : 1), 2);
