@@ -8,7 +8,8 @@ import json
 import re
 import sys
 
-NEEDED = ["com.ohos.floatingnavigation"]                # the three buttons for back, home and recent apps
+NEEDED = ["com.ohos.floatingnavigation",               # the three buttons for back, home and recent apps
+          "com.ohos.calendardata"]                     # where Calendar Kit keeps all events
 
 
 def signer(app):
