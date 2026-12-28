@@ -167,7 +167,7 @@ def main():
     subprocess.run([sys.executable, os.path.join(here, "../system/signers.py"), source, signers], check=True)
     ours = [("system/etc/app/install_list_capability.json", signers, "644"),
             ("system/etc/param/ohos_const/harbor.para", "../system/harbor.para", "500"),                        # Harbor's own settings of the stock system
-            *((f, f"../system/files/{f}", "644") for f in ("system/etc/communication/netmanager_ext/ethernet_interfaces.json", "vendor/etc/window/resources/display_manager_config.xml"))]
+            *((f, f"../system/files/{f}", "644") for f in ("system/etc/communication/netmanager_ext/ethernet_interfaces.json", "system/etc/camera/CameraProfiles.json", "vendor/etc/window/resources/display_manager_config.xml"))]
     for name, mine, mode in ours:
         os.makedirs(os.path.dirname(f"{out}/files/{name}"), exist_ok=True)
         if os.path.lexists(f"{out}/files/{name}"):

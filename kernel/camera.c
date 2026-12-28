@@ -18,7 +18,7 @@ static struct { opened *films; } cameras[CAMERAS];
 static harbor_camera_switch turn;
 static k_lock l = K_LOCK_INIT;              /* over cameras and what is opened */
 static k_lock turning = K_LOCK_INIT;        /* over calls to the app, so that they come in order */
-static const struct { int w, h; } sizes[] = { { 1440, 1080 }, { 1280, 720 }, { 1920, 1080 } };        /* the camera app takes the smallest of the shape it wants: 640x480 would be all it ever used */
+static const struct { int w, h; } sizes[] = { { 1440, 1080 }, { 640, 480 }, { 1920, 1080 }, { 1280, 720 } };       /* the camera app has its own list of what to ask for: system/files/.../CameraProfiles.json */
 static const int rates[] = { 30, 15 };
 static const char *const names[] = { "Back camera", "Front camera" };
 
