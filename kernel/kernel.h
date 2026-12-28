@@ -190,6 +190,7 @@ typedef struct k_inside {                   /* a library inside an app package *
 extern const k_ops k_program_ops, k_shm_ops, k_host_ops;
 k_memory *k_memory_new(void);
 void k_memory_put(k_memory *m);
+void k_rooms_keep(void);                    /* sets the web engine's addresses aside */
 int64_t k_mmap(uint64_t at, uint64_t len, uint64_t prot, uint64_t flags, k_file *f, uint64_t off);
 int64_t k_munmap(k_memory *m, uint64_t at, uint64_t len);
 int64_t k_mprotect(uint64_t at, uint64_t len, uint64_t prot);
@@ -340,6 +341,7 @@ uint64_t k_port_top(void);
 extern const bool k_port_new_code;         /* may programs make machine code while they run? not on iOS; the test machine is faster with it */
 extern const bool k_port_new_code;         /* may programs make machine code while they run? Not on iOS; elsewhere it makes trying things faster */
 void *k_port_reserve(uint64_t at, uint64_t len);     /* exactly there if at is not 0; NULL if something is there. No access yet */
+void k_port_addresses(void);                /* says which great parts are free */
 bool k_port_code(uint64_t at, int pack, uint64_t off, uint64_t len);
 void k_port_read_code(int pack, uint64_t off, void *to, uint64_t len);
 int64_t k_port_shm_new(uint64_t size);      /* a handle */

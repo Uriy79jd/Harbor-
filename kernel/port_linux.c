@@ -46,13 +46,15 @@ void *k_port_reserve(uint64_t at, uint64_t len) {
         if ((uint64_t)p != at) { munmap(p, len); return NULL; }
         return p;
     }
-    char *p = mmap(NULL, len + PAGE, PROT_NONE, NEVER, -1, 0);
+    uint64_t even = len >= 256 << 20 && !(len & (len - 1)) ? len : PAGE;       /* as on Apple's: a great round piece at a multiple of its size */
+    char *p = mmap(NULL, len + even, PROT_NONE, NEVER, -1, 0);
     if (p == MAP_FAILED) return NULL;
-    char *q = (char *)UP(p);
+    char *q = (char *)(((uint64_t)p + even - 1) & ~(even - 1));
     if (q > p) munmap(p, (size_t)(q - p));
-    munmap(q + len, (size_t)(p + PAGE - q));
+    munmap(q + len, (size_t)(p + even - q));
     return q;
 }
+void k_port_addresses(void) { }
 bool k_port_code(uint64_t at, int pack, uint64_t off, uint64_t len) {
     return mmap((void *)at, len, PROT_READ | PROT_EXEC, MAP_PRIVATE | MAP_FIXED, packs[pack], (off_t)off) != MAP_FAILED;
 }

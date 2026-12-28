@@ -88,6 +88,22 @@ void *k_port_reserve(uint64_t at, uint64_t len) {
     vm_protect(ME, a, len, FALSE, VM_PROT_NONE);
     return (void *)a;
 }
+/* The great free and taken parts of the app's addresses, for the report. */
+void k_port_addresses(void) {
+    char text[900]; size_t n = 0;
+    uint64_t end = 0, whole = 0, longest = 0;
+    #define FREE(to) if ((to) > end) { uint64_t l = (to) - end; whole += l, longest = MAX(longest, l); \
+        if (l >= 1ull << 30 && n < sizeof text - 60) n += (size_t)snprintf(text + n, sizeof text - n, " free %#llx+%lluM", end, l >> 20); }
+    for (vm_address_t a = 0; ;) {
+        vm_size_t len; vm_region_basic_info_data_64_t i; mach_msg_type_number_t c = VM_REGION_BASIC_INFO_COUNT_64; mach_port_t o;
+        if (vm_region_64(ME, &a, &len, VM_REGION_BASIC_INFO_64, (vm_region_info_t)&i, &c, &o)) break;
+        FREE(a)
+        if (len >= 1ull << 30 && n < sizeof text - 60) n += (size_t)snprintf(text + n, sizeof text - n, " taken %#llx+%lluM/%d", (uint64_t)a, (uint64_t)len >> 20, i.protection);
+        end = a + len, a = end;
+    }
+    FREE(k_port_top())
+    k_say("address space: %llu MB free, %llu MB in one piece:%s", whole >> 20, longest >> 20, n ? text : "");
+}
 static bool share(uint64_t at, const void *from, uint64_t len, boolean_t copy) {
     vm_address_t a = at; vm_prot_t now, most;
     kern_return_t e = vm_remap(ME, &a, len, 0, VM_FLAGS_FIXED | VM_FLAGS_OVERWRITE, ME, (vm_address_t)from, copy, &now, &most, VM_INHERIT_NONE);

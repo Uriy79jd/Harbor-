@@ -47,6 +47,8 @@ bool harbor_init(const char *system, const char *root, harbor_output o, void *us
     if (!getrlimit(RLIMIT_NOFILE, &l)) { l.rlim_cur = MIN(l.rlim_max, 10240); setrlimit(RLIMIT_NOFILE, &l); }
     mkdir(root, 0700);
     if (!k_port_init()) { snprintf(why, room, "This device keeps thread data in an unknown way."); return false; }
+    k_port_addresses();
+    k_rooms_keep();
     if (!k_files_init(system, root)) { snprintf(why, room, "The system's files are not complete."); return false; }
     if (!k_port_packs(system)) { snprintf(why, room, "The system's programs could not be opened."); return false; }
     return k_files_whole(why, room);

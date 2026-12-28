@@ -93,6 +93,42 @@ void k_region_name(uint64_t at, uint64_t len, const char *name) {
     unlock(&m->l);
 }
 
+/* ---- room for the web engine ---- */
+/* Every program that shows web pages wants 8 GB of addresses in one piece, at a multiple of 8 GB, and ends itself without them. Once everything
+ * runs, an iPhone app's addresses have free parts enough, but none as long as that. So a few are kept from the start, and taken back after use. */
+#define ROOM (8ull << 30)
+static struct { uint64_t at; bool held; } rooms[4];
+static k_lock rooms_lock = K_LOCK_INIT;
+void k_rooms_keep(void) {
+    k_lock_host(&rooms_lock);
+    static bool tried;
+    for (int i = 0; i < (int)LEN(rooms); i++) if (!rooms[i].held && (rooms[i].at || !tried)) {
+        uint64_t at = (uint64_t)k_port_reserve(rooms[i].at, ROOM);
+        if (!tried) k_say("room for the web engine: %#llx", (unsigned long long)at);
+        if (at) rooms[i].at = at, rooms[i].held = true;
+    }
+    tried = true;
+    k_unlock_host(&rooms_lock);
+}
+static uint64_t room(void) {
+    uint64_t at = 0;
+    k_lock_host(&rooms_lock);
+    for (int i = 0; i < (int)LEN(rooms) && !at; i++) if (rooms[i].held) at = rooms[i].at, rooms[i].held = false;
+    k_unlock_host(&rooms_lock);
+    return at;
+}
+/* Before something else finds no place, it gets one of them for good. */
+static bool room_given_up(void) {
+    uint64_t at = 0;
+    k_lock_host(&rooms_lock);
+    for (int i = (int)LEN(rooms); i-- && !at;) if (rooms[i].held) at = rooms[i].at, rooms[i].held = false, rooms[i].at = 0;
+    k_unlock_host(&rooms_lock);
+    if (!at) return false;
+    k_say("the room at %#llx is given up", (unsigned long long)at);
+    munmap((void *)at, ROOM);
+    return true;
+}
+
 k_memory *k_memory_new(void) {
     k_memory *m = calloc(1, sizeof *m);
     k_lock l = K_LOCK_INIT; m->l = l, m->refs = 1;
@@ -102,6 +138,7 @@ void k_memory_put(k_memory *m) {
     if (atomic_fetch_sub(&m->refs, 1) != 1) return;
     for (int i = 0; i < m->n; i++) { munmap((void *)m->r[i].at, m->r[i].len); drop(&m->r[i]); }
     free(m->r), free(m);
+    k_rooms_keep();
 }
 
 /* ---- putting things into reserved places ---- */
@@ -222,9 +259,11 @@ int64_t k_mmap(uint64_t at, uint64_t len, uint64_t p, uint64_t flags, k_file *f,
     } else {
         base = 0;
         if (at && at % PAGE == 0) base = (uint64_t)k_port_reserve(at, len);
-        if (!base) base = (uint64_t)k_port_reserve(0, len);
-        if (!base) { k_say("%s[%d]: no place for %llu MB", PROC->comm, PROC->pid, (unsigned long long)len >> 20); return -L_ENOMEM; }
+        if (!base && len == ROOM) base = room();
+        while (!base && !(base = (uint64_t)k_port_reserve(0, len)) && room_given_up()) { }
+        if (!base) { k_say("%s[%d]: no place for %llu MB", PROC->comm, PROC->pid, (unsigned long long)len >> 20); k_port_addresses(); return -L_ENOMEM; }
     }
+    if (len >= 1ull << 30) k_say("%s[%d]: %llu MB of addresses at %#llx, asked for at %#llx", PROC->comm, PROC->pid, (unsigned long long)len >> 20, (unsigned long long)base, (unsigned long long)at);
     k_region r = { .at = base, .len = len, .off = off, .prot = (uint32_t)prot, .shared = shared };
     int64_t e = 0;
     if (anon && !shared) {
