@@ -47,6 +47,22 @@ def get_sdk():
         for z in $(find dl -name '*.zip'); do unzip -qo $z; done; rm -rf dl""", "-", SDK)
 
 
+def mend(loader):
+    """The compiler's settings for modules (tsconfig.esm.json) are out of date in this SDK: with them no Row or ListItem can stand in a ForEach, and there is
+    no SymbolGlyph. Its other settings are complete, so ours are those, with the two lines in which the two are meant to differ."""
+    with open(f"{loader}/tsconfig.json") as f:
+        text = f.read()
+    for old, new in (('"module": "commonjs"', '"module": "es2020"'), ('"importsNotUsedAsValues": "preserve"', '"importsNotUsedAsValues": "remove"')):
+        if text.count(old) != 1:
+            raise SystemExit(f"{loader}/tsconfig.json: {old} is not there once")
+        text = text.replace(old, new)
+    path = f"{loader}/tsconfig.esm.json"
+    if open(path).read() != text:
+        with open(f"{path}.{os.getpid()}", "w") as f:
+            f.write(text)
+        os.replace(f"{path}.{os.getpid()}", path)
+
+
 def sign(hap, out, bundle, apl="normal", feature="hos_normal_app", acls=(), restricted=()):
     """Sign with OpenHarmony's public release key, which the stock system trusts."""
     lib = f"{SDK}/toolchains/lib"
@@ -102,6 +118,7 @@ def build(name, out):
         "-r", f"{work}/ResourceTable.txt", "-f")
     # ArkTS
     loader = f"{SDK}/ets/build-tools/ets-loader"
+    mend(loader)
     config = {"projectRootPath": f"{work}/src", "modulePathMap": {module: f"{work}/src"}, "moduleName": module}
     with open(f"{work}/build.json", "w") as f:
         json.dump(config, f)

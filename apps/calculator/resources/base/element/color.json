@@ -1,0 +1,44 @@
+{
+ "color": [
+  {
+   "name": "back",
+   "value": "#FFE9EDF5"
+  },
+  {
+   "name": "blob_a",
+   "value": "#FFFFB877"
+  },
+  {
+   "name": "blob_b",
+   "value": "#FF8FB8FF"
+  },
+  {
+   "name": "blob_c",
+   "value": "#FFC9A6FF"
+  },
+  {
+   "name": "text",
+   "value": "#E6000000"
+  },
+  {
+   "name": "faint",
+   "value": "#99000000"
+  },
+  {
+   "name": "wrong",
+   "value": "#FFD0342C"
+  },
+  {
+   "name": "operator",
+   "value": "#CCFF8A1F"
+  },
+  {
+   "name": "glass",
+   "value": "#40FFFFFF"
+  },
+  {
+   "name": "on",
+   "value": "#B3FFFFFF"
+  }
+ ]
+}
