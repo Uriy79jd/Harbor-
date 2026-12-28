@@ -1,5 +1,5 @@
 # Builds the kernel on a Mac, converts the stock system for it, and boots it there: the same processor family and the same rules as an iPhone.
-# "mac" is a Mac program that draws on the processor. "phone" runs in the iPhone simulator, with our graphics driver and Apple's OpenGL ES.
+# Kind "phone" runs in the iPhone simulator, with our graphics driver and Apple's OpenGL ES; "mac", left out because GitHub has few Macs, is a Mac program that draws on the processor.
 name: Boot on Apple hardware
 on:
   push:
@@ -10,7 +10,7 @@ concurrency: { group: mac, cancel-in-progress: false }
 permissions: { contents: write }
 jobs:
   packs:
-    strategy: { fail-fast: false, matrix: { kind: [mac, phone] } }
+    strategy: { fail-fast: false, matrix: { kind: [phone] } }
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -34,7 +34,7 @@ jobs:
         with: { name: '${{ matrix.kind }}-packs', path: packs.tgz, compression-level: 0, retention-days: 1 }
   boot:
     needs: packs
-    strategy: { fail-fast: false, matrix: { kind: [mac, phone], mac: [macos-26, macos-15] } }
+    strategy: { fail-fast: false, matrix: { kind: [phone], mac: [macos-26, macos-15] } }
     runs-on: ${{ matrix.mac }}
     timeout-minutes: 30
     env: { LOGS: 'fresh-logs-${{ matrix.kind }}-${{ matrix.mac }}' }
