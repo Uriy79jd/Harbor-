@@ -17,7 +17,7 @@
 void k_port_signals(void);
 void k_port_signal_stack(k_thread *t);
 void k_port_signal_stack_end(k_thread *t);
-enum { TLS = 700, ENTRY, THREAD };
+enum { TLS = 508, ENTRY, THREAD };       /* iOS gives out 256 to 511, macOS up to 767 */
 static const char *packs[64];
 
 static inline uint64_t *slots(void) { uint64_t v; __asm__("mrs %0, tpidrro_el0" : "=r"(v)); return (uint64_t *)(v & ~7ull); }
@@ -31,9 +31,9 @@ bool k_port_init(void) {
         if (k > THREAD) break;
     }
     while (n) pthread_key_delete(other[--n]);
-    if (got < 3) { fprintf(stderr, "the thread slots are taken\n"); return false; }
+    if (got < 3) { k_say("the thread slots are taken"); return false; }
     pthread_setspecific(TLS, (void *)0x5150);
-    if (slots()[TLS] != 0x5150) { fprintf(stderr, "thread slots are somewhere else\n"); return false; }
+    if (slots()[TLS] != 0x5150) { k_say("thread slots are somewhere else"); return false; }
     pthread_setspecific(TLS, NULL);
     k_port_signals();
     return true;
@@ -55,7 +55,7 @@ bool k_port_packs(const char *dir) {
         snprintf(p, sizeof p, "%s/pack%d.dylib", dir, i);
         if (access(p, R_OK)) snprintf(p, sizeof p, "%s/../Frameworks/pack%d.framework/pack%d", dir, i, i);
         if (access(p, R_OK)) return i > 0;
-        if (!dlopen(p, RTLD_NOW | RTLD_LOCAL)) { fprintf(stderr, "%s\n", dlerror()); return false; }
+        if (!dlopen(p, RTLD_NOW | RTLD_LOCAL)) { k_say("%s", dlerror()); return false; }
         snprintf(end, sizeof end, "/%s", strrchr(p, '/') + 1);
         for (uint32_t k = _dyld_image_count(); k-- && !packs[i];) {
             const char *name = _dyld_get_image_name(k);

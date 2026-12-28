@@ -12,7 +12,7 @@ NAME(k_entry):
 #ifdef __APPLE__
     mrs x16, tpidrro_el0
     and x16, x16, #~7
-    ldr x16, [x16, #(702 * 8)]
+    ldr x16, [x16, #(510 * 8)]
 #else
     mrs x16, tpidr_el0
     ldr x16, [x16, #32]

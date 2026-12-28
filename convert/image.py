@@ -22,7 +22,7 @@ RELATIVE = 1027
 
 # Where a thread finds what the added instructions need: byte offsets from the thread register's base. On Apple systems these are three
 # of the slots that pthread keys stand for; the kernel claims exactly those three (kernel/port_apple.c). On Linux they are in our own TLS.
-APPLE = dict(name="apple", base=0xD53BD060, mask=True, tls=700 * 8, entry=701 * 8)
+APPLE = dict(name="apple", base=0xD53BD060, mask=True, tls=508 * 8, entry=509 * 8)
 LINUX = dict(name="linux", base=0xD53BD040, mask=False, tls=16, entry=24)
 CTR = 0x8444C004                    # cache lines of 64 bytes: what Linux says on a phone
 
