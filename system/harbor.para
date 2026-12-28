@@ -4,3 +4,6 @@
 startup.appspawn.cold.boot = true
 startup.appspawn.dfx.root.preload = true
 persist.sys.prefork.enable = false
+
+# appspawn itself then has no use for the script engine that its copies would have found ready.
+persist.appspawn.preload = false
