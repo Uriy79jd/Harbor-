@@ -6,7 +6,7 @@ on:
     paths: ['app/**', 'kernel/**', 'convert/**', 'system/**', 'gpu/**', 'addons/**', '.github/workflows/ipa.yml']
   workflow_dispatch:
 concurrency: { group: ipa, cancel-in-progress: false }
-permissions: { contents: write }
+permissions: { contents: write, actions: read }
 jobs:
   packs:
     runs-on: ubuntu-24.04
@@ -33,7 +33,7 @@ jobs:
         with: { name: packs, path: packs.tgz, compression-level: 0, retention-days: 1 }
   compile:
     runs-on: ${{ matrix.mac }}
-    strategy: { fail-fast: false, matrix: { mac: [macos-26] } }
+    strategy: { fail-fast: false, matrix: { mac: [macos-26, macos-15] } }
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -49,12 +49,19 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: symbols, path: symbols.tgz, retention-days: 30, overwrite: true }
   ipa:
-    needs: [packs, compile]
-    if: always() && needs.packs.result == 'success'
+    needs: packs
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+      - name: Wait for the first Mac that has compiled the app
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          for i in $(seq 200); do
+            [ "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=app" -q .total_count)" != 0 ] && exit 0
+            sleep 15
+          done
+          exit 1
       - uses: actions/download-artifact@v4
         with: { name: app }
       - uses: actions/download-artifact@v4
