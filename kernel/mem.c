@@ -105,7 +105,11 @@ void k_memory_put(k_memory *m) {
 }
 
 /* ---- putting things into reserved places ---- */
-static bool zero(uint64_t at, uint64_t len, int prot) { return !len || mmap((void *)at, len, prot, ANON, -1, 0) != MAP_FAILED; }
+static bool zero(uint64_t at, uint64_t len, int prot) {
+    if (!len || mmap((void *)at, len, prot, ANON, -1, 0) != MAP_FAILED) return true;
+    k_say("no memory at %#llx+%#llx for %d: %s", (unsigned long long)at, (unsigned long long)len, prot, strerror(errno));
+    return false;
+}
 
 static bool read_at(int fd, uint64_t at, uint64_t len, uint64_t off) {
     while (len) {
@@ -117,21 +121,35 @@ static bool read_at(int fd, uint64_t at, uint64_t len, uint64_t off) {
     return true;
 }
 
+/* Is this program's code from off on already mapped at this address? */
+static bool has_code(k_memory *m, const k_program *g, uint64_t at, uint64_t off, uint64_t len) {
+    uint64_t end = at + len;
+    lock(&m->l);
+    for (int i = first_after(m, at); i < m->n && at < end && m->r[i].at <= at; i++) {
+        const k_region *r = &m->r[i];
+        if (r->obj != g || r->shared || !(r->prot & 4) || r->off + (at - r->at) != off) break;
+        off += r->at + r->len - at, at = r->at + r->len;
+    }
+    unlock(&m->l);
+    return at >= end;
+}
+
 /* A part of a converted program: what a program would see mapping its file. The code comes from the signed library, data from data.bin. */
-static bool place_program(const k_program *p, uint64_t at, uint64_t len, uint64_t off, int prot) {
+static bool place_program(const k_program *p, uint64_t at, uint64_t len, uint64_t off, int prot, bool there) {
     uint64_t end = off + len, code = MIN(end, p->code_size), data = MIN(end, p->code_size + UP(p->data_size));
     if (off < code) {
         if (off % PAGE || (prot & PROT_WRITE)) {
             if (!zero(at, UP(code - off), PROT_READ | PROT_WRITE)) return false;
             k_port_read_code(p->pack, p->code_at + off, (void *)at, code - off);
             if (!(prot & PROT_WRITE)) mprotect((void *)at, UP(code - off), PROT_READ);
-        } else if (!k_port_code(at, p->pack, p->code_at + off, code - off)) return false;
+        } else if (there) ;                     /* the linker maps the whole file first, then each part of it at the same place again */
+        else if (!k_port_code(at, p->pack, p->code_at + off, code - off)) return false;
         at += code - off, off = code;
     }
     if (off < data) {
         if (off % PAGE) {
             if (!zero(at, UP(data - off), PROT_READ | PROT_WRITE) || !read_at(k_data_file, at, data - off, p->data_at + off - p->code_size)) return false;
-        } else if (mmap((void *)at, data - off, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_FIXED, k_data_file, (off_t)(p->data_at + off - p->code_size)) == MAP_FAILED) return false;
+        } else if (mmap((void *)at, data - off, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_FIXED, k_data_file, (off_t)(p->data_at + off - p->code_size)) == MAP_FAILED) { k_say("no data at %#llx+%#llx: %s", (unsigned long long)at, (unsigned long long)(data - off), strerror(errno)); return false; }
         if (prot != (PROT_READ | PROT_WRITE)) mprotect((void *)at, UP(data - off), prot & (PROT_READ | PROT_WRITE));
         at += data - off, off = data;
     }
@@ -225,7 +243,7 @@ int64_t k_mmap(uint64_t at, uint64_t len, uint64_t p, uint64_t flags, k_file *f,
             if (!i) { if (!fixed) munmap((void *)base, len); return -L_EINVAL; }
             g = i->prog, r.off = off -= INSIDE + i->at;
         }
-        if (!place_program(g, base, len, off, prot)) e = -L_ENOMEM;
+        if (!place_program(g, base, len, off, prot, fixed && has_code(m, g, base, off, MIN(len, g->code_size > off ? g->code_size - off : 0)))) e = -L_ENOMEM;
         r.name = strdup(g->path), r.shared = false, r.obj = g;
         if (off < g->code_size) r.prot |= 4;
     } else if (f->ops->map) {
@@ -333,7 +351,7 @@ int64_t k_mremap(uint64_t at, uint64_t old, uint64_t len, uint64_t flags, uint64
 int64_t k_load(k_memory *m, const k_program *g) {
     uint64_t at = (uint64_t)k_port_reserve(0, g->span);
     if (!at) return -L_ENOMEM;
-    if (!place_program(g, at, g->span, 0, PROT_READ) ||
+    if (!place_program(g, at, g->span, 0, PROT_READ, false) ||
         (g->span > g->code_size && mprotect((void *)(at + g->code_size), g->span - g->code_size, PROT_READ | PROT_WRITE))) { munmap((void *)at, g->span); return -L_ENOMEM; }
     lock(&m->l);
     note(m, (k_region){ .at = at, .len = g->code_size, .prot = 5, .obj = g, .name = strdup(g->path) });

@@ -49,12 +49,13 @@ void k_port_thread_end(k_thread *t) {
 void k_port_set_tls(uint64_t v) { slots()[TLS] = v; }
 uint64_t k_port_tls(void) { return slots()[TLS]; }
 
+static void probe(void);
 bool k_port_packs(const char *dir) {
     for (int i = 0; i < 64; i++) {
         char p[1200], end[64];
         snprintf(p, sizeof p, "%s/pack%d.dylib", dir, i);
         if (access(p, R_OK)) snprintf(p, sizeof p, "%s/../Frameworks/pack%d.framework/pack%d", dir, i, i);
-        if (access(p, R_OK)) return i > 0;
+        if (access(p, R_OK)) { if (i) probe(); return i > 0; }
         if (!dlopen(p, RTLD_NOW | RTLD_LOCAL)) { k_say("%s", dlerror()); return false; }
         snprintf(end, sizeof end, "/%s", strrchr(p, '/') + 1);
         for (uint32_t k = _dyld_image_count(); k-- && !packs[i];) {
@@ -83,7 +84,38 @@ void *k_port_reserve(uint64_t at, uint64_t len) {
 }
 static bool share(uint64_t at, const void *from, uint64_t len, boolean_t copy) {
     vm_address_t a = at; vm_prot_t now, most;
-    return !vm_remap(ME, &a, len, 0, VM_FLAGS_FIXED | VM_FLAGS_OVERWRITE, ME, (vm_address_t)from, copy, &now, &most, VM_INHERIT_NONE);
+    kern_return_t e = vm_remap(ME, &a, len, 0, VM_FLAGS_FIXED | VM_FLAGS_OVERWRITE, ME, (vm_address_t)from, copy, &now, &most, VM_INHERIT_NONE);
+    if (!e) return true;
+    /* Some things cannot be replaced in one step. */
+    kern_return_t f = vm_deallocate(ME, at, len);
+    a = at;
+    kern_return_t g = vm_remap(ME, &a, len, 0, VM_FLAGS_FIXED, ME, (vm_address_t)from, copy, &now, &most, VM_INHERIT_NONE);
+    k_say("mapping %#llx+%#llx again: %d, then %d and %d", (unsigned long long)at, (unsigned long long)len, e, f, g);
+    return !g;
+}
+/* What this version of iOS lets an app do with its memory, for the report. */
+static void probe(void) {
+    enum { N = 4 * PAGE };
+    vm_address_t a = 0; vm_prot_t now, most;
+    int r[12]; memset(r, -1, sizeof r);
+    r[0] = vm_allocate(ME, &a, N, VM_FLAGS_ANYWHERE);
+    r[1] = vm_protect(ME, a, N, FALSE, VM_PROT_NONE);
+    #define MAP(prot) (mmap((void *)a, N, prot, MAP_PRIVATE | MAP_ANON | MAP_FIXED | MAP_NORESERVE, -1, 0) == MAP_FAILED ? errno : 0)
+    #define CODE(flags) vm_remap(ME, &a, N, 0, VM_FLAGS_FIXED | (flags), ME, (vm_address_t)packs[0], FALSE, &now, &most, VM_INHERIT_NONE)
+    r[2] = CODE(VM_FLAGS_OVERWRITE);
+    int first = now * 10 + most;
+    r[3] = vm_deallocate(ME, a, N);
+    r[4] = vm_allocate(ME, &a, N, VM_FLAGS_FIXED);
+    r[5] = MAP(PROT_NONE);
+    r[6] = CODE(VM_FLAGS_OVERWRITE);
+    r[7] = CODE(VM_FLAGS_OVERWRITE);
+    r[8] = MAP(PROT_READ | PROT_WRITE);
+    if (!r[8]) *(volatile int *)a = 1;
+    r[9] = CODE(VM_FLAGS_OVERWRITE);
+    r[10] = munmap((void *)a, N) ? errno : 0;
+    r[11] = vm_allocate(ME, &a, N, VM_FLAGS_FIXED);
+    if (!r[11]) vm_deallocate(ME, a, N);
+    k_say("memory rules: %d %d %d(%d) %d %d %d %d %d %d %d %d %d", r[0], r[1], r[2], first, r[3], r[4], r[5], r[6], r[7], r[8], r[9], r[10], r[11]);
 }
 bool k_port_code(uint64_t at, int pack, uint64_t off, uint64_t len) { return share(at, packs[pack] + off, len, FALSE); }
 void k_port_read_code(int pack, uint64_t off, void *to, uint64_t len) { memcpy(to, packs[pack] + off, len); }
