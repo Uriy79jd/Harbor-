@@ -312,7 +312,7 @@ int64_t k_mprotect(uint64_t at, uint64_t len, uint64_t p) {
         }
         int want = odd ? prot | (int)(r->prot & 3) : prot;
         if (p & 4) want |= PROT_READ;
-        if (mprotect((void *)x, y - x, want | (p & 4 && k_port_new_code ? PROT_EXEC : 0))) { e = -L_EACCES; continue; }
+        if (mprotect((void *)x, y - x, want | (p & 4 && k_port_new_code ? PROT_EXEC : 0))) { k_say("%#llx+%#llx cannot be made %d: %s", (unsigned long long)x, (unsigned long long)(y - x), (int)p, strerror(errno)); e = -L_EACCES; continue; }
         if (r->at == x && r->at + r->len == y) r->prot = (uint32_t)want;
         else {
             k_region w = *r, n = part(&w, x, y - x);

@@ -149,6 +149,21 @@ static void settle(void) {
     for (int u = 0; u < UNITS; u++) if (c->external[u]) show(c, u, want >> u & 1);
 }
 static void my_ActiveTexture(GLenum t) { Context *c = C(); if (c && t - GL_TEXTURE0 < UNITS) c->unit = (int)(t - GL_TEXTURE0); glActiveTexture(t); }
+static Image *image_bound(GLenum target);
+/* A buffer of the system becomes the bound texture. The simulator's library cannot do that: there the texture is a copy, made again whenever it is
+ * bound, and what is drawn into it is copied back (see show_surface). */
+static bool texture_from(Context *c, Image *i) {
+#if TARGET_OS_SIMULATOR
+    GLint row, rows, pixels, unpack, align;
+    glGetIntegerv(GL_UNPACK_ROW_LENGTH, &row), glGetIntegerv(GL_UNPACK_SKIP_ROWS, &rows), glGetIntegerv(GL_UNPACK_SKIP_PIXELS, &pixels), glGetIntegerv(GL_PIXEL_UNPACK_BUFFER_BINDING, &unpack), glGetIntegerv(GL_UNPACK_ALIGNMENT, &align);
+    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0), glPixelStorei(GL_UNPACK_ROW_LENGTH, (GLint)IOSurfaceGetBytesPerRow(i->surface) / 4), glPixelStorei(GL_UNPACK_SKIP_ROWS, 0), glPixelStorei(GL_UNPACK_SKIP_PIXELS, 0), glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, i->w, i->h, 0, GL_BGRA_EXT, GL_UNSIGNED_BYTE, IOSurfaceGetBaseAddress(i->surface));
+    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, (GLuint)unpack), glPixelStorei(GL_UNPACK_ROW_LENGTH, row), glPixelStorei(GL_UNPACK_SKIP_ROWS, rows), glPixelStorei(GL_UNPACK_SKIP_PIXELS, pixels), glPixelStorei(GL_UNPACK_ALIGNMENT, align);
+    return true;
+#else
+    return [c->gl texImageIOSurface:i->surface target:GL_TEXTURE_2D internalFormat:GL_RGBA width:(uint32_t)i->w height:(uint32_t)i->h format:GL_BGRA_EXT type:GL_UNSIGNED_BYTE plane:0];
+#endif
+}
 static void my_BindTexture(GLenum target, GLuint t) {
     Context *c = C();
     if (!c || (target != GL_TEXTURE_2D && target != EXTERNAL)) { glBindTexture(target, t); return; }
@@ -156,6 +171,10 @@ static void my_BindTexture(GLenum target, GLuint t) {
     if (target == GL_TEXTURE_2D) { c->plain[u] = t, c->shown[u] = false; }
     else { c->externals += !!t - !!c->external[u]; c->external[u] = t, c->shown[u] = t != 0; if (!t) t = c->plain[u]; }
     glBindTexture(GL_TEXTURE_2D, t);
+#if TARGET_OS_SIMULATOR
+    Image *again = image_bound(target);
+    if (t && again) texture_from(C(), again);
+#endif
 }
 /* Before a call that means the texture bound to a target. */
 static GLenum target_of(GLenum target) {
@@ -208,7 +227,7 @@ static void my_ImageTexture(GLenum target, void *image) {
     if (!c || !i) return;
     target_of(target);
     GLuint t = target == EXTERNAL ? c->external[c->unit] : c->plain[c->unit];
-    if (![c->gl texImageIOSurface:i->surface target:GL_TEXTURE_2D internalFormat:GL_RGBA width:(uint32_t)i->w height:(uint32_t)i->h format:GL_BGRA_EXT type:GL_UNSIGNED_BYTE plane:0])
+    if (!texture_from(c, i))
         k_say("gpu: a buffer of %dx%d cannot be a texture: %#x", i->w, i->h, glGetError());
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_R, i->swapped ? GL_BLUE : GL_RED), glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_B, i->swapped ? GL_RED : GL_BLUE);
     @synchronized (c->group) { c->group->textures[@(t)] = i; }
@@ -357,7 +376,7 @@ static int64_t show_surface(Surface *s, Image *i) {
     if (!c->copier) make_copier(c);
     GLuint t, f;
     glGenTextures(1, &t), glBindTexture(GL_TEXTURE_2D, t);
-    bool ok = [c->gl texImageIOSurface:i->surface target:GL_TEXTURE_2D internalFormat:GL_RGBA width:(uint32_t)i->w height:(uint32_t)i->h format:GL_BGRA_EXT type:GL_UNSIGNED_BYTE plane:0];
+    bool ok = texture_from(c, i);
     glGenFramebuffers(1, &f), glBindFramebuffer(GL_FRAMEBUFFER, f);
     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, t, 0);
     if (ok && glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE) {
@@ -365,6 +384,13 @@ static int64_t show_surface(Surface *s, Image *i) {
         glUseProgram(c->copier), glBindVertexArray(c->copier_vao), glUniform1i(c->copier_swap, i->swapped);
         glBindTexture(GL_TEXTURE_2D, s->color);
         glDrawArrays(GL_TRIANGLES, 0, 3);
+#if TARGET_OS_SIMULATOR
+        GLint pack; glGetIntegerv(GL_PIXEL_PACK_BUFFER_BINDING, &pack);
+        uint8_t *all = malloc((size_t)i->w * (size_t)i->h * 4), *to = IOSurfaceGetBaseAddress(i->surface); size_t row = IOSurfaceGetBytesPerRow(i->surface);
+        glBindBuffer(GL_PIXEL_PACK_BUFFER, 0), glReadPixels(0, 0, i->w, i->h, GL_RGBA, GL_UNSIGNED_BYTE, all), glBindBuffer(GL_PIXEL_PACK_BUFFER, (GLuint)pack);
+        for (int y = 0; y < i->h; y++) for (int x = 0; x < i->w; x++) { const uint8_t *p = all + ((size_t)y * (size_t)i->w + (size_t)x) * 4; uint8_t *o = to + (size_t)y * row + x * 4; o[0] = p[2], o[1] = p[1], o[2] = p[0], o[3] = p[3]; }
+        free(all);
+#endif
     } else { ok = false; k_say("gpu: cannot draw into a buffer of %dx%d: %#x", i->w, i->h, glGetError()); }
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, (GLuint)draw), glBindFramebuffer(GL_READ_FRAMEBUFFER, (GLuint)read);
     glDeleteFramebuffers(1, &f), glDeleteTextures(1, &t);
