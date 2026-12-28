@@ -41,6 +41,8 @@ export function setValue(key: string, v: string, domain?: string): boolean {
   return get(key, () => domain ? settings.setValueSync(context, key, v, domain) : settings.setValueSync(context, key, v), false)
 }
 
+export const DEVELOPER = param('const.security.developermode.state', 'false') === 'true'
+
 /* One of OpenHarmony's own pages, and other apps. */
 export function openStock(uri: string): Promise<boolean> {
   return set(uri, () => context.startAbility({ bundleName: 'com.ohos.settings', moduleName: 'phone', abilityName: 'com.ohos.settings.StockAbility', uri: uri }))

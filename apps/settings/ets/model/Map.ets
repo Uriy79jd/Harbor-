@@ -13,6 +13,9 @@ function entry(title: string, icon: Resource, tint: string, page: string, words:
 
 const BLUE = '#0A84FF', GREEN = '#30B65A', ORANGE = '#FF8A1F', RED = '#FF453A', PURPLE = '#8E5CF6', GREY = '#7B8494', TEAL = '#16A9B8', PINK = '#F2528D'
 
+/* Only for a phone in developer mode; the stock app does not open it otherwise. */
+export const DEVELOPING = 'stock:developer_options_settings'
+
 export const GROUPS: Item[][] = [
   [
     entry('Internet', $r('sys.symbol.wifi'), BLUE, 'internet', 'wlan wi-fi network connection ip address online'),
@@ -32,13 +35,13 @@ export const GROUPS: Item[][] = [
   [
     entry('Date & time', $r('sys.symbol.clock'), ORANGE, 'time', '24-hour time zone clock'),
     entry('Language & region', $r('sys.symbol.character'), BLUE, 'language', 'country translate'),
-    entry('Keyboard & input', $r('sys.symbol.keyboard'), GREY, 'stock:input_settings', 'typing input method'),
+    entry('Keyboard & input', $r('sys.symbol.keyboard'), GREY, 'stock:set_input', 'typing input method'),
     entry('Accessibility', $r('sys.symbol.visual_accessibility'), BLUE, 'accessibility', 'contrast invert colors animation mono audio blind')
   ],
   [
     entry('Screen lock & passcode', $r('sys.symbol.lock_fill'), GREEN, 'stock:biometrics_and_password_settings', 'password pin unlock security'),
     entry('Privacy & security', $r('sys.symbol.checkmark_shield_fill'), BLUE, 'stock:privacy_settings', 'location permission certificates'),
-    entry('Developer options', $r('sys.symbol.hammer_fill'), GREY, 'stock:developer_options_settings', 'usb debugging'),
+    entry('Developer options', $r('sys.symbol.hammer_fill'), GREY, DEVELOPING, 'usb debugging'),
     entry('Reset', $r('sys.symbol.arrow_counterclockwise'), RED, 'stock:reset_settings', 'restore factory erase')
   ]
 ]

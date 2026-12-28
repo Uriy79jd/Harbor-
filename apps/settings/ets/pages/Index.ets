@@ -1,5 +1,5 @@
-import { ABOUT, Item, find, GROUPS } from '../model/Map'
-import { deviceName, openStock, radioOn, net } from '../model/Sys'
+import { ABOUT, DEVELOPING, Item, find, GROUPS } from '../model/Map'
+import { DEVELOPER, deviceName, openStock, radioOn, net } from '../model/Sys'
 import { Backdrop, Rule, Pane, Row_ } from '../parts/Parts'
 import { AboutPage, AccessibilityPage, BatteryPage, BluetoothPage, DisplayPage, HomePage, InternetPage, SoundPage, StoragePage } from './Device'
 import { LanguagePage, RegionPage, TimePage, ZonePage } from './Time'
@@ -14,8 +14,8 @@ struct Index {
   @State name: string = ''
   @State online: string = ''
   @State radio: string = ''
-  @StorageProp('top') top: number = 40
-  @StorageProp('bottom') bottom: number = 48
+  @StorageProp('roomTop') top: number = 40
+  @StorageProp('roomBottom') bottom: number = 48
   @StorageLink('wanted') @Watch('goWanted') wanted: string = ''
   @StorageProp('shown') @Watch('load') shown: number = 0
 
@@ -106,7 +106,7 @@ struct Index {
           Column() {
             Text('Settings').fontSize(34).fontWeight(FontWeight.Bold).fontColor($r('app.color.ink')).width('100%').padding({ left: 8, bottom: 14 })
             Search({ value: $$this.text, placeholder: 'Search' }).height(48).borderRadius(24).backgroundColor($r('app.color.field')).margin({ bottom: 20 })
-              .textFont({ size: 17 }).placeholderFont({ size: 17 }).onChange((v: string) => { this.results = v.trim() ? find(v) : [] })
+              .textFont({ size: 17 }).placeholderFont({ size: 17 }).onChange((v: string) => { this.results = v.trim() ? find(v).filter(i => DEVELOPER || i.page !== DEVELOPING) : [] })
             if (this.text.trim()) {
               if (this.results.length) {
                 Pane() { this.rows(this.results) }
@@ -118,7 +118,7 @@ struct Index {
                 Row_({ icon: $r('sys.symbol.phone'), tint: '#3A6BFF', title: this.name, note: 'OpenHarmony 7 on Harbor', tap: () => this.go('about') })
               }
               ForEach(GROUPS, (g: Item[]) => {
-                Pane() { this.rows(g) }
+                Pane() { this.rows(g.filter(i => DEVELOPER || i.page !== DEVELOPING)) }
               }, (g: Item[]) => g[0].page)
             }
           }.width('100%').padding({ left: 16, right: 16, top: this.top + 24, bottom: 12 })

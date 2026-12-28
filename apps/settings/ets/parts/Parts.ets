@@ -1,10 +1,6 @@
-import uiMaterial from '@ohos.arkui.uiMaterial'
+import { GlassButton, GlassPanel, GlassSlider, GlassSwitch } from '../common/Glass'
 
-/* The pieces every page of Settings is made of. The glass is OpenHarmony's own material: it takes its colour from what lies behind it. */
-const GLASS: uiMaterial.ImmersiveMaterial = new uiMaterial.ImmersiveMaterial({ style: uiMaterial.ImmersiveStyle.THIN, applyShadow: false })
-const LIVELY: uiMaterial.ImmersiveMaterial = new uiMaterial.ImmersiveMaterial({ style: uiMaterial.ImmersiveStyle.THIN, applyShadow: false, interactive: true, lightEffect: {} })
-export const REAL: boolean = uiMaterial.isImmersiveMaterialSupported()
-
+/* The pieces every page of Settings is made of, on the glass that all of Harbor's apps share. */
 export type Do = () => void
 export type Change<T> = (v: T) => void
 
@@ -33,17 +29,19 @@ export struct Pane {
   @Prop note: string = ''
   @BuilderParam content: () => void
 
+  @Builder
+  inside() {
+    Column() {
+      this.content()
+    }.width('100%').padding({ top: 4, bottom: 4 }).borderRadius(28).clip(true)
+  }
+
   build() {
     Column() {
       if (this.title) {
         Text(this.title).fontSize(14).fontWeight(FontWeight.Medium).fontColor($r('app.color.soft')).width('100%').padding({ left: 20, right: 20, bottom: 8 })
       }
-      Column() {
-        this.content()
-      }
-      .width('100%').padding({ top: 4, bottom: 4 }).borderRadius(28).clip(true)
-      .backgroundColor(REAL ? Color.Transparent : $r('app.color.glass')).border({ width: REAL ? 0 : 0.8, color: $r('app.color.rim') })
-      .systemMaterial(REAL ? GLASS : undefined)
+      GlassPanel({ inset: 0, content: () => { this.inside() } })
       if (this.note) {
         Text(this.note).fontSize(13).lineHeight(18).fontColor($r('app.color.soft')).width('100%').padding({ left: 20, right: 20, top: 8 })
       }
@@ -138,8 +136,7 @@ export struct Switch_ {
           Text(this.note).fontSize(13).fontColor($r('app.color.soft')).margin({ top: 2 })
         }
       }.alignItems(HorizontalAlign.Start).layoutWeight(1)
-      Toggle({ type: ToggleType.Switch, isOn: this.on }).selectedColor($r('app.color.accent')).width(52).height(30).margin({ left: 12 })
-        .onChange((v: boolean) => { if (v !== this.on) { this.on = v; this.change(v) } })
+      GlassSwitch({ on: this.on, onTurn: (v: boolean) => this.change(v) }).margin({ left: 12 })
     }
     .width('100%').constraintSize({ minHeight: 56 }).padding({ left: 16, right: 16, top: 9, bottom: 9 })
   }
@@ -150,12 +147,30 @@ export struct Slide {
   low?: Resource
   high?: Resource
   title: string = ''
-  @Prop at: number = 0
+  at: number = 0
   least: number = 0
   most: number = 100
   step: number = 1
   live: boolean = true
   change: Change<number> = () => {}
+  @State part: number = 0
+  private told: number = -1
+
+  aboutToAppear(): void {
+    this.part = (this.at - this.least) / Math.max(this.most - this.least, 0.001)
+    this.told = this.at
+  }
+
+  slid(part: number, done: boolean): void {
+    const v = this.least + Math.round(part * (this.most - this.least) / this.step) * this.step
+    if (done) {
+      this.part = (v - this.least) / Math.max(this.most - this.least, 0.001)
+    }
+    if (v !== this.told && (this.live || done)) {
+      this.told = v
+      this.change(v)
+    }
+  }
 
   build() {
     Column() {
@@ -166,12 +181,7 @@ export struct Slide {
         if (this.low) {
           SymbolGlyph(this.low).fontSize(20).fontColor([$r('app.color.soft')])
         }
-        Slider({ value: this.at, min: this.least, max: this.most, step: this.step, style: SliderStyle.InSet })
-          .trackThickness(28).selectedColor($r('app.color.accent')).trackColor($r('app.color.line')).blockColor(Color.White).layoutWeight(1)
-          .onChange((v: number, mode: SliderChangeMode) => {
-            const end = mode === SliderChangeMode.End || mode === SliderChangeMode.Click
-            if (v !== this.at || end) { this.at = v; if (this.live || end) { this.change(v) } }
-          })
+        GlassSlider({ value: this.part, h: 32, fill: '#D90A84FF', onSlide: (v: number, done: boolean) => this.slid(v, done) }).layoutWeight(1).margin({ left: 12, right: 12 })
         if (this.high) {
           SymbolGlyph(this.high).fontSize(20).fontColor([$r('app.color.soft')])
         }
@@ -180,19 +190,13 @@ export struct Slide {
   }
 }
 
-/* A round glass button that gives under the finger. */
 @Component
 export struct Round {
-  icon: Resource = $r('sys.symbol.chevron_left')
   name: string = ''
   tap: Do = () => {}
 
   build() {
-    Stack() {
-      SymbolGlyph(this.icon).fontSize(22).fontColor([$r('app.color.ink')])
-    }
-    .width(44).height(44).borderRadius(22).backgroundColor(REAL ? Color.Transparent : $r('app.color.glass')).border({ width: REAL ? 0 : 0.8, color: $r('app.color.rim') })
-    .systemMaterial(REAL ? LIVELY : undefined).onClick(() => this.tap()).accessibilityText(this.name)
+    GlassButton({ w: 44, h: 44, corner: 22, textSize: 22, symbol: $r('sys.symbol.chevron_left'), hint: this.name, onPress: () => this.tap() })
   }
 }
 
@@ -202,8 +206,8 @@ export struct Page {
   title: string = ''
   @BuilderParam content: () => void
   @Consume('stack') stack: NavPathStack
-  @StorageProp('top') top: number = 40
-  @StorageProp('bottom') bottom: number = 48
+  @StorageProp('roomTop') top: number = 40
+  @StorageProp('roomBottom') bottom: number = 48
 
   build() {
     NavDestination() {

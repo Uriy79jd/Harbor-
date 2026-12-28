@@ -46,8 +46,8 @@ struct Chooser {
   pick: (id: string) => void = () => {}
   private source: Source = new Source()
   @Consume('stack') stack: NavPathStack
-  @StorageProp('top') top: number = 40
-  @StorageProp('bottom') bottom: number = 48
+  @StorageProp('roomTop') top: number = 40
+  @StorageProp('roomBottom') bottom: number = 48
 
   aboutToAppear(): void { this.filter('') }
 
