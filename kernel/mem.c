@@ -294,8 +294,7 @@ int64_t k_mmap(uint64_t at, uint64_t len, uint64_t p, uint64_t flags, k_file *f,
         else r.shared = true, r.name = f->path ? strdup(f->path) : NULL;        /* a device's: the kernel writes there, whatever the program may do, and after a fork too */
     } else if (f->host >= 0) {
         if (!place_host(f->host, base, len, off, prot, shared)) e = -L_EACCES;
-        r.shared = false;
-        r.name = f->path ? strdup(f->path) : NULL, r.obj = NULL;
+        r.name = f->path ? strdup(f->path) : NULL, r.obj = NULL;        /* shared: a fork must leave it alone. Put back as a copy, what is written there would reach nobody else */
     } else e = -L_ENODEV;
     if (e) { if (!fixed) munmap((void *)base, len); if (r.obj && r.shared) drop(&r); return e; }
     lock(&m->l);

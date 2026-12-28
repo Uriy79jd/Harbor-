@@ -122,12 +122,12 @@ int main(int argc, char **argv) {
     if (argc > 5 && !strcmp(argv[3], "-t")) seconds = atoi(argv[4]), i = 5;
     if (argc <= i) { fprintf(stderr, "run SYSTEM ROOT [-t seconds] PROGRAM [ARGUMENTS] | boot\n"); return 2; }
     if (!harbor_init(argv[1], argv[2], out, NULL, why, sizeof why)) { fprintf(stderr, "%s\n", why); return 1; }
+    if (getenv("HARBOR_SOUND")) harbor_sound(sound_switch), harbor_vibrator(vibrate);
     int code;
     static char text[1 << 20];
     if (!strcmp(argv[i], "boot")) {
         int w, h;
         if (getenv("HARBOR_SCREEN") && sscanf(getenv("HARBOR_SCREEN"), "%dx%d", &w, &h) == 2) harbor_screen(w, h, 60);
-        if (getenv("HARBOR_SOUND")) harbor_sound(sound_switch), harbor_vibrator(vibrate);
         if (getenv("HARBOR_CAMERA")) harbor_cameras(camera_switch);
         static const harbor_radio radio = { radio_scan, radio_connect, radio_disconnect, radio_read, radio_write, radio_notify };
         if (getenv("HARBOR_BLUETOOTH")) harbor_bluetooth(&radio);
