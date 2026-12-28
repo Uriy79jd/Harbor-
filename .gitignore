@@ -4,3 +4,4 @@ Payload/
 *.xcodeproj
 .DS_Store
 __pycache__/
+app/Info.plist

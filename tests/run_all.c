@@ -42,6 +42,9 @@ int main(int argc, char **argv)
         if (hb_boot(err, sizeof err) < 0) { fprintf(stderr, "%s\n", err); return 127; }
         sleep(argc > 6 ? (unsigned)atoi(argv[6]) : 10);
         hb_missing_calls(seen, sizeof seen);
+        static char list[16384];
+        hb_service_list(list, sizeof list);
+        printf("\n%s", list);
         printf("\n== after boot: %d services running, init %s, missing calls: %s\n", hb_services(), hb_booted() ? "is running" : "ended", seen);
         static const char *const who[] = { "/system/bin/param", "get", "const.product.name", NULL };
         hb_run(who[0], 3, who, 10000, err, sizeof err);

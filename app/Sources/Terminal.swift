@@ -102,73 +102,66 @@ struct TerminalView: View {
     @State private var line = ""
     @FocusState private var typing: Bool
 
-    private let ideas = ["uname -a", "ls -la /system/bin", "ps -A", "openssl version", "cal", "sqlite3 :memory: 'select sqlite_version()'"]
+    private let ideas = ["param get const.product.name", "uname -a", "ls -la /system/bin", "ps -A", "openssl version", "sqlite3 :memory: 'select sqlite_version()'"]
+    private var stops: Bool { terminal.isBusy && line.isEmpty }
 
     var body: some View {
-        NavigationStack {
+        AppPage("Terminal") {
             ScrollViewReader { proxy in
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 18) {
-                        if terminal.entries.isEmpty { welcome }
-                        ForEach(terminal.entries) { EntryView(entry: $0) }
-                        Color.clear.frame(height: 1).id("end")
-                    }
-                    .padding(16)
+                PageScroll {
+                    if terminal.entries.isEmpty { welcome }
+                    ForEach(terminal.entries) { EntryView(entry: $0) }
+                    Color.clear.frame(height: 1).id("end")
                 }
                 .scrollDismissesKeyboard(.interactively)
                 .onChange(of: terminal.entries.last?.output) { _, _ in proxy.scrollTo("end") }
                 .onChange(of: terminal.entries.count) { _, _ in proxy.scrollTo("end") }
             }
-            .safeAreaInset(edge: .bottom) { inputBar }
-            .navigationTitle("HarmonyOS shell")
-            .navigationBarTitleDisplayMode(.inline)
+        } bar: {
+            HStack(spacing: 10) {
+                TextField(terminal.isBusy ? "Input for the program" : terminal.folder, text: $line)
+                    .font(.system(.body, design: .monospaced))
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .submitLabel(.send)
+                    .focused($typing)
+                    .onSubmit(submit)
+                    .padding(.horizontal, 18)
+                    .frame(minHeight: 48)
+                    .background(Color.card, in: Capsule())
+                Button(action: stops ? terminal.stop : submit) {
+                    Image(systemName: stops ? "stop.fill" : "arrow.up")
+                        .font(.headline)
+                        .frame(width: 48, height: 48)
+                        .foregroundStyle(Color.onAccent)
+                        .background(stops ? Color.warn : Color.accentInk, in: Circle())
+                }
+                .accessibilityLabel(stops ? "Stop" : "Run")
+                .disabled(!terminal.isReady)
+            }
         }
         .onAppear { terminal.open() }
     }
 
     private var welcome: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text(terminal.problem ?? "This is the real shell from OpenHarmony 7.0. Try one of these, or type your own.")
-                .foregroundStyle(.secondary)
-            ForEach(ideas, id: \.self) { idea in
-                Button { terminal.send(idea) } label: {
-                    Text(idea)
-                        .font(.system(.callout, design: .monospaced))
-                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                        .padding(.horizontal, 14)
-                        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
+        VStack(alignment: .leading, spacing: 12) {
+            Text(terminal.problem ?? "This is OpenHarmony's own shell. Try one of these, or type a command.")
+                .foregroundStyle(Color.quiet)
+                .padding(.horizontal, 4)
+            Card {
+                ForEach(ideas, id: \.self) { idea in
+                    if idea != ideas.first { Divider().overlay(Color.hairline) }
+                    Button { terminal.send(idea) } label: {
+                        Text(idea)
+                            .font(.system(.callout, design: .monospaced))
+                            .frame(maxWidth: .infinity, minHeight: 50, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(!terminal.isReady)
                 }
-                .buttonStyle(.plain)
-                .disabled(!terminal.isReady)
             }
         }
-    }
-
-    private var inputBar: some View {
-        HStack(spacing: 10) {
-            TextField(terminal.isBusy ? "Input for the program" : terminal.folder, text: $line)
-                .font(.system(.body, design: .monospaced))
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .submitLabel(.send)
-                .focused($typing)
-                .onSubmit(submit)
-                .padding(.horizontal, 16)
-                .frame(minHeight: 46)
-                .background(Color(.secondarySystemBackground), in: Capsule())
-            Button(action: terminal.isBusy && line.isEmpty ? terminal.stop : submit) {
-                Image(systemName: terminal.isBusy && line.isEmpty ? "stop.fill" : "arrow.up")
-                    .font(.headline)
-                    .frame(width: 46, height: 46)
-                    .foregroundStyle(.white)
-                    .background(terminal.isBusy && line.isEmpty ? Color.red : Color.accentColor, in: Circle())
-            }
-            .accessibilityLabel(terminal.isBusy && line.isEmpty ? "Stop" : "Run")
-            .disabled(!terminal.isReady)
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
-        .background(.bar)
     }
 
     private func submit() {
@@ -183,7 +176,7 @@ private struct EntryView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(entry.folder).font(.caption).foregroundStyle(.secondary)
+            Text(entry.folder).font(.caption).foregroundStyle(Color.quiet)
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(entry.command).font(.system(.callout, design: .monospaced).weight(.semibold)).textSelection(.enabled)
                 if entry.running { ProgressView().controlSize(.small) }
@@ -195,5 +188,6 @@ private struct EntryView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
+        .padding(.horizontal, 4)
     }
 }

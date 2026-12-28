@@ -766,7 +766,11 @@ int64_t hb_execve(const char *path, char *const *argv, char *const *envp)
     char *cmdline = NULL;
     size_t len = 0;
     t->exec_mem = prepare(prog, argv, envp, &t->start, &cmdline, &len);
-    if (t->exec_mem) { free(t->proc->cmdline); t->proc->cmdline = cmdline; t->proc->cmdline_len = len; }
+    if (t->exec_mem) {
+        free(t->proc->cmdline);
+        t->proc->cmdline = cmdline;
+        t->proc->cmdline_len = len;
+    }
     pthread_mutex_unlock(&hb_lock);
     return t->exec_mem ? 0 : -L_ENOMEM;     /* the caller leaves, and thread_main carries on with exec_mem */
 }
@@ -932,6 +936,23 @@ int hb_services(void)
     for (hb_process *p = hb_processes; p; p = p->next) n += p->booted && p->pid != 1 && !p->zombie && !p->borrows;
     pthread_mutex_unlock(&hb_lock);
     return n;
+}
+
+void hb_service_list(char *buf, size_t len)
+{
+    size_t n = 0;
+    if (len) buf[0] = 0;
+    pthread_mutex_lock(&hb_lock);
+    for (hb_process *p = hb_processes; p; p = p->next) {
+        if (!p->booted || p->pid == 1 || p->zombie || p->borrows || !p->cmdline || !p->cmdline_len) continue;
+        size_t first = strnlen(p->cmdline, p->cmdline_len);
+        bool more = first + 1 < p->cmdline_len;
+        int k = snprintf(buf + n, len - n, "%d\t%d\t%.*s\t%.*s\n", p->pid, p->nthreads, (int)first, p->cmdline,
+                         more ? (int)strnlen(p->cmdline + first + 1, p->cmdline_len - first - 1) : 0, more ? p->cmdline + first + 1 : "");
+        if (k < 0 || n + (size_t)k >= len) { if (len) buf[n] = 0; break; }
+        n += (size_t)k;
+    }
+    pthread_mutex_unlock(&hb_lock);
 }
 
 void hb_shutdown(void)

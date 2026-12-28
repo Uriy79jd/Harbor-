@@ -1,19 +1,22 @@
-import SwiftUI
+import UIKit
 
 @main
-struct HarborApp: App {
-    @StateObject private var runner = Runner()
-    @StateObject private var terminal = Terminal()
-    @StateObject private var boot = Boot()
+final class HarborApp: UIResponder, UIApplicationDelegate {
+    func application(_ application: UIApplication, configurationForConnecting session: UISceneSession, options: UIScene.ConnectionOptions) -> UISceneConfiguration {
+        let c = UISceneConfiguration(name: nil, sessionRole: session.role)
+        c.delegateClass = HarborScene.self
+        return c
+    }
+}
 
-    var body: some Scene {
-        WindowGroup {
-            ContentView()
-                .environmentObject(runner)
-                .environmentObject(terminal)
-                .environmentObject(boot)
-                .task { if ProcessInfo.processInfo.arguments.contains("--autorun") { runner.runAll() } }
-                .task { if ProcessInfo.processInfo.arguments.contains("--boot") { boot.start() } }
-        }
+final class HarborScene: UIResponder, UIWindowSceneDelegate {
+    var window: UIWindow?
+
+    func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options: UIScene.ConnectionOptions) {
+        guard let scene = scene as? UIWindowScene else { return }
+        let w = UIWindow(windowScene: scene)
+        w.rootViewController = Shell()
+        w.makeKeyAndVisible()
+        window = w
     }
 }

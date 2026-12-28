@@ -81,6 +81,19 @@ final class Boot: ObservableObject {
     @Published private(set) var problem: String?
     @Published private(set) var report: String?
 
+    /// Whether it is far enough to be used.
+    var isUp: Bool { phase == .settled && running > 0 }
+
+    /// A number and what it counts, for the home screen.
+    var summary: (String, String) {
+        switch phase {
+        case .off: return ("Off", Harbor.problem != nil ? "System files are missing" : problem != nil ? "It closed Harbor last time. Tap for the log." : "Not running")
+        case .booting: return ("\(running)", "services, starting up")
+        case .settled: return running > 0 ? ("\(running)", "services running") : ("0", "services left")
+        case .stopping: return ("\(running)", "services, shutting down")
+        }
+    }
+
     private let writer = BootLog()
     private var began = Date()
     private static let marker = Harbor.documents.appendingPathComponent("harbor-booting")
@@ -162,67 +175,64 @@ final class Boot: ObservableObject {
     }
 }
 
-struct BootView: View {
+/// The System log app: how the system is doing, and what it says about itself.
+struct LogView: View {
     @EnvironmentObject private var boot: Boot
     @State private var copied = false
     @State private var errorsOnly = false
 
     var body: some View {
-        NavigationStack {
+        AppPage("System log") {
             ScrollViewReader { proxy in
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 20) {
-                        status
-                        if !lines.isEmpty { logView }
-                        Color.clear.frame(height: 1).id("end")
-                    }
-                    .padding(20)
+                PageScroll {
+                    status
+                    if !lines.isEmpty { log }
+                    Color.clear.frame(height: 1).id("end")
                 }
                 .onChange(of: boot.log.tail.last) { _, _ in if boot.phase == .booting { proxy.scrollTo("end") } }
             }
-            .safeAreaInset(edge: .bottom) { buttons }
-            .navigationTitle("HarmonyOS")
+        } bar: {
+            if boot.phase != .off || boot.report != nil {
+                WideButton(copied ? "Copied" : "Copy log", strong: true) {
+                    boot.makeReport()
+                    UIPasteboard.general.string = boot.report
+                    copied = true
+                    Task { try? await Task.sleep(for: .seconds(2)); copied = false }
+                }
+            }
+            WideButton(boot.phase == .off ? "Start" : "Shut down", strong: boot.phase == .off && boot.report == nil) {
+                boot.phase == .off ? boot.start() : boot.stop()
+            }
+            .disabled(boot.phase == .stopping)
         }
     }
 
     private var title: String {
         switch boot.phase {
-        case .off: return boot.report == nil ? "Ready to boot" : "Not running"
-        case .booting: return "Booting"
-        case .settled: return boot.running > 0 ? "Running" : "Core is up, services stopped"
+        case .off: return boot.report == nil ? "Not running" : "Stopped"
+        case .booting: return "Starting up"
+        case .settled: return boot.running > 0 ? "Running" : "Running, without services"
         case .stopping: return "Shutting down"
         }
     }
 
     private var status: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        Card {
             HStack(spacing: 10) {
+                Text(title).font(.title3.weight(.semibold))
                 if boot.phase == .booting || boot.phase == .stopping { ProgressView() }
-                Text(title).font(.title2.weight(.semibold))
             }
+            .padding(.vertical, 14)
             if let problem = boot.problem {
-                Text(problem).foregroundStyle(.orange)
-            } else if boot.phase == .off, boot.report == nil {
-                Text("Starts OpenHarmony 7.0's own first program, init. It reads the boot scripts and launches the system services. There is no home screen yet.")
-                    .foregroundStyle(.secondary)
+                Text(problem).foregroundStyle(Color.warn).padding(.bottom, 14)
             }
             if boot.log.launched > 0 || boot.phase == .booting {
-                VStack(spacing: 8) {
-                    row("Stage", boot.log.stage.isEmpty ? "init" : boot.log.stage)
-                    row("Boot scripts read", "\(boot.log.scripts)")
-                    row("Services launched", "\(boot.log.launched)")
-                    row("Services running", "\(boot.running)")
-                    row("Errors", "\(boot.log.errors)")
-                }
+                FactRow("Stage", boot.log.stage.isEmpty ? "init" : boot.log.stage)
+                FactRow("Boot scripts read", "\(boot.log.scripts)")
+                FactRow("Services launched", "\(boot.log.launched)")
+                FactRow("Services running", "\(boot.running)")
+                FactRow("Errors", "\(boot.log.errors)")
             }
-        }
-    }
-
-    private func row(_ name: String, _ value: String) -> some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(name).foregroundStyle(.secondary)
-            Spacer(minLength: 16)
-            Text(value).monospacedDigit().multilineTextAlignment(.trailing)
         }
     }
 
@@ -231,51 +241,15 @@ struct BootView: View {
         return errorsOnly ? all.filter { $0.contains("[ERROR]") || $0.hasPrefix("[E]") || $0.hasPrefix("[F]") || $0.contains("by signal") } : all
     }
 
-    private var logView: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Toggle("Errors only", isOn: $errorsOnly)
+    private var log: some View {
+        Card {
+            Toggle("Errors only", isOn: $errorsOnly).tint(.accentInk).padding(.vertical, 10)
+            Divider().overlay(Color.hairline)
             Text(lines.suffix(120).joined(separator: "\n"))
                 .font(.system(size: 11, design: .monospaced))
                 .textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, 12)
         }
-    }
-
-    private var buttons: some View {
-        VStack(spacing: 10) {
-            if boot.phase != .off || boot.report != nil {
-                Button {
-                    boot.makeReport()
-                    UIPasteboard.general.string = boot.report
-                    copied = true
-                    Task { try? await Task.sleep(for: .seconds(2)); copied = false }
-                } label: {
-                    Label(copied ? "Copied" : "Copy boot log", systemImage: copied ? "checkmark" : "doc.on.doc")
-                        .font(.headline)
-                        .frame(maxWidth: .infinity, minHeight: 34)
-                }
-                .buttonStyle(.borderedProminent)
-                .sensoryFeedback(.success, trigger: copied) { _, now in now }
-            }
-            if boot.phase == .off, boot.report == nil {
-                powerButton.buttonStyle(.borderedProminent)
-            } else {
-                powerButton.buttonStyle(.bordered)
-            }
-        }
-        .controlSize(.large)
-        .buttonBorderShape(.capsule)
-        .padding(.horizontal, 20)
-        .padding(.vertical, 12)
-        .background(.bar)
-    }
-
-    private var powerButton: some View {
-        Button { boot.phase == .off ? boot.start() : boot.stop() } label: {
-            Text(boot.phase == .off ? (boot.report == nil ? "Boot HarmonyOS" : "Boot again") : "Shut down")
-                .font(.headline)
-                .frame(maxWidth: .infinity, minHeight: 34)
-        }
-        .disabled(boot.phase == .stopping)
     }
 }

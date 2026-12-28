@@ -57,6 +57,9 @@ bool hb_booted(void);
 void hb_shutdown(void);                     /* ends init and everything it started; collect 1 with hb_wait */
 int hb_services(void);                      /* how many programs that init started are running */
 
+/* The same programs, a line each: number, threads, and the first two words they were started with, with tabs between. */
+void hb_service_list(char *buf, size_t len);
+
 /* If Harbor itself crashes, where and why is added to this file. */
 void hb_set_crash_note(const char *path);
 

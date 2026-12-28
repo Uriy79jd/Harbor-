@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-/// Shows what programs draw on the HarmonyOS screen device.
+/// Shows what programs draw on OpenHarmony's screen device.
 struct HarborScreen: UIViewRepresentable {
     func makeUIView(context: Context) -> ScreenView { ScreenView(frame: .zero) }
     func updateUIView(_ view: ScreenView, context: Context) { }
@@ -16,7 +16,7 @@ struct HarborScreen: UIViewRepresentable {
             super.init(frame: frame)
             layer.contentsGravity = .resizeAspect
             isAccessibilityElement = true
-            accessibilityLabel = "HarmonyOS screen"
+            accessibilityLabel = "OpenHarmony screen"
             // The link keeps its target alive, so hand it one that does not own this view.
             link = CADisplayLink(target: Ticker(self), selector: #selector(Ticker.tick))
             link?.add(to: .main, forMode: .common)

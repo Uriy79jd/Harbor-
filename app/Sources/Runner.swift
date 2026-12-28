@@ -65,7 +65,7 @@ enum Harbor {
             Unmanaged<Sink>.fromOpaque(user).takeUnretainedValue().write(Data(bytes: text, count: length), number)
         }, Unmanaged.passUnretained(sink).toOpaque())
         let frameworks = (Bundle.main.privateFrameworksPath ?? "") + "/%s.framework/%s"
-        return hb_add_list(system + "/list.txt", frameworks) ? nil : "The HarmonyOS files are missing from this app."
+        return hb_add_list(system + "/list.txt", frameworks) ? nil : "The OpenHarmony files are missing from this app."
     }()
 
     /// The kernel stand-in blocks while a program runs, so it gets a thread of its own rather than one of Swift's few.
@@ -220,7 +220,7 @@ final class Runner: ObservableObject {
         }
         text += "\nSPEED\n"
         if let harmony = value("primes_ms"), harmony > 0, native > 0 {
-            text += "HarmonyOS code \(String(format: "%.1f", harmony)) ms, same code as iOS app \(String(format: "%.1f", native)) ms\n"
+            text += "OpenHarmony code \(String(format: "%.1f", harmony)) ms, same code as iOS app \(String(format: "%.1f", native)) ms\n"
         }
         if let v = value("start_ms") { text += "Starting a program: \(v) ms\n" }
         if let v = value("parallel_speedup") { text += "4 threads: \(v)x the speed of 1\n" }
