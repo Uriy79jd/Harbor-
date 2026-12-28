@@ -13,6 +13,7 @@
 
 #include "../runtime/harbor_internal.h"
 
+extern bool hb_gpu_used;
 #define TRAP 0x7000000000ull      /* a call to this address is a system call */
 static pthread_mutex_t turn = PTHREAD_MUTEX_INITIALIZER;
 static __attribute__((aligned(16384))) uint32_t trap_page[4096];
@@ -139,6 +140,14 @@ static bool on_unmapped(uc_engine *u, uc_mem_type type, uint64_t addr, int size,
     if (type == UC_MEM_FETCH_PROT) {            /* a library now lies where there was data before */
         (void)page;
         return false;
+    }
+    /* What the graphics library answers with lies in its own memory (the name of the processor, for one). */
+    if (!len && type == UC_MEM_READ_UNMAPPED && hb_gpu_used) {
+        FILE *f = fopen("/proc/self/maps", "r");
+        char line[600], r;
+        unsigned long a, b;
+        while (fgets(line, sizeof line, f)) if (sscanf(line, "%lx-%lx %c", &a, &b, &r) == 3 && addr >= a && addr < b && r == 'r') { lo = page; len = 4096; prot = 1; }
+        fclose(f);
     }
     uint64_t sc = (uint64_t)hb_screen;
     if (!len && sc && addr >= sc && addr < sc + 2ull * HB_SCREEN_W * HB_SCREEN_H * 4) { lo = page; len = 4096; }

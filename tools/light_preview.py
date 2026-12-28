@@ -4,8 +4,8 @@ import asyncio, base64, json, os, re, sys
 from playwright.async_api import async_playwright
 
 here = os.path.dirname(os.path.abspath(__file__))
-swift = open(os.path.join(here, "../app/Sources/LightShader.swift")).read()
-core = re.search(r"//<core>(.*?)//</core>", swift, re.S).group(1)
+text = open(os.path.join(here, "../home/light.inc")).read()
+core = re.search(r"R\"\((.*)\)\"", text, re.S).group(1)
 W, H, S = 393, 852, 2
 GLSL = """precision highp float;
 uniform vec4 SCREEN,LOOK,MORE,SUN,DEEP,R0,R1,R2,R3; uniform vec3 TOP,MID,LOW; uniform float mode;

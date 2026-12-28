@@ -37,6 +37,7 @@ int main(int argc, char **argv)
     char err[512];
     int bad = 0;
     hb_init(argv[4], argv[3], out, NULL);
+    hb_set_device("screen", getenv("HB_SCREEN") ? getenv("HB_SCREEN") : "393 852 1 59 34 55");
     if (!hb_add_list(argv[1], argv[2])) { printf("no list\n"); return 2; }
     if (argc > 5 && !strcmp(argv[5], "boot")) {
         if (hb_boot(err, sizeof err) < 0) { fprintf(stderr, "%s\n", err); return 127; }

@@ -17,7 +17,7 @@ static inline bool hb_random(void *p, size_t n) { return getrandom(p, n, 0) == (
 
 /* Linux's error numbers, which differ from Apple's from 11 upwards. */
 enum { L_EPERM = 1, L_ENOENT = 2, L_ESRCH = 3, L_EINTR = 4, L_EIO = 5, L_ENOEXEC = 8, L_EBADF = 9, L_ECHILD = 10, L_EAGAIN = 11,
-       L_ENOMEM = 12, L_EACCES = 13, L_EFAULT = 14, L_EBUSY = 16, L_EEXIST = 17, L_EXDEV = 18, L_ENOTDIR = 20, L_EISDIR = 21, L_EINVAL = 22,
+       L_ENOMEM = 12, L_EACCES = 13, L_EFAULT = 14, L_EBUSY = 16, L_EEXIST = 17, L_EXDEV = 18, L_ENODEV = 19, L_ENOTDIR = 20, L_EISDIR = 21, L_EINVAL = 22,
        L_EMFILE = 24, L_ENOTTY = 25, L_EFBIG = 27, L_ENOSPC = 28, L_ESPIPE = 29, L_EROFS = 30, L_EPIPE = 32, L_ERANGE = 34,
        L_ENAMETOOLONG = 36, L_ENOSYS = 38, L_ENOTEMPTY = 39, L_ELOOP = 40, L_EDESTADDRREQ = 89, L_EMSGSIZE = 90, L_ENOTSOCK = 88,
        L_ENOPROTOOPT = 92, L_EOPNOTSUPP = 95, L_EAFNOSUPPORT = 97, L_EADDRINUSE = 98, L_EADDRNOTAVAIL = 99, L_ENETDOWN = 100,
@@ -76,7 +76,7 @@ typedef struct {
 } hb_memory;
 
 /* An open file, shared by every number that was duplicated from it. */
-typedef enum { HB_HOST, HB_OUTPUT, HB_EMPTY, HB_SCREEN, HB_PROGRAM, HB_DIR, HB_TEXT, HB_LOG, HB_EVENT, HB_TIMER, HB_SIGNALS, HB_EPOLL, HB_BINDER, HB_TOKEN } hb_kind;
+typedef enum { HB_HOST, HB_OUTPUT, HB_EMPTY, HB_SCREEN, HB_PROGRAM, HB_DIR, HB_TEXT, HB_LOG, HB_EVENT, HB_TIMER, HB_SIGNALS, HB_EPOLL, HB_BINDER, HB_TOKEN, HB_DEVICE } hb_kind;
 typedef struct hb_binder hb_binder;
 typedef struct hb_event hb_event;
 typedef struct {
@@ -146,6 +146,19 @@ extern hb_output_fn hb_out;
 extern void *hb_out_user;
 extern _Thread_local hb_thread *hb_self;
 extern hb_process *hb_processes;
+
+/* harbor_gpu.c; its hb_gl functions are the port's */
+#define HB_GPU_CALL 0x4842                  /* a system call of our own: guest/driver/gpu.h */
+int64_t hb_gpu_call(uint64_t n, const uint64_t *a);
+bool hb_gl_ready(void);
+void *hb_gl_context(void *share);
+bool hb_gl_current(void *context);
+bool hb_gl_screen(void *context);           /* the renderbuffer that is bound becomes the screen */
+void hb_gl_show(void *context, int w, int h);
+void hb_gl_drop(void *context);
+bool hb_device_read(const char *name, int i, char out[200]);
+void hb_device_write(const char *name, const char *text, size_t n);
+int hb_input_open(void);
 
 /* harbor_files.c */
 hb_file *hb_binder_open(void);                                  /* harbor_binder.c */

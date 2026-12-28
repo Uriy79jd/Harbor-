@@ -48,6 +48,8 @@ def main():
     for f in sorted(os.listdir(a.own)):
         if f.endswith(".elf"):
             add(os.path.join(a.own, f), "/harbor/" + f[:-4])
+        elif f.endswith(".so"):                         # the graphics driver, where OpenHarmony keeps a phone maker's
+            add(os.path.join(a.own, f), "/vendor/lib64/chipsetsdk/" + f)
     have = set()
     for d, _, files in (x for top in ("system", "vendor") for x in os.walk(os.path.join(a.system, top))):
         for f in sorted(files):

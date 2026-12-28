@@ -448,7 +448,7 @@ static void *read_log(void *arg)
         uint16_t bits;
         memcpy(&bits, b + 2, 2);
         unsigned level = bits >> 7 & 7, tag = bits >> 10;
-        if (28 + tag >= (size_t)n || (level < 6 && !getenv("HB_LOG")) || !hb_booted()) continue;
+        if (28 + tag >= (size_t)n || (level < 6 && !getenv("HB_LOG")) || (!hb_booted() && !getenv("HB_LOG"))) continue;
         int k = snprintf(line, sizeof line, "[%c] %.*s: %.1200s\n", "???DIWEF"[level], (int)tag, b + 28, b + 28 + tag);
         if (hb_out && k > 0) hb_out(hb_out_user, HB_BOOT_LOG, line, (size_t)k < sizeof line ? (size_t)k : sizeof line - 1);
     }
@@ -956,6 +956,7 @@ int64_t hb_dispatch(hb_frame *f)
     hb_process *me = hb_self->proc;
     hb_self->last_call = nr;
     hb_self->guest_sp = (uint64_t)(uintptr_t)(f + 1) + 16;
+    if (nr == HB_GPU_CALL) return hb_gpu_call(a[0], P(1));
     int64_t done = hb_files_call(nr, a);
     if (done == HB_NOT_MINE) done = hb_events_call(nr, a);
     if (done != HB_NOT_MINE) return done;

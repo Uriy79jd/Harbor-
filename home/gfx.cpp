@@ -1,0 +1,415 @@
+#include "gfx.h"
+#include <GLES3/gl3.h>
+#include <fcntl.h>
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+
+float W, H, PX;
+bool moving_picture;
+State now;
+Light light;
+
+const Palette palettes[4] = {
+    { { .100f, .180f, .370f }, { .400f, .480f, .680f }, { .985f, .700f, .540f }, { 1.f, .86f, .66f }, { .040f, .095f, .200f }, .085f, .050f, 1 },
+    { { .130f, .440f, .680f }, { .420f, .710f, .850f }, { .860f, .940f, .950f }, { 1.f, .98f, .90f }, { .020f, .240f, .350f }, .400f, .042f, 0 },
+    { { .120f, .075f, .250f }, { .470f, .180f, .400f }, { .990f, .470f, .310f }, { 1.f, .74f, .46f }, { .060f, .030f, .125f }, .052f, .064f, 1 },
+    { { .008f, .020f, .060f }, { .028f, .066f, .150f }, { .105f, .185f, .320f }, { .90f, .94f, 1.f }, { .004f, .012f, .038f }, .330f, .034f, 1 },
+};
+
+Palette blend(const Palette &a, const Palette &b, float t)
+{
+    Palette p;
+    const float *x = a.top, *y = b.top;
+    float *o = p.top;
+    for (size_t i = 0; i < sizeof p / sizeof(float); i++) o[i] = x[i] + (y[i] - x[i]) * t;
+    return p;
+}
+
+/* ---- programs ---- */
+
+static const char *const head = "#version 300 es\nprecision highp float; precision highp int;\n";
+static const char *const uniforms =
+    "uniform vec4 SCREEN, LOOK, MORE, SUN, DEEP, R[4]; uniform vec3 TOP, MID, LOW;\n"
+    "#define CTX\n#define CTX_\n#define RIPPLE(i) R[i]\n";
+static const char *const core =
+#include "light.inc"
+    ;
+/* Every quad is given in points: where it is, and the frame that hides what is outside of it. */
+static const char *const quad_vertex =
+    "uniform vec4 RECT; uniform vec2 SIZE; out vec2 at;\n"
+    "void main() { vec2 c = vec2(gl_VertexID & 1, gl_VertexID >> 1); at = mix(RECT.xy, RECT.zw, c); gl_Position = vec4(at / SIZE * vec2(2., -2.) + vec2(-1., 1.), 0., 1.); }\n";
+static const char *const frame =
+    "uniform vec4 FRAME; uniform float FRAME_R, SCALE; in vec2 at; out vec4 o;\n"
+    "float inside(vec2 p) { return clamp(.5 - box(p - FRAME.xy - FRAME.zw * .5, FRAME.zw * .5, FRAME_R) * SCALE, 0., 1.); }\n";
+static const char *const scene_fragment =
+    "uniform vec4 PART; uniform vec4 HOLE; uniform float HOLE_R;\n"        /* origin of the part and points per point; the frame it stands in */
+    "void main() { vec2 p = PART.xy + (at - HOLE.xy) * PART.z; vec3 c = clamp(scene(p / SCREEN.x, LOOK.y), 0., 1.) + (hash(gl_FragCoord.xy) - .5) / 200.;\n"
+    "  float a = LOOK.w * inside(at) * (HOLE_R < 0. ? 1. : clamp(.5 - box(at - HOLE.xy - HOLE.zw * .5, HOLE.zw * .5, HOLE_R) * SCALE, 0., 1.)); o = vec4(c * a, a); }\n";
+static const char *const glass_fragment =
+    "uniform vec4 PANE, SHAPE, TINT, PART; uniform float GLOW;\n"
+    "void main() { vec2 q = PART.xy + at * PART.z; vec4 c = pane((at - PANE.xy) * PART.z, PANE.zw * PART.z, SHAPE.x * PART.z, q, SHAPE.y, SHAPE.w, TINT, SHAPE.z, GLOW);\n"
+    "  o = (c + vec4(vec3((hash(gl_FragCoord.xy) - .5) / 200.) * c.w, 0.)) * inside(at); }\n";
+/* Shapes and letters, many at a time. what: 0 box, 1 letter, 2 outline, 3 arc, 4 line, 5 glow. */
+static const char *const item_vertex =
+    "layout(location=0) in vec4 rect; layout(location=1) in vec4 extra; layout(location=2) in vec4 c0; layout(location=3) in vec4 c1; layout(location=4) in vec4 clip; layout(location=5) in vec4 what;\n"
+    "uniform vec2 SIZE; out vec2 at, uv; out vec4 color; flat out vec4 f_rect, f_extra, f_clip, f_what;\n"
+    "void main() { vec2 c = vec2(gl_VertexID & 1, gl_VertexID >> 1); float room = what.z == 1. ? 0. : 1.; at = rect.xy - room + (rect.zw + 2. * room) * c;\n"
+    "  uv = mix(extra.xy, extra.zw, c); color = mix(c0, c1, c.y); f_rect = rect; f_extra = extra; f_clip = clip; f_what = what;\n"
+    "  gl_Position = vec4(at / SIZE * vec2(2., -2.) + vec2(-1., 1.), 0., 1.); }\n";
+static const char *const item_fragment =
+    "uniform sampler2D LETTERS; uniform float SCALE; in vec2 at, uv; in vec4 color; flat in vec4 f_rect, f_extra, f_clip, f_what; out vec4 o;\n"
+    "float box(vec2 p, vec2 b, float r) { r = min(r, min(b.x, b.y)); vec2 q = abs(p) - b + r, m = max(q, 0.); float n = r > min(b.x, b.y) - .5 ? 2. : 2.5;\n"
+    "  return min(max(q.x, q.y), 0.) + pow(pow(m.x, n) + pow(m.y, n) + 1e-6, 1. / n) - r; }\n"
+    "void main() { int k = int(f_what.z); vec2 h = f_rect.zw * .5, p = at - f_rect.xy - h; float a;\n"
+    "  if (k == 1) a = clamp((texture(LETTERS, uv).r * 255. - 128.) / 127. * f_what.w + .5, 0., 1.);\n"
+    "  else if (k == 0) a = clamp(.5 - box(p, h, f_what.x) * SCALE, 0., 1.);\n"
+    "  else if (k == 2) a = clamp(.5 - (abs(box(p, h, f_what.x) + f_what.w * .5) - f_what.w * .5) * SCALE, 0., 1.);\n"
+    "  else if (k == 3) { float r = h.x - f_what.w * .5, t = atan(p.x, -p.y) / 6.2831853; t = fract(t - f_extra.x); float d = abs(length(p) - r) - f_what.w * .5;\n"
+    "    if (f_extra.y < 1. && t > f_extra.y) { vec2 e0 = r * vec2(sin(f_extra.x * 6.2831853), -cos(f_extra.x * 6.2831853)); float b = (f_extra.x + f_extra.y) * 6.2831853; vec2 e1 = r * vec2(sin(b), -cos(b));\n"
+    "      d = min(length(p - e0), length(p - e1)) - f_what.w * .5; } a = f_extra.y <= 0. ? 0. : clamp(.5 - d * SCALE, 0., 1.); }\n"
+    "  else if (k == 4) { vec2 u = at - f_extra.xy, v = f_extra.zw - f_extra.xy; float d = length(u - v * clamp(dot(u, v) / max(dot(v, v), 1e-4), 0., 1.)) - f_what.w * .5; a = clamp(.5 - d * SCALE, 0., 1.); }\n"
+    "  else { float d = length(p) / h.x; a = d >= 1. ? 0. : pow(1. - d, 2.4); }\n"
+    "  a *= color.a * clamp(.5 - box(at - f_clip.xy - f_clip.zw * .5, f_clip.zw * .5, f_what.y) * SCALE, 0., 1.); o = vec4(color.rgb * a, a); }\n";
+
+struct Program {
+    GLuint id;
+    GLint screen, look, more, sun, deep, r, top, mid, low, rect, size, frame, frame_r, scale, part, hole, hole_r, pane, shape, tint, glow, letters;
+};
+static Program sky, pane, items;
+static GLuint nothing, many, buffer, atlas;
+static float full_w, full_h;                /* the screen in pixels */
+
+static GLuint shader(GLenum kind, const char *const *parts, int n)
+{
+    GLuint s = glCreateShader(kind);
+    glShaderSource(s, n, parts, nullptr);
+    glCompileShader(s);
+    GLint ok;
+    glGetShaderiv(s, GL_COMPILE_STATUS, &ok);
+    if (!ok) { char why[1500] = ""; glGetShaderInfoLog(s, sizeof why, nullptr, why); fprintf(stderr, "harbor_home: a drawing program is not accepted: %s\n", why); }
+    return s;
+}
+
+static bool link(Program &p, const char *const *v, int nv, const char *const *f, int nf)
+{
+    p.id = glCreateProgram();
+    glAttachShader(p.id, shader(GL_VERTEX_SHADER, v, nv));
+    glAttachShader(p.id, shader(GL_FRAGMENT_SHADER, f, nf));
+    glLinkProgram(p.id);
+    GLint ok;
+    glGetProgramiv(p.id, GL_LINK_STATUS, &ok);
+    if (!ok) { char why[1500] = ""; glGetProgramInfoLog(p.id, sizeof why, nullptr, why); fprintf(stderr, "harbor_home: a drawing program does not fit together: %s\n", why); return false; }
+#define FIND(field, name) p.field = glGetUniformLocation(p.id, name)
+    FIND(screen, "SCREEN"); FIND(look, "LOOK"); FIND(more, "MORE"); FIND(sun, "SUN"); FIND(deep, "DEEP"); FIND(r, "R"); FIND(top, "TOP"); FIND(mid, "MID"); FIND(low, "LOW");
+    FIND(rect, "RECT"); FIND(size, "SIZE"); FIND(frame, "FRAME"); FIND(frame_r, "FRAME_R"); FIND(scale, "SCALE"); FIND(part, "PART"); FIND(hole, "HOLE"); FIND(hole_r, "HOLE_R");
+    FIND(pane, "PANE"); FIND(shape, "SHAPE"); FIND(tint, "TINT"); FIND(glow, "GLOW"); FIND(letters, "LETTERS");
+    return true;
+}
+
+/* ---- letters ---- */
+
+struct Letter { uint32_t face, code; float advance, x0, y0, x1, y1; uint16_t u0, v0, u1, v1; };
+struct Pair { uint32_t left, right; float by; };
+static uint8_t *file;
+static Letter *letters;
+static Pair *pairs;
+static uint32_t nletters, npairs;
+static int atlas_w, atlas_h;
+static int16_t quick[5][256];               /* where a face's letters are */
+static const float ems[5] = { 48, 48, 48, 128, 64 };
+
+static const Letter *letter(uint32_t face, uint32_t code)
+{
+    if (face == 4) code -= 1024;
+    if (code < 256) { int i = quick[face][code]; return i < 0 ? nullptr : &letters[i]; }
+    for (uint32_t i = 0; i < nletters; i++) if (letters[i].face == face && letters[i].code == code) return &letters[i];
+    return nullptr;
+}
+
+static float kern(uint32_t face, uint32_t a, uint32_t b)
+{
+    uint32_t key = face << 16 | a;
+    uint32_t lo = 0, hi = npairs;
+    while (lo < hi) { uint32_t m = (lo + hi) / 2; if (pairs[m].left < key || (pairs[m].left == key && pairs[m].right < b)) lo = m + 1; else hi = m; }
+    return lo < npairs && pairs[lo].left == key && pairs[lo].right == b ? pairs[lo].by : 0;
+}
+
+static int by_key(const void *a, const void *b)
+{
+    const Pair *x = (const Pair *)a, *y = (const Pair *)b;
+    return x->left != y->left ? (x->left < y->left ? -1 : 1) : x->right < y->right ? -1 : x->right > y->right;
+}
+
+static bool load_letters(const char *path)
+{
+    int f = open(path, O_RDONLY);
+    if (f < 0) return false;
+    size_t cap = 4u << 20, n = 0;
+    file = (uint8_t *)malloc(cap);
+    for (ssize_t k; n < cap && (k = read(f, file + n, cap - n)) > 0;) n += (size_t)k;
+    close(f);
+    uint32_t h[4];
+    if (n < 16) return false;
+    memcpy(h, file, 16);
+    if (h[0] != 0x31544c48) return false;
+    atlas_w = h[1] & 0xffff; atlas_h = h[1] >> 16; nletters = h[2]; npairs = h[3];
+    letters = (Letter *)(file + 16);
+    pairs = (Pair *)(letters + nletters);
+    const uint8_t *picture = (const uint8_t *)(pairs + npairs);
+    if ((size_t)(picture - file) + (size_t)atlas_w * (size_t)atlas_h > n) return false;
+    memset(quick, -1, sizeof quick);
+    for (uint32_t i = 0; i < nletters; i++) { uint32_t c = letters[i].face == 4 ? letters[i].code - 1024 : letters[i].code; if (c < 256) quick[letters[i].face][c] = (int16_t)i; }
+    qsort(pairs, npairs, sizeof *pairs, by_key);
+    glGenTextures(1, &atlas);
+    glBindTexture(GL_TEXTURE_2D, atlas);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_R8, atlas_w, atlas_h, 0, GL_RED, GL_UNSIGNED_BYTE, picture);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    return true;
+}
+
+/* ---- */
+
+struct Item { Rect rect; float extra[4]; Color c0, c1; Rect clip; float radius, clip_radius, kind, more; };
+static Item list[3000];
+static int nlist;
+
+bool gfx_open(int w, int h, float scale, const char *path)
+{
+    full_w = (float)w; full_h = (float)h; PX = scale; W = full_w / scale; H = full_h / scale;
+    const char *v[] = { head, quad_vertex }, *s[] = { head, uniforms, core, frame, scene_fragment }, *g[] = { head, uniforms, core, frame, glass_fragment };
+    const char *iv[] = { head, item_vertex }, *i[] = { head, item_fragment };
+    if (!link(sky, v, 2, s, 5) || !link(pane, v, 2, g, 5) || !link(items, iv, 2, i, 2)) return false;
+    glGenVertexArrays(1, &nothing);
+    glGenVertexArrays(1, &many);
+    glGenBuffers(1, &buffer);
+    glBindVertexArray(many);
+    glBindBuffer(GL_ARRAY_BUFFER, buffer);
+    for (GLuint k = 0; k < 6; k++) {
+        glEnableVertexAttribArray(k);
+        glVertexAttribPointer(k, 4, GL_FLOAT, GL_FALSE, sizeof(Item), (const void *)(uintptr_t)(k * 16));
+        glVertexAttribDivisor(k, 1);
+    }
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+    light.zoom = 1;
+    light.strength = 1;
+    return load_letters(path);
+}
+
+static void flush()
+{
+    if (!nlist) return;
+    glUseProgram(items.id);
+    glUniform2f(items.size, W, H);
+    glUniform1f(items.scale, PX);
+    glUniform1i(items.letters, 0);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, atlas);
+    glBindVertexArray(many);
+    glBindBuffer(GL_ARRAY_BUFFER, buffer);
+    glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)((size_t)nlist * sizeof(Item)), list, GL_STREAM_DRAW);
+    glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4, nlist);
+    nlist = 0;
+}
+
+void gfx_begin()
+{
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glViewport(0, 0, (GLsizei)full_w, (GLsizei)full_h);
+    glClearColor(0, 0, 0, 1);
+    glClear(GL_COLOR_BUFFER_BIT);
+    now = { 1, 0, 0, 1, { -50, -50, W + 100, H + 100 }, 0, true };
+    moving_picture = false;
+}
+void gfx_end() { flush(); }
+
+State enter(float x, float y, float s)
+{
+    State was = now;
+    now.ox += x * now.s;
+    now.oy += y * now.s;
+    now.s *= s;
+    return was;
+}
+
+static Rect place(Rect r) { return { now.ox + r.x * now.s, now.oy + r.y * now.s, r.w * now.s, r.h * now.s }; }
+
+static void lit(const Program &p, const Palette &c, float mist, float opacity, float screen_w, float screen_h)
+{
+    glUniform4f(p.screen, screen_w, screen_h, PX, light.time);
+    glUniform4f(p.look, light.tilt, mist, light.zoom, opacity);
+    glUniform4f(p.more, light.strength, light.shade, c.dark, light.drop);
+    glUniform4f(p.sun, c.sun[0], c.sun[1], c.sun[2], c.height);
+    glUniform4f(p.deep, c.deep[0], c.deep[1], c.deep[2], c.size);
+    glUniform3fv(p.top, 1, c.top);
+    glUniform3fv(p.mid, 1, c.mid);
+    glUniform3fv(p.low, 1, c.low);
+    glUniform4fv(p.r, 4, light.ripples[0]);
+    glUniform2f(p.size, W, H);
+    glUniform4f(p.frame, now.clip.x, now.clip.y, now.clip.w, now.clip.h);
+    glUniform1f(p.frame_r, now.clip_radius);
+    glUniform1f(p.scale, PX);
+}
+
+static void draw_scene(Rect r, float radius, const Palette &p, Rect part, float opacity, float mist)
+{
+    if (opacity * now.alpha < .004f) return;
+    flush();
+    moving_picture = true;
+    glUseProgram(sky.id);
+    lit(sky, p, mist, opacity * now.alpha, W, H);
+    glUniform4f(sky.part, part.x, part.y, part.w / r.w, 0);
+    glUniform4f(sky.hole, r.x, r.y, r.w, r.h);
+    glUniform1f(sky.hole_r, radius);
+    glUniform4f(sky.rect, r.x, r.y, r.x + r.w, r.y + r.h);
+    glBindVertexArray(nothing);
+    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+}
+
+void scene(float opacity) { draw_scene({ 0, 0, W, H }, -1, light.palette, { 0, 0, W, H }, opacity, light.mist); }
+
+void scene_in(Rect r, float radius, const Palette &p, Rect part, float opacity)
+{
+    Light was = light;
+    light.zoom = 1;
+    light.shade = light.drop = 0;
+    memset(light.ripples, 0, sizeof light.ripples);
+    draw_scene(place(r), radius * now.s, p, part, opacity, 0);
+    light = was;
+}
+
+void glass(Rect r0, const Glass &g)
+{
+    Rect r = place(r0);
+    float o = g.opacity * now.alpha;
+    if (o < .004f || r.x > W || r.y > H || r.x + r.w < 0 || r.y + r.h < 0) return;
+    flush();
+    glUseProgram(pane.id);
+    lit(pane, light.palette, light.mist, 1, W, H);
+    glUniform4f(pane.part, g.shift.x - g.origin.x * g.map, g.shift.y - g.origin.y * g.map, g.map, 0);
+    glUniform4f(pane.pane, r.mx(), r.my(), r.w / 2, r.h / 2);
+    glUniform4f(pane.shape, g.radius * now.s, g.frost, g.strength, o);
+    glUniform4f(pane.tint, g.tint.r, g.tint.g, g.tint.b, g.tint.a);
+    glUniform1f(pane.glow, g.glow);
+    glUniform4f(pane.rect, r.x - 1, r.y - 1, r.x + r.w + 1, r.y + r.h + 1);
+    glBindVertexArray(nothing);
+    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+}
+
+static void add(Rect r, int kind, float radius, float more, Color c0, Color c1, float e0 = 0, float e1 = 0, float e2 = 0, float e3 = 0)
+{
+    c0.a *= now.alpha;
+    c1.a *= now.alpha;
+    if ((c0.a < .003f && c1.a < .003f) || r.x > W || r.y > H || r.x + r.w < 0 || r.y + r.h < 0) return;
+    if (r.y > now.clip.y + now.clip.h || r.y + r.h < now.clip.y || r.x > now.clip.x + now.clip.w || r.x + r.w < now.clip.x) return;
+    if (nlist == 3000) flush();
+    list[nlist++] = { r, { e0, e1, e2, e3 }, c0, c1, now.clip, radius, now.clip_radius, (float)kind, more };
+}
+
+void box(Rect r, float radius, Color c) { add(place(r), 0, radius * now.s, 0, c, c); }
+void box(Rect r, float radius, Color a, Color b) { add(place(r), 0, radius * now.s, 0, a, b); }
+void ring(Rect r, float radius, float width, Color c) { add(place(r), 2, radius * now.s, width * now.s, c, c); }
+void arc(Vec m, float radius, float width, float from, float turn, Color c)
+{
+    float k = radius + width / 2;
+    add(place({ m.x - k, m.y - k, 2 * k, 2 * k }), 3, 0, width * now.s, c, c, from - floorf(from), turn);
+}
+void line(Vec a, Vec b, float width, Color c)
+{
+    Rect p = place({ a.x, a.y, 0, 0 }), q = place({ b.x, b.y, 0, 0 });
+    float w = width * now.s / 2, x0 = fminf(p.x, q.x) - w, y0 = fminf(p.y, q.y) - w;
+    add({ x0, y0, fmaxf(p.x, q.x) + w - x0, fmaxf(p.y, q.y) + w - y0 }, 4, 0, width * now.s, c, c, p.x, p.y, q.x, q.y);
+}
+void glow(Vec m, float radius, Color c) { add(place({ m.x - radius, m.y - radius, radius * 2, radius * 2 }), 5, 0, 0, c, c); }
+
+static void put(const Letter *l, float em, float x, float base, float size, Color c)
+{
+    if (l->u1 == l->u0) return;
+    Rect r = place({ x + l->x0 * size, base + l->y0 * size, (l->x1 - l->x0) * size, (l->y1 - l->y0) * size });
+    /* Distances are stored up to 6 pixels of the picture; how many of the screen's pixels that is: */
+    add(r, 1, 0, 6 * size * now.s * PX / em, c, c, (float)l->u0 / (float)atlas_w, (float)l->v0 / (float)atlas_h, (float)l->u1 / (float)atlas_w, (float)l->v1 / (float)atlas_h);
+}
+
+void symbol(Symbol s, Vec m, float size, Color c)
+{
+    const Letter *l = letter(4, (uint32_t)s);
+    if (l) put(l, ems[4], m.x - size / 2, m.y - size / 2, size, c);
+}
+
+static uint32_t next(const char *&s)
+{
+    uint8_t c = (uint8_t)*s++;
+    if (c < 0x80) return c;
+    int n = c >= 0xf0 ? 3 : c >= 0xe0 ? 2 : 1;
+    uint32_t v = c & (0x3f >> n);
+    while (n-- && (*s & 0xc0) == 0x80) v = v << 6 | (uint8_t)(*s++ & 0x3f);
+    return v;
+}
+
+static float run(Face f, float size, float x, float base, const Color *c, const char *s, const char *end)
+{
+    float at = 0;
+    uint32_t last = 0;
+    while (*s && s != end) {
+        uint32_t u = next(s);
+        const Letter *l = letter(f, u);
+        if (!l && !(l = letter(f, '?'))) continue;
+        if (last) at += kern(f, last, u) * size;
+        if (c) put(l, ems[f], x + at, base, size, *c);
+        at += l->advance * size;
+        last = u;
+    }
+    return at;
+}
+
+float width(Face f, float size, const char *s) { return run(f, size, 0, 0, nullptr, s, nullptr); }
+
+float text(Face f, float size, float x, float base, Color c, const char *s, Align a)
+{
+    float w = a == Left ? 0 : width(f, size, s);
+    return run(f, size, x - (a == Center ? w / 2 : a == Right ? w : 0), base, &c, s, nullptr);
+}
+
+void text_in(Face f, float size, float x, float base, float room, Color c, const char *s, Align a)
+{
+    if (width(f, size, s) <= room) { text(f, size, x, base, c, s, a); return; }
+    char t[256];
+    size_t n = strlen(s);
+    if (n > 250) n = 250;
+    do {
+        while (n && (s[--n] & 0xc0) == 0x80) { }
+        memcpy(t, s, n);
+        while (n && t[n - 1] == ' ') n--;
+        memcpy(t + n, "\u2026", 4);
+    } while (n && width(f, size, t) > room);
+    text(f, size, x, base, c, t, a);
+}
+
+int wrap(Face f, float size, float x, float base, float room, float leading, Color c, const char *s, bool draw)
+{
+    int lines = 0;
+    while (*s) {
+        const char *end = s, *good = nullptr;
+        for (const char *p = s;; p++) {
+            if (*p && *p != ' ' && *p != '\n') continue;
+            if (run(f, size, 0, 0, nullptr, s, p) > room && good) break;
+            good = p;
+            if (!*p || *p == '\n') break;
+        }
+        end = good;
+        while (run(f, size, 0, 0, nullptr, s, end) > room && end > s + 1) end--;       /* one long word */
+        if (draw) run(f, size, x, base + leading * (float)lines, &c, s, end);
+        lines++;
+        s = end;
+        while (*s == ' ') s++;
+        if (*s == '\n') s++;
+    }
+    return lines;
+}

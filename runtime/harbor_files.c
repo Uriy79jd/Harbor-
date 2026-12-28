@@ -553,7 +553,13 @@ static int64_t sys_openat(uint64_t dirfd, const char *path, uint64_t lf, uint64_
     else if (!strcmp(c, "/dev/tty")) return -6;
     else if (!strcmp(c, "/dev/binder")) f = hb_binder_open();
     else if (writes && !strncmp(c, "/proc/", 6) && strlen(c) > 14 && !strcmp(c + strlen(c) - 14, "/oom_score_adj")) f = hb_file_new(HB_HOST, open("/dev/null", O_RDWR | O_CLOEXEC));
-    else if (!strcmp(c, "/dev/access_token_id")) f = hb_file_new(HB_TOKEN, -1);
+    else if (!strcmp(c, "/dev/input/event0")) f = hb_file_new(HB_HOST, hb_input_open());
+    else if (!strncmp(c, "/sys/class/harbor/", 18)) {
+        char now[200] = "";
+        if (!hb_device_read(c + 18, 0, now) && !writes) return -L_ENOENT;
+        f = hb_file_new(HB_DEVICE, -1);
+        if (f) { f->text = strdup(now); f->text_len = strlen(now); }
+    } else if (!strcmp(c, "/dev/access_token_id")) f = hb_file_new(HB_TOKEN, -1);
     else if (!strcmp(c, "/dev/kmsg") || !strcmp(c, "/dev/console")) f = hb_file_new(HB_LOG, -1);
     else if (e && e->type == 'P') {
         if (writes) return -L_EROFS;
@@ -614,6 +620,13 @@ static int64_t sys_readv(uint64_t fd, const struct iovec *v, uint64_t n, int64_t
         else r = HB_RETRY(readv(f->host, v, (int)n));
         break;
     case HB_EMPTY: case HB_LOG: r = 0; break;
+    case HB_DEVICE: {                                                /* always what it is now, once per reading from the start */
+        int64_t p = at >= 0 ? at : f->pos;
+        r = 0;
+        if (n && p < (int64_t)f->text_len) { r = (int64_t)f->text_len - p; if (r > (int64_t)v[0].iov_len) r = (int64_t)v[0].iov_len; memcpy(v[0].iov_base, f->text + p, (size_t)r); }
+        if (at < 0) f->pos = p + r;
+        break;
+    }
     case HB_EVENT: case HB_TIMER: case HB_SIGNALS: r = n ? hb_event_read(f, v[0].iov_base, v[0].iov_len) : -L_EINVAL; break;
     case HB_DIR: r = -L_EISDIR; break;
     case HB_TEXT: case HB_PROGRAM: r = text_read(f, at >= 0 ? &at : &f->pos, v, n); break;
@@ -633,7 +646,10 @@ static int64_t sys_writev(uint64_t fd, const struct iovec *v, uint64_t n, int64_
         r = at >= 0 ? HB_RETRY(pwritev(f->host, v, (int)n, (off_t)at)) : HB_RETRY(writev(f->host, v, (int)n));
         if (r == -L_EPIPE) hb_kill(hb_self->proc->pid, 0, 13);
     } else if (f->kind == HB_EVENT) r = n ? hb_event_write(f, v[0].iov_base, v[0].iov_len) : -L_EINVAL;
-    else if (f->kind == HB_OUTPUT || f->kind == HB_LOG) {
+    else if (f->kind == HB_DEVICE) {
+        r = 0;
+        for (uint64_t i = 0; i < n; i++) { hb_device_write(f->path + 18, v[i].iov_base, v[i].iov_len); r += (int64_t)v[i].iov_len; }
+    } else if (f->kind == HB_OUTPUT || f->kind == HB_LOG) {
         r = 0;
         for (uint64_t i = 0; i < n; i++) {
             const char *s = v[i].iov_base;

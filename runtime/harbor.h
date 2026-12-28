@@ -49,6 +49,17 @@ void hb_missing_calls(char *buf, size_t len);
 #define HB_SCREEN_H 960
 bool hb_copy_frame(void *rgba, uint64_t *seen);
 
+/* The phone, as programs find it. */
+void hb_set_screen(void *layer);            /* the CAEAGLLayer that programs draw on, before the first of them starts */
+void hb_vsync(void);                        /* the screen is ready for another frame */
+uint64_t hb_frames(void);                   /* how many frames programs have shown */
+void hb_gpu_pause(bool on);                 /* no drawing while the app is in the background */
+void hb_touch(int phase, int finger, int x, int y, double seconds);     /* 0 down, 1 moved, 2 up; in pixels */
+/* Facts and switches, which programs read and write as files in /sys/class/harbor. */
+typedef void (*hb_device_fn)(void *user, const char *name, const char *text);
+void hb_set_device(const char *name, const char *text);
+void hb_on_device(hb_device_fn written, void *user);                    /* called on the program's thread */
+
 /* What HarmonyOS writes to its kernel log arrives at the output function as this file number. */
 #define HB_BOOT_LOG 3
 /* Boot: start HarmonyOS's init as process 1. Returns 1, or -1 and why not. */
