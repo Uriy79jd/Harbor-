@@ -69,7 +69,12 @@ static uint64_t look(k_memory *m) {
     if (p) {
         uint64_t now = k_now();
         if (!sleeps(p)) m->rests = 0; else if (!m->rests) m->rests = now;
-        if (p->pins || !((m->rests && now - m->rests >= REST) || now - p->since >= QUANTUM) || !take_out(m, p)) return now + REST;
+        /* An exchange that takes long must be worth it: most of the time has to be left for the programs. */
+        if (p->pins || !((m->rests && now - m->rests >= MAX(REST, m->cost / 4)) || now - p->since >= MAX(QUANTUM, m->cost * 8))) return now + REST;
+        if (!take_out(m, p)) return k_now() + REST;
+        bring_in(m, next);
+        m->cost = k_now() - now;
+        return k_now() + REST;
     }
     bring_in(m, next);
     return m->out ? k_now() + REST : 0;

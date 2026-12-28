@@ -405,7 +405,9 @@ int64_t k_clone(k_thread *t) {
         if (!shares) {
             if (!k_freeze(p)) { free(n); return -L_EINTR; }
             while (p->pins) { struct timespec s = { 0, 50000 }; nanosleep(&s, NULL); }
+            uint64_t from = k_now();
             saved = k_save_memory(p->mem, p);
+            p->mem->cost = k_now() - from;
         } else if (!(flags & 0x4000)) { n->alt_size = 0; }
     }
     lock(&k_tasks);

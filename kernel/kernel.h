@@ -166,7 +166,7 @@ typedef struct { uint64_t at, len, off; uint32_t prot; bool shared; const void *
 typedef struct k_saved { struct k_saved *next; k_process *owner; int n; k_region *r; void **copy; } k_saved;      /* a process's memory while another uses its place */
 struct k_memory {
     _Atomic int refs; k_lock l; k_region *r; int n, cap; uint64_t total; uint64_t args[2], brk;
-    k_saved *out; k_process *live; int sharers; uint64_t rests; k_memory *next_shared;       /* copies made by fork (share.c) */
+    k_saved *out; k_process *live; int sharers; uint64_t rests, cost; k_memory *next_shared;       /* copies made by fork (share.c) */
 };
 typedef struct k_program {                  /* one converted file (convert/pack.py) */
     char *path; int pack; uint64_t code_at, code_size, data_at, data_size, span, entry; bool raw;
