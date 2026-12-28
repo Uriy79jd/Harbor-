@@ -8,7 +8,7 @@ import json
 import re
 import sys
 
-NEEDED = ["com.ohos.floatingnavigation"]                # the three buttons for back, home and recent apps
+NEEDED = ["com.ohos.floatingnavigation", "com.ohos.settings"]        # the three buttons for back, home and recent apps; Settings
 
 
 def signer(app):

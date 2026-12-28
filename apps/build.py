@@ -47,6 +47,18 @@ def get_sdk():
         for z in $(find dl -name '*.zip'); do unzip -qo $z; done; rm -rf dl""", "-", SDK)
 
 
+def whole_language():
+    """The SDK's compiler reads tsconfig.esm.json, whose list of components is older than that of tsconfig.json: without this, SymbolGlyph and
+    containers inside ForEach are taken for errors."""
+    old, new = (f"{SDK}/ets/build-tools/ets-loader/{name}" for name in ("tsconfig.esm.json", "tsconfig.json"))
+    old_text, text = (json.loads(re.sub(r",(\s*[\]}])", r"\1", open(f).read())) for f in (old, new))
+    if old_text["compilerOptions"].get("ets") != text["compilerOptions"]["ets"]:
+        old_text["compilerOptions"]["ets"] = text["compilerOptions"]["ets"]
+        with open(old + ".new", "w") as f:
+            json.dump(old_text, f, indent=2)
+        os.replace(old + ".new", old)
+
+
 def sign(hap, out, bundle, apl="normal", feature="hos_normal_app", acls=(), restricted=()):
     """Sign with OpenHarmony's public release key, which the stock system trusts."""
     lib = f"{SDK}/toolchains/lib"
@@ -136,6 +148,7 @@ if __name__ == "__main__":
     if len(sys.argv) < 3:
         raise SystemExit(__doc__)
     get_sdk()
+    whole_language()
     os.makedirs(sys.argv[1], exist_ok=True)
     for each in sys.argv[2:]:
         build(each.strip("/").split("/")[-1], os.path.abspath(sys.argv[1]))

@@ -1,0 +1,359 @@
+{
+ "sign": {
+  "apl": "system_basic",
+  "feature": "hos_system_app",
+  "acls": [
+   "ohos.permission.CONNECT_IME_ABILITY",
+   "ohos.permission.GET_DEFAULT_APPLICATION",
+   "ohos.permission.GET_INSTALLED_BUNDLE_LIST",
+   "ohos.permission.GET_WIFI_INFO_INTERNAL",
+   "ohos.permission.GET_WIFI_PEERS_MAC",
+   "ohos.permission.INSTALL_BUNDLE",
+   "ohos.permission.INSTALL_CLONE_BUNDLE",
+   "ohos.permission.INTERACT_ACROSS_LOCAL_ACCOUNTS_EXTENSION",
+   "ohos.permission.LISTEN_BUNDLE_CHANGE",
+   "ohos.permission.MANAGE_WIFI_CONNECTION",
+   "ohos.permission.MANAGE_WIFI_HOTSPOT",
+   "ohos.permission.NETWORK_SIMULATE",
+   "ohos.permission.NOTIFICATION_CONTROLLER",
+   "ohos.permission.SET_DEFAULT_APPLICATION",
+   "ohos.permission.SET_DEVELOPER_MODE",
+   "ohos.permission.START_INVISIBLE_ABILITY",
+   "ohos.permission.UNINSTALL_CLONE_BUNDLE",
+   "ohos.permission.WRITE_ACCESSIBILITY_CONFIG",
+   "ohos.permission.WRITE_APP_LOCK"
+  ]
+ },
+ "app": {
+  "bundleName": "com.ohos.settings",
+  "vendor": "ohos",
+  "versionCode": 601001601,
+  "versionName": "6.1.1.601",
+  "minAPIVersion": 23,
+  "targetAPIVersion": 23,
+  "removable": false,
+  "buildMode": "debug",
+  "distributedNotificationEnabled": true,
+  "icon": "$media:icon",
+  "label": "$string:app_name"
+ },
+ "module": {
+  "name": "harbor_settings",
+  "type": "entry",
+  "srcEntry": "./ets/entry/Stage.ets",
+  "mainElement": "com.ohos.settings.MainAbility",
+  "pages": "$profile:main_pages",
+  "requestPermissions": [
+   {
+    "name": "ohos.permission.ACCESS_SYSTEM_SETTINGS"
+   },
+   {
+    "name": "ohos.permission.GET_WIFI_INFO"
+   },
+   {
+    "name": "ohos.permission.USE_BLUETOOTH"
+   },
+   {
+    "name": "ohos.permission.DISCOVER_BLUETOOTH"
+   },
+   {
+    "name": "ohos.permission.MANAGE_BLUETOOTH"
+   },
+   {
+    "name": "ohos.permission.ACCESS_BLUETOOTH",
+    "reason": "$string:reason",
+    "usedScene": {
+     "abilities": [
+      "com.ohos.settings.MainAbility"
+     ],
+     "when": "inuse"
+    }
+   },
+   {
+    "name": "ohos.permission.GET_BLUETOOTH_LOCAL_MAC",
+    "reason": "$string:reason",
+    "usedScene": {
+     "abilities": [
+      "com.ohos.settings.MainAbility"
+     ],
+     "when": "inuse"
+    }
+   },
+   {
+    "name": "ohos.permission.GET_BLUETOOTH_PEERS_MAC"
+   },
+   {
+    "name": "ohos.permission.SET_TIME"
+   },
+   {
+    "name": "ohos.permission.SET_TIME_ZONE"
+   },
+   {
+    "name": "ohos.permission.UPDATE_CONFIGURATION"
+   },
+   {
+    "name": "ohos.permission.GET_BUNDLE_INFO"
+   },
+   {
+    "name": "ohos.permission.GET_BUNDLE_INFO_PRIVILEGED"
+   },
+   {
+    "name": "ohos.permission.GET_BUNDLE_RESOURCES",
+    "reason": "$string:reason",
+    "usedScene": {
+     "abilities": [
+      "com.ohos.settings.MainAbility"
+     ],
+     "when": "inuse"
+    }
+   },
+   {
+    "name": "ohos.permission.GET_INSTALLED_BUNDLE_LIST",
+    "reason": "$string:reason",
+    "usedScene": {
+     "abilities": [
+      "com.ohos.settings.MainAbility"
+     ],
+     "when": "inuse"
+    }
+   },
+   {
+    "name": "ohos.permission.INSTALL_BUNDLE"
+   },
+   {
+    "name": "ohos.permission.CLEAN_APPLICATION_DATA"
+   },
+   {
+    "name": "ohos.permission.REMOVE_CACHE_FILES"
+   },
+   {
+    "name": "ohos.permission.GET_RUNNING_INFO"
+   },
+   {
+    "name": "ohos.permission.CLEAN_BACKGROUND_PROCESSES"
+   },
+   {
+    "name": "ohos.permission.KILL_APP_PROCESSES"
+   },
+   {
+    "name": "ohos.permission.STORAGE_MANAGER"
+   },
+   {
+    "name": "ohos.permission.NOTIFICATION_CONTROLLER"
+   },
+   {
+    "name": "ohos.permission.MANAGE_SECURE_SETTINGS"
+   },
+   {
+    "name": "ohos.permission.MANAGE_SETTINGS"
+   },
+   {
+    "name": "ohos.permission.WRITE_ACCESSIBILITY_CONFIG"
+   },
+   {
+    "name": "ohos.permission.READ_ACCESSIBILITY_CONFIG"
+   },
+   {
+    "name": "ohos.permission.GET_NETWORK_INFO"
+   },
+   {
+    "name": "ohos.permission.POWER_OPTIMIZATION"
+   },
+   {
+    "name": "ohos.permission.START_INVISIBLE_ABILITY"
+   },
+   {
+    "name": "ohos.permission.VIBRATE"
+   },
+   {
+    "name": "ohos.permission.ACCESS_NOTIFICATION_POLICY"
+   },
+   {
+    "name": "ohos.permission.MANAGE_LOCAL_ACCOUNTS"
+   },
+   {
+    "name": "ohos.permission.LISTEN_BUNDLE_CHANGE"
+   }
+  ],
+  "abilities": [
+   {
+    "name": "com.ohos.settings.MainAbility",
+    "srcEntry": "./ets/entry/MainAbility.ets",
+    "description": "$string:app_name",
+    "label": "$string:app_name",
+    "icon": "$media:icon",
+    "startWindowIcon": "$media:icon",
+    "startWindowBackground": "$color:back_low",
+    "exported": true,
+    "launchType": "singleton",
+    "orientation": "portrait",
+    "skills": [
+     {
+      "entities": [
+       "entity.system.home"
+      ],
+      "actions": [
+       "action.system.home"
+      ]
+     },
+     {
+      "uris": [
+       {
+        "scheme": "wifi_entry"
+       },
+       {
+        "scheme": "bluetooth_entry"
+       },
+       {
+        "scheme": "mobile_network_entry"
+       },
+       {
+        "scheme": "network_settings"
+       },
+       {
+        "scheme": "volume_settings"
+       },
+       {
+        "scheme": "systemui_notification_settings"
+       },
+       {
+        "scheme": "biometrics_and_password_settings"
+       },
+       {
+        "scheme": "accessibility_feature"
+       },
+       {
+        "scheme": "intelligent_scene_entry"
+       },
+       {
+        "scheme": "privacy_settings"
+       },
+       {
+        "scheme": "system_and_updates"
+       },
+       {
+        "scheme": "about_device"
+       },
+       {
+        "scheme": "application_info_entry"
+       },
+       {
+        "scheme": "date_and_time"
+       },
+       {
+        "scheme": "current_user"
+       },
+       {
+        "scheme": "location_manager_settings"
+       },
+       {
+        "scheme": "multi_window_force_switch"
+       },
+       {
+        "scheme": "multi_window_linkage_scene_privacy"
+       },
+       {
+        "scheme": "wifi_menu"
+       },
+       {
+        "scheme": "system_rollback_entry"
+       },
+       {
+        "scheme": "com_hmos_ouc_software_update_settings"
+       },
+       {
+        "scheme": "com_hmos_ouc_param_version_settings"
+       },
+       {
+        "scheme": "mobile_data_settings_entry"
+       },
+       {
+        "scheme": "ring_tone_settings"
+       },
+       {
+        "scheme": "Messaging_tone_settings"
+       },
+       {
+        "scheme": "notification_tone_settings"
+       },
+       {
+        "scheme": "fingerprint_settings_entry"
+       },
+       {
+        "scheme": "check_psd_entry"
+       },
+       {
+        "scheme": "face_settings_entry"
+       },
+       {
+        "scheme": "sim_card_management_entry"
+       },
+       {
+        "scheme": "usb_debug"
+       },
+       {
+        "scheme": "system_wireless_commissioning"
+       },
+       {
+        "scheme": "system_rollback_settings"
+       },
+       {
+        "scheme": "hi_write_settings"
+       },
+       {
+        "scheme": "pad_keyboard_firmware_upgrade"
+       },
+       {
+        "scheme": "settings",
+        "host": "location_service_switch"
+       },
+       {
+        "scheme": "enhance_netmanager"
+       },
+       {
+        "scheme": "settings",
+        "host": "storage_manager"
+       },
+       {
+        "scheme": "settings",
+        "host": "battery"
+       },
+       {
+        "scheme": "settings",
+        "host": "mobile_data_manage_entry"
+       },
+       {
+        "scheme": "settings",
+        "host": "com_hmos_ouc_software_update_settings"
+       },
+       {
+        "scheme": "settings",
+        "host": "privacy_settings"
+       },
+       {
+        "scheme": "settings"
+       },
+       {
+        "scheme": "file",
+        "linkFeature": "FileOpen",
+        "type": "com.ohos.settings.wifi"
+       },
+       {
+        "scheme": "",
+        "linkFeature": "com.ohos.settings.wifi",
+        "type": "com.ohos.settings.wifi"
+       }
+      ],
+      "entities": [
+       "entity.system.home"
+      ],
+      "actions": [
+       "action.system.home",
+       "ohos.want.action.viewData"
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}
