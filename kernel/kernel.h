@@ -96,6 +96,7 @@ struct k_thread {
     void *stack, *on; uint64_t at;          /* host.c: our own stack; the host thread it is on; where to go on */
     bool dozing, pinned;                    /* asleep without a host thread; never to be so, because something belongs to the host thread */
     k_thread *next_ready; k_timer nap; uint64_t x18;
+    _Atomic uint64_t used; uint64_t used_before, clock;      /* processor time until it last slept, all in ns; its host thread's clock when it began to run */
     k_thread *next;                         /* of the same process */
 };
 k_thread *k_self(void);
@@ -122,6 +123,7 @@ uint64_t k_wall(void);                      /* since 1970 */                    
 /* ---- threads of the host (host.c) ---- */
 bool k_host_run(k_thread *t);               /* sets it going; k_first is where it starts */
 void k_host_leave(void) __attribute__((noreturn));
+void k_used(k_thread *t);                /* counts the processor time it used since it last slept */
 bool k_can_doze(const k_thread *t);
 void k_doze(k_thread *t, uint64_t deadline);        /* sleeps, for no reason sometimes; with t->m held, like k_rouse */
 void k_rouse(k_thread *t);

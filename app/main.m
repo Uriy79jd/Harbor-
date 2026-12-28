@@ -73,18 +73,26 @@ static NSString *text_of(const record *r) {
 static NSString *notes_of(const record *r) { return [[NSString alloc] initWithBytes:r->notes length:strnlen(r->notes, NOTES) encoding:NSISOLatin1StringEncoding] ?: @""; }
 
 static _Atomic uint64_t pictures; static CFAbsoluteTime last_picture;
-static void note(void) {                    /* how things stand */
+static char busy[24][400]; static int busy_at;
+/* How things stand. Programs wait while the kernel is asked, so this is done every ten seconds and for a report, and not on the slow cores. */
+static void note(void) {
+    static os_unfair_lock one = OS_UNFAIR_LOCK_INIT; os_unfair_lock_lock(&one);
+    uint64_t from = clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
     static char list[NOTES / 2], missing[NOTES / 8], uses[4096];
     harbor_list(list, sizeof list), harbor_missing(missing, sizeof missing), harbor_uses(uses, sizeof uses);
     uint64_t m[4]; harbor_memory(m);
     task_vm_info_data_t v; mach_msg_type_number_t n = TASK_VM_INFO_COUNT;
     if (task_info(mach_task_self(), TASK_VM_INFO, (task_info_t)&v, &n)) memset(&v, 0, sizeof v);
-    static char next[NOTES];
+    static char next[NOTES], who[sizeof busy + 1];
+    size_t w = 0; *who = 0;
+    for (int i = 0; i < 24; i++) { const char *b = busy[(busy_at + i) % 24]; if (*b) w += (size_t)snprintf(who + w, sizeof who - w, "%s\n", b); }
+    double took = (double)(clock_gettime_nsec_np(CLOCK_UPTIME_RAW) - from) / 1e6;
     double drawn[3]; harbor_drawing(drawn);
-    snprintf(next, sizeof next, "after %.0f s: %d programs; %llu pictures shown, the last one %.1f s ago; the graphics chip took %.1f ms for each lately, %.0f ms at most, with %.1f ms between them while something moved; memory used %llu MB, still allowed %zu MB; address space %llu MB for programs (code %llu, closed %llu, writable %llu), %llu MB in all, largest possible address %#llx\n%s\nPrograms\n%s\nAsked for but not there\n%s",
+    snprintf(next, sizeof next, "after %.0f s: %d programs; %llu pictures shown, the last one %.1f s ago; the graphics chip took %.1f ms for each lately, %.0f ms at most, with %.1f ms between them while something moved; memory used %llu MB, still allowed %zu MB; address space %llu MB for programs (code %llu, closed %llu, writable %llu), %llu MB in all, largest possible address %#llx; asking for this took %.0f ms\n\nWho used the processor\n%s\n%s\nPrograms\n%s\nAsked for but not there\n%s",
              CFAbsoluteTimeGetCurrent() - began, harbor_running(), (unsigned long long)pictures, CFAbsoluteTimeGetCurrent() - last_picture, drawn[0], drawn[1], drawn[2], (unsigned long long)v.phys_footprint >> 20, os_proc_available_memory() >> 20, (unsigned long long)m[0] >> 20, (unsigned long long)m[1] >> 20,
-             (unsigned long long)m[2] >> 20, (unsigned long long)m[3] >> 20, (unsigned long long)v.virtual_size >> 20, (unsigned long long)v.max_address, uses, list, missing);
+             (unsigned long long)m[2] >> 20, (unsigned long long)m[3] >> 20, (unsigned long long)v.virtual_size >> 20, (unsigned long long)v.max_address, took, who, uses, list, missing);
     memcpy(now->notes, next, sizeof next);
+    os_unfair_lock_unlock(&one);
 }
 static NSString *device(void) {
     struct utsname u; uname(&u);
@@ -337,7 +345,7 @@ static void share_from(UIViewController *c, UIView *at, NSString *text) {
     UILayoutGuide *g = crash.safeAreaLayoutGuide;
     [NSLayoutConstraint activateConstraints:@[ [s.centerYAnchor constraintEqualToAnchor:g.centerYAnchor], [s.leadingAnchor constraintEqualToAnchor:g.leadingAnchor constant:24], [s.trailingAnchor constraintEqualToAnchor:g.trailingAnchor constant:-24] ]];
 }
-- (void)copyNow { copy_from(self, report(now, false)); }
+- (void)copyNow { note(); copy_from(self, report(now, false)); }
 - (void)copyBefore { copy_from(self, report(before, false)); }
 - (void)shareBefore:(UIView *)b { share_from(self, b, report(before, true)); }
 - (void)startAgain { [crash removeFromSuperview]; crash = nil; [self start]; }
@@ -379,7 +387,12 @@ static void share_from(UIViewController *c, UIView *at, NSString *text) {
     [UIView animateWithDuration:0.5 animations:^{ over.alpha = self->gear.alpha = 0; } completion:^(BOOL done) { [over removeFromSuperview]; self->gear.hidden = YES; }];
 }
 - (void)second {
-    dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{ static os_unfair_lock one = OS_UNFAIR_LOCK_INIT; if (os_unfair_lock_trylock(&one)) { note(); os_unfair_lock_unlock(&one); } });
+    static int seconds;
+    if (now->state && ++seconds % 5 == 0) {
+        bool whole = seconds % 10 == 0; int at = busy_at;
+        busy_at = (at + 1) % 24;
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{ harbor_busy(busy[at], sizeof busy[at]); if (whole) note(); });
+    }
     log.hidden = ![NSUserDefaults.standardUserDefaults boolForKey:SHOW_LOG];
     if (log.hidden || logged == now->written) return;
     logged = now->written;

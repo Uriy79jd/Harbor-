@@ -131,10 +131,11 @@ void harbor_memory(uint64_t of[4]) {        /* address space: all, code, closed 
 }
 /* What the address space goes to, by the name of each piece: the thirty largest. */
 void harbor_uses(char *text, size_t room) {
-    static struct { char name[48]; uint64_t len; int n; char kind; } u[600];
+    static struct { char name[48]; uint64_t len; int n; char kind; } u[600]; static short place[2048];       /* place: by a sum over the name, where in u */
     static k_lock one = K_LOCK_INIT;
     int n = 0; size_t at = 0; *text = 0;
     k_lock_host(&one);
+    memset(place, -1, sizeof place);
     k_lock_host(&k_tasks);
     for (k_process *p = k_processes; p; p = p->next) if (p->mem && (p->threads || p->nthreads)) {
         k_lock_host(&p->mem->l);
@@ -142,9 +143,12 @@ void harbor_uses(char *text, size_t room) {
             const k_region *r = &p->mem->r[i];
             char kind = r->prot & 4 ? 'x' : r->prot & 2 ? 'w' : r->prot ? 'r' : '-';
             const char *slash = r->name ? strrchr(r->name, '/') : NULL, *name = slash ? kind == 'x' ? "code" : "files" : r->name ? r->name : "";
-            int j = 0;
-            while (j < n && !(u[j].kind == kind && !strncmp(u[j].name, name, 47))) j++;
-            if (j == n) { if (n == (int)LEN(u)) continue; snprintf(u[n].name, 48, "%s", name); u[n].len = 0, u[n].n = 0, u[n++].kind = kind; }
+            uint32_t h = (uint32_t)kind;            /* every program waits for the lock meanwhile: this has to be quick */
+            for (int c = 0; c < 47 && name[c]; c++) h = (h ^ (uint8_t)name[c]) * 16777619;
+            h = (h ^ h >> 15) % LEN(place);
+            while (place[h] >= 0 && !(u[place[h]].kind == kind && !strncmp(u[place[h]].name, name, 47))) h = (h + 1) % LEN(place);
+            int j = place[h];
+            if (j < 0) { if (n == (int)LEN(u)) continue; j = place[h] = (short)n; snprintf(u[n].name, 48, "%s", name); u[n].len = 0, u[n].n = 0, u[n++].kind = kind; }
             u[j].len += r->len, u[j].n++;
         }
         k_unlock_host(&p->mem->l);
@@ -158,6 +162,27 @@ void harbor_uses(char *text, size_t room) {
         u[best].len = 0;
     }
     k_unlock_host(&one);
+}
+/* Who used the processor since the last time this was asked: the six busiest threads. What a thread uses counts once it sleeps. */
+void harbor_busy(char *text, size_t room) {
+    static uint64_t last; static k_lock one = K_LOCK_INIT;
+    struct { uint64_t used; int pid; char of[16], name[16]; } best[6] = { 0 };
+    uint64_t all = 0;
+    k_lock_host(&one);
+    k_lock_host(&k_tasks);
+    uint64_t now = k_now(), time = now - last; last = now;
+    for (k_process *p = k_processes; p; p = p->next) for (k_thread *t = p->threads; t; t = t->next) {
+        uint64_t used = t->used - t->used_before; t->used_before += used, all += used;
+        if (used <= best[LEN(best) - 1].used) continue;
+        int i = LEN(best) - 1;
+        while (i && best[i - 1].used < used) best[i] = best[i - 1], i--;
+        best[i].used = used, best[i].pid = p->pid;
+        snprintf(best[i].of, 16, "%s", p->comm), snprintf(best[i].name, 16, "%s", t->name);
+    }
+    k_unlock_host(&k_tasks);
+    k_unlock_host(&one);
+    size_t at = (size_t)snprintf(text, room, "%.1f s to %.1f: %.0f%% of one core", (double)time / 1e9, (double)now / 1e9, 100.0 * (double)all / (double)time);
+    for (int i = 0; i < (int)LEN(best) && best[i].used && at < room; i++) at += (size_t)snprintf(text + at, room - at, "; %s[%d] %s %.0f%%", best[i].of, best[i].pid, best[i].name, 100.0 * (double)best[i].used / (double)time);
 }
 void harbor_list(char *text, size_t room) {
     size_t at = (size_t)k_host_tell(text, room); int pinned = 0, busy = 0, short_one = 0;

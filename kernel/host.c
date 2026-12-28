@@ -37,8 +37,10 @@ static void stack_free(void *s) {
 }
 
 /* One turn of a program's thread, on this host thread, until it sleeps or ends. */
+static uint64_t used(void) { struct timespec s; clock_gettime(CLOCK_THREAD_CPUTIME_ID, &s); return (uint64_t)s.tv_sec * 1000000000 + (uint64_t)s.tv_nsec; }
+void k_used(k_thread *t) { uint64_t c = used(); t->used += c - t->clock, t->clock = c; }
 static void turn(k_host *h, k_thread *t) {
-    t->host = h->thread, t->on = h;
+    t->host = h->thread, t->on = h, t->clock = used();
     k_port_thread_begin(t);
     k_switch(&h->sp, t->at);
     k_port_thread_end();
@@ -139,6 +141,7 @@ bool k_can_doze(const k_thread *t) { return t->on && !t->held && !t->pinned; }
 void k_doze(k_thread *t, uint64_t deadline) {
     if (deadline) t->nap.fn = nap_over, t->nap.arg = t, k_timer_set(&t->nap, deadline);
     k_port_keep(t);
+    k_used(t);
     t->dozing = true;
     pthread_mutex_lock(&m); sleeping++; pthread_mutex_unlock(&m);
     k_switch(&t->at, ((k_host *)t->on)->sp);

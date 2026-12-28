@@ -63,6 +63,7 @@ static void wait_until(k_thread *t, uint64_t deadline, uint64_t from) {
         if (!deadline || (now >= from + MOMENT && deadline > now + MOMENT / 4)) { k_doze(t, deadline); return; }
         if (deadline > from + MOMENT && now < from + MOMENT) deadline = from + MOMENT;
     }
+    if (t->on) k_used(t);
     if (!deadline) { pthread_cond_wait(&t->c, &t->m); return; }
     uint64_t now = k_now(), left = deadline > now ? deadline - now : 0;
 #ifdef __APPLE__

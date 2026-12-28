@@ -1,0 +1,45 @@
+"""OpenHarmony's bar with the three buttons lies at the very bottom of the screen, where an iPhone shows its own home bar. This makes the bar
+48 high instead of 30; the buttons stand in its middle and so clear of the iPhone's.
+buttons.py APP CHANGED: APP is Floatingnavigation.hap."""
+import re
+import struct
+import sys
+import zipfile
+import zlib
+
+CODE = "ets/modules.abc"
+# width, height, percentage ... of the bar, one after the other: load a number, keep it as the module's variable
+BAR = re.compile(rb"\x62\xa0\x0a\x00\x00\x7c.\x62(\x1e\x00\x00\x00)\x7c.\x62\xc8\x00\x00\x00\x7c.\x62\x10\x00\x00\x00\x7c.", re.S)
+HEIGHT = 48
+
+
+def main(app, out):
+    data = bytearray(open(app, "rb").read())
+    with zipfile.ZipFile(app) as z:
+        entry, start = z.getinfo(CODE), z.start_dir
+    if entry.compress_type:
+        raise SystemExit(f"{app}: {CODE} is compressed")
+    n, extra = struct.unpack_from("<HH", data, entry.header_offset + 26)
+    at = entry.header_offset + 30 + n + extra
+    code = data[at:at + entry.file_size]
+    found = list(BAR.finditer(code))
+    if len(found) != 1:
+        raise SystemExit(f"{app}: the height of the bar was found {len(found)} times")
+    struct.pack_into("<i", code, found[0].start(1), HEIGHT)
+    if struct.unpack_from("<I", data, at + 8)[0] == zlib.adler32(data[at + 12:at + entry.file_size]):
+        struct.pack_into("<I", code, 8, zlib.adler32(code[12:]))
+    data[at:at + entry.file_size] = code
+    crc, name = struct.pack("<I", zlib.crc32(code)), CODE.encode()
+    if not entry.flag_bits & 8:
+        data[entry.header_offset + 14:entry.header_offset + 18] = crc
+    while data[start:start + 4] == b"PK\1\2":
+        n, extra, comment = struct.unpack_from("<HHH", data, start + 28)
+        if data[start + 46:start + 46 + n] == name:
+            data[start + 16:start + 20] = crc
+        start += 46 + n + extra + comment
+    with open(out, "wb") as f:
+        f.write(data)
+
+
+if __name__ == "__main__":
+    main(*sys.argv[1:])

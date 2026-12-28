@@ -131,6 +131,11 @@ def inside(path, name, tmp):
             yield f"{name}!/{i.filename}", copy.name, f"I {name} {at} {len(raw)} {mark(raw):x} {name}!/{i.filename}"
 
 
+# Whenever a main thread is slow for a moment, the watchdog in every app loads this to sample what the thread does, only for a log. It reads the
+# script engine's state from outside, and on the iPhone OpenHarmony's home screen crashed in it. Without it the watchdog does the rest of its work.
+LEFT_OUT = {"libthread_sampler.z.so"}
+
+
 def main():
     args = [a for a in sys.argv[1:] if a != "--linux"]
     linux = "--linux" in sys.argv
@@ -149,6 +154,8 @@ def main():
             index.append(f"D /{rel}")
             for name in sorted(names):
                 full = f"{folder}/{name}"
+                if name in LEFT_OUT:
+                    continue
                 if os.path.islink(full):
                     raise SystemExit(f"{full}: links belong in links.txt")
                 if is_elf(full) and (full.endswith(STUBS) or image.is_program(open(full, "rb").read(20))):
@@ -165,7 +172,10 @@ def main():
     here = os.path.dirname(os.path.abspath(__file__))
     signers = os.path.join(tmp.name, "signers")
     subprocess.run([sys.executable, os.path.join(here, "../system/signers.py"), source, signers], check=True)
-    ours = [("system/etc/app/install_list_capability.json", signers, "644"),
+    buttons, bar = "system/app/com.ohos.floatingnavigation/Floatingnavigation.hap", os.path.join(tmp.name, "buttons")
+    subprocess.run([sys.executable, os.path.join(here, "../system/buttons.py"), f"{source}/{buttons}", bar], check=True)
+    ours = [(buttons, bar, "644"),
+            ("system/etc/app/install_list_capability.json", signers, "644"),
             ("system/etc/param/ohos_const/harbor.para", "../system/harbor.para", "500"),                        # Harbor's own settings of the stock system
             *((f, f"../system/files/{f}", "644") for f in ("system/etc/communication/netmanager_ext/ethernet_interfaces.json", "system/etc/camera/CameraProfiles.json", "vendor/etc/window/resources/display_manager_config.xml"))]
     for name, mine, mode in ours:
