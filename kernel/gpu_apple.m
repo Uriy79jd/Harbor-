@@ -403,6 +403,7 @@ static int64_t show_surface(Surface *s, Image *i) {
     while ((wrong = glGetError())) if (atomic_fetch_add(&told, 1) < 200) k_say("gpu: error %#x since the last picture of %dx%d", wrong, i->w, i->h);
     uint64_t from = k_now();
     glFinish();                             /* whoever gets the buffer next is told that it is ready (display.c) */
+    k_drawn(from, k_now());
     if (k_now() - from > 100000000) k_say("gpu: a picture of %dx%d took %llu ms", i->w, i->h, (unsigned long long)(k_now() - from) / 1000000);
     return ok ? 0 : -L_EINVAL;
 }
@@ -446,7 +447,7 @@ static int64_t other(uint64_t n, const uint64_t *a) {
             } else if (C()) glFlush();
             if (![EAGLContext setCurrentContext:c ? c->gl : nil]) return -L_EINVAL;
             bool first = c != C();
-            set_current(c, s);
+            set_current(c, s), k_self()->pinned = c != nil;
             if (c && s) {
                 GLuint f = surface_fbo();
                 if (first) {                                /* whatever stood for its old surface */
@@ -493,6 +494,7 @@ int64_t k_gpu(k_thread *t, uint64_t nr) {
     const uint64_t x[8] = { (uint64_t)t, nr };
     return (int64_t)((caller)k_gpu_call)(gpu, x, NULL, NULL, 0, stack + SIZE);
 }
+void k_gpu_thread_gone(void) { if (current_c || current_s) { @autoreleasepool { glFlush(), [EAGLContext setCurrentContext:nil], set_current(nil, nil); } } }
 /* A program has ended: what it did not give back. */
 void k_gpu_gone(int pid) {
     pthread_mutex_lock(&things_m);

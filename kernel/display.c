@@ -60,6 +60,18 @@ bool harbor_frame_get(harbor_frame *f, uint64_t last) {
 void harbor_frame_put(harbor_frame *f) { if (f->held) k_put(f->held); f->held = NULL; }
 int harbor_brightness(void) { return brightness; }
 
+static double waited, longest, apart; static uint64_t last_drawn;
+void k_drawn(uint64_t from, uint64_t to) {
+    lock(&l);
+    double ms = (double)(to - from) / 1e6, since = last_drawn ? (double)(to - last_drawn) / 1e6 : 1e9;
+    waited += (ms - waited) / 16;
+    longest = MAX(longest, ms);
+    if (since < 200) apart += (since - apart) / 16;
+    last_drawn = to;
+    unlock(&l);
+}
+void harbor_drawing(double of[3]) { k_lock_host(&l); of[0] = waited, of[1] = longest, of[2] = apart; k_unlock_host(&l); }
+
 /* ---- a fence that is over: drawing is finished before anybody is told about it ---- */
 typedef struct { uint64_t when; } fence;
 static int fence_poll(k_file *f, k_poll *w) { return P_IN; }

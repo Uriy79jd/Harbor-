@@ -50,13 +50,19 @@ void k_wake(k_queue *q) {
 void k_wake_thread(k_thread *t) {
     pthread_mutex_lock(&t->m);
     t->woken = true;
-    pthread_cond_signal(&t->c);
+    k_rouse(t);
     pthread_mutex_unlock(&t->m);
 }
 void k_wake_waiter(k_waiter *w) { k_wake_thread(w->arg); }
 
-/* With t->m held. */
-static void wait_until(k_thread *t, uint64_t deadline) {
+/* With t->m held. A sleep that is not over soon gives the host thread away; one that has an end may be a short one, and is given a moment. */
+static void wait_until(k_thread *t, uint64_t deadline, uint64_t from) {
+    enum { MOMENT = 20000000 };
+    if (k_can_doze(t)) {
+        uint64_t now = deadline ? k_now() : 0;
+        if (!deadline || (now >= from + MOMENT && deadline > now + MOMENT / 4)) { k_doze(t, deadline); return; }
+        if (deadline > from + MOMENT && now < from + MOMENT) deadline = from + MOMENT;
+    }
     if (!deadline) { pthread_cond_wait(&t->c, &t->m); return; }
     uint64_t now = k_now(), left = deadline > now ? deadline - now : 0;
 #ifdef __APPLE__
@@ -85,12 +91,13 @@ static void stand(k_thread *t) {
 int k_sleep(uint64_t deadline) {
     k_thread *t = k_self();
     int r = 0;
+    uint64_t from = deadline ? k_now() : 0;
     pthread_mutex_lock(&t->m);
     while (!t->woken) {
         if (k_must_stop(t)) { r = -L_EINTR; break; }
         if (deadline && k_now() >= deadline) { r = -L_ETIMEDOUT; break; }
         if (!t->asleep) { t->asleep = true; if (frozen(t)) pthread_cond_broadcast(&t->c); }
-        wait_until(t, deadline);
+        wait_until(t, deadline, from);
     }
     if (frozen(t)) stand(t);
     t->asleep = false;

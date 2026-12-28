@@ -35,7 +35,7 @@ static int wake(key k, int n, uint32_t bits) {
         /* From when gone is set, w may be on a stack that is used for something else; the thread itself cannot end before it is woken. */
         pthread_mutex_lock(&t->m);
         w->gone = true, t->woken = true;
-        pthread_cond_signal(&t->c);
+        k_rouse(t);
         pthread_mutex_unlock(&t->m);
         done++;
     }

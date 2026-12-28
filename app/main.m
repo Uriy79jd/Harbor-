@@ -77,8 +77,9 @@ static void note(void) {                    /* how things stand */
     task_vm_info_data_t v; mach_msg_type_number_t n = TASK_VM_INFO_COUNT;
     if (task_info(mach_task_self(), TASK_VM_INFO, (task_info_t)&v, &n)) memset(&v, 0, sizeof v);
     static char next[NOTES];
-    snprintf(next, sizeof next, "after %.0f s: %d programs; %llu pictures shown, the last one %.1f s ago; memory used %llu MB, still allowed %zu MB; address space %llu MB for programs (code %llu, closed %llu, writable %llu), %llu MB in all, largest possible address %#llx\n%s\nPrograms\n%s\nAsked for but not there\n%s",
-             CFAbsoluteTimeGetCurrent() - began, harbor_running(), (unsigned long long)pictures, CFAbsoluteTimeGetCurrent() - last_picture, (unsigned long long)v.phys_footprint >> 20, os_proc_available_memory() >> 20, (unsigned long long)m[0] >> 20, (unsigned long long)m[1] >> 20,
+    double drawn[3]; harbor_drawing(drawn);
+    snprintf(next, sizeof next, "after %.0f s: %d programs; %llu pictures shown, the last one %.1f s ago; the graphics chip took %.1f ms for each lately, %.0f ms at most, with %.1f ms between them while something moved; memory used %llu MB, still allowed %zu MB; address space %llu MB for programs (code %llu, closed %llu, writable %llu), %llu MB in all, largest possible address %#llx\n%s\nPrograms\n%s\nAsked for but not there\n%s",
+             CFAbsoluteTimeGetCurrent() - began, harbor_running(), (unsigned long long)pictures, CFAbsoluteTimeGetCurrent() - last_picture, drawn[0], drawn[1], drawn[2], (unsigned long long)v.phys_footprint >> 20, os_proc_available_memory() >> 20, (unsigned long long)m[0] >> 20, (unsigned long long)m[1] >> 20,
              (unsigned long long)m[2] >> 20, (unsigned long long)m[3] >> 20, (unsigned long long)v.virtual_size >> 20, (unsigned long long)v.max_address, uses, list, missing);
     memcpy(now->notes, next, sizeof next);
 }
@@ -298,10 +299,9 @@ static void share_from(UIViewController *c, UIView *at, NSString *text) {
 @end
 
 /* ---- the one view controller ---- */
-enum { BAR = 60 };                          /* points below OpenHarmony's screen, for the buttons: swiping up there belongs to iOS */
 @interface Main : UIViewController
 @end
-@implementation Main { Screen *screen; Splash *splash; UIStackView *bar; UITextView *log; UIView *crash; UIButton *gear; CADisplayLink *link; NSTimer *timer; uint64_t logged; }
+@implementation Main { Screen *screen; Splash *splash; UITextView *log; UIView *crash; UIButton *gear; CADisplayLink *link; NSTimer *timer; uint64_t logged; }
 - (BOOL)prefersStatusBarHidden { return YES; }
 - (BOOL)prefersHomeIndicatorAutoHidden { return NO; }
 - (UIRectEdge)preferredScreenEdgesDeferringSystemGestures { return UIRectEdgeAll; }
@@ -313,19 +313,6 @@ enum { BAR = 60 };                          /* points below OpenHarmony's screen
     [b addTarget:self action:action forControlEvents:UIControlEventTouchUpInside];
     return b;
 }
-- (UIButton *)key:(int)code image:(NSString *)image name:(NSString *)name {
-    UIButtonConfiguration *c = UIButtonConfiguration.plainButtonConfiguration;
-    c.image = [UIImage systemImageNamed:image], c.baseForegroundColor = UIColor.whiteColor;
-    c.preferredSymbolConfigurationForImage = [UIImageSymbolConfiguration configurationWithPointSize:18 weight:UIImageSymbolWeightMedium];
-    UIButton *b = [UIButton buttonWithConfiguration:c primaryAction:nil];
-    b.tag = code, b.accessibilityLabel = name;
-    if (code == 158) b.configurationUpdateHandler = ^(UIButton *k) { k.imageView.transform = CGAffineTransformMakeRotation(-M_PI_2); };
-    [b addTarget:self action:@selector(keyDown:) forControlEvents:UIControlEventTouchDown];
-    [b addTarget:self action:@selector(keyUp:) forControlEvents:UIControlEventTouchUpInside | UIControlEventTouchUpOutside | UIControlEventTouchCancel];
-    return b;
-}
-- (void)keyDown:(UIButton *)b { harbor_button((int)b.tag, true); }
-- (void)keyUp:(UIButton *)b { harbor_button((int)b.tag, false); }
 - (void)viewDidLoad {
     UIView *v = self.view;
     v.backgroundColor = UIColor.blackColor;
@@ -339,9 +326,6 @@ enum { BAR = 60 };                          /* points below OpenHarmony's screen
     log.backgroundColor = [UIColor colorWithWhite:0 alpha:0.6], log.textColor = [UIColor colorWithWhite:0.85 alpha:1];
     log.font = [UIFont monospacedSystemFontOfSize:9 weight:UIFontWeightRegular];
     [v addSubview:log];
-    bar = [[UIStackView alloc] initWithArrangedSubviews:@[ [self key:158 image:@"triangle" name:@"Back"], [self key:172 image:@"circle" name:@"Home"], [self key:640 image:@"square" name:@"Recent apps"] ]];
-    bar.distribution = UIStackViewDistributionFillEqually, bar.hidden = YES;
-    [v addSubview:bar];
     UIButtonConfiguration *c = UIButtonConfiguration.plainButtonConfiguration;
     c.image = [UIImage systemImageNamed:@"gearshape"], c.baseForegroundColor = [UIColor colorWithWhite:0.5 alpha:1];
     c.preferredSymbolConfigurationForImage = [UIImageSymbolConfiguration configurationWithPointSize:14];
@@ -349,21 +333,29 @@ enum { BAR = 60 };                          /* points below OpenHarmony's screen
     gear.accessibilityLabel = @"Harbor settings and report";
     [gear addTarget:self action:@selector(settings) forControlEvents:UIControlEventTouchUpInside];
     [v addSubview:gear];
+    UILongPressGestureRecognizer *three = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(held:)];
+    three.numberOfTouchesRequired = 3, three.minimumPressDuration = 0.8;
+    [v addGestureRecognizer:three];
     if (before && before->state == 1) [self showCrash]; else [self start];
 }
 - (void)viewDidLayoutSubviews {
     CGRect b = self.view.bounds; UIEdgeInsets s = self.view.safeAreaInsets;
-    CGFloat room = b.size.height - BAR, scale = MIN(b.size.width / screen_w, room / screen_h);
-    screen.bounds = CGRectMake(0, 0, screen_w * scale, screen_h * scale), screen.center = CGPointMake(CGRectGetMidX(b), room / 2);
+    CGFloat scale = MIN(b.size.width / screen_w, b.size.height / screen_h);
+    screen.bounds = CGRectMake(0, 0, screen_w * scale, screen_h * scale), screen.center = CGPointMake(CGRectGetMidX(b), CGRectGetMidY(b));
     splash.frame = b, log.frame = UIEdgeInsetsInsetRect(b, s);
-    bar.frame = CGRectMake(b.size.width * 0.14, room, b.size.width * 0.72, 44);
-    gear.frame = CGRectMake(b.size.width - 60, room, 44, 44);
+    gear.frame = CGRectMake(b.size.width - 60, b.size.height - s.bottom - 52, 44, 44);
     crash.frame = b;
 }
 - (void)settings {
+    if (self.presentedViewController) return;
     UINavigationController *n = [[UINavigationController alloc] initWithRootViewController:[[Settings alloc] initWithStyle:UITableViewStyleInsetGrouped]];
     [self presentViewController:n animated:YES completion:nil];
 }
+/* While OpenHarmony has the whole screen: shake the phone, or hold three fingers on it. */
+- (BOOL)canBecomeFirstResponder { return YES; }
+- (void)viewDidAppear:(BOOL)a { [super viewDidAppear:a]; [self becomeFirstResponder]; }
+- (void)motionEnded:(UIEventSubtype)m withEvent:(UIEvent *)e { if (m == UIEventSubtypeMotionShake) [self settings]; }
+- (void)held:(UIGestureRecognizer *)g { if (g.state == UIGestureRecognizerStateBegan) [self settings]; }
 - (void)showCrash {
     crash = [[UIView alloc] initWithFrame:self.view.bounds];
     crash.backgroundColor = UIColor.systemBackgroundColor;
@@ -418,8 +410,7 @@ enum { BAR = 60 };                          /* points below OpenHarmony's screen
     [screen look];
     if (!splash || !screen.alive) return;
     UIView *over = splash; splash = nil;
-    bar.hidden = NO;
-    [UIView animateWithDuration:0.5 animations:^{ over.alpha = 0; } completion:^(BOOL done) { [over removeFromSuperview]; }];
+    [UIView animateWithDuration:0.5 animations:^{ over.alpha = self->gear.alpha = 0; } completion:^(BOOL done) { [over removeFromSuperview]; self->gear.hidden = YES; }];
 }
 - (void)second {
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{ static os_unfair_lock one = OS_UNFAIR_LOCK_INIT; if (os_unfair_lock_trylock(&one)) { note(); os_unfair_lock_unlock(&one); } });
@@ -449,7 +440,7 @@ enum { BAR = 60 };                          /* points below OpenHarmony's screen
     if (!now) now = calloc(1, sizeof *now);
     setenv("HARBOR_VERBOSE", "1", 1);
     CGSize s = UIScreen.mainScreen.nativeBounds.size;
-    screen_w = (NSInteger)s.width, screen_h = (NSInteger)(s.height - BAR * UIScreen.mainScreen.nativeScale) & ~1;
+    screen_w = (NSInteger)s.width, screen_h = (NSInteger)s.height;
     a.idleTimerDisabled = YES;
     self.window = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
     self.window.rootViewController = [Main new];

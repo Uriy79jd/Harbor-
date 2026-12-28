@@ -11,8 +11,6 @@
 static __thread struct { uint64_t tls; void (*entry)(void); k_thread *thread; uint64_t x18; } slots __attribute__((tls_model("local-exec"), aligned(16))) = { .tls = 1 };       /* with a value: such memory comes first */
 static int packs[64];
 void k_port_signals(void);
-void k_port_signal_stack(k_thread *t);
-void k_port_signal_stack_end(k_thread *t);
 
 k_thread *k_self(void) { return slots.thread; }
 
@@ -23,8 +21,9 @@ bool k_port_init(void) {
     k_port_signals();
     return true;
 }
-void k_port_thread_begin(k_thread *t) { k_port_signal_stack(t); slots.entry = k_entry; slots.thread = t; }
-void k_port_thread_end(k_thread *t) { slots.thread = NULL; k_port_signal_stack_end(t); }
+void k_port_thread_begin(k_thread *t) { slots.tls = t->tls, slots.x18 = t->x18, slots.entry = k_entry, slots.thread = t; }
+void k_port_keep(k_thread *t) { t->tls = slots.tls, t->x18 = slots.x18; }
+void k_port_thread_end(void) { slots.thread = NULL; }
 void k_port_set_tls(uint64_t v) { slots.tls = v; }
 uint64_t k_port_tls(void) { return slots.tls; }
 

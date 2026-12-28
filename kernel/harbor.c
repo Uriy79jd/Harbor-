@@ -145,8 +145,10 @@ void harbor_uses(char *text, size_t room) {
     k_unlock_host(&one);
 }
 void harbor_list(char *text, size_t room) {
-    size_t at = 0; *text = 0;
+    size_t at = (size_t)k_host_tell(text, room); int pinned = 0, busy = 0, short_one = 0;
     k_lock_host(&k_tasks);
+    for (k_process *p = k_processes; p; p = p->next) for (k_thread *t = p->threads; t; t = t->next) if (!t->dozing) { if (t->pinned) pinned++; else if (t->asleep) short_one++; else busy++; }
+    at += (size_t)snprintf(text + at, room - at, "         %d with something of the graphics library, %d asleep for a moment, %d busy\n", pinned, short_one, busy);
     for (k_process *p = k_processes; p && at < room; p = p->next) {
         uint64_t n = 0;
         if (p->mem) { k_lock_host(&p->mem->l); for (int i = 0; i < p->mem->n; i++) if ((p->mem->r[i].prot & 2) && !p->mem->r[i].shared) n += p->mem->r[i].len; k_unlock_host(&p->mem->l); }

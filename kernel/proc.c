@@ -43,7 +43,7 @@ void k_interrupt(k_thread *t) {
     atomic_store(&t->kicked, true);
     if (!atomic_load(&t->in_kernel)) k_port_kick(t);
     pthread_mutex_lock(&t->m);
-    pthread_cond_broadcast(&t->c);
+    k_rouse(t);
     pthread_mutex_unlock(&t->m);
 }
 
@@ -292,7 +292,7 @@ void k_thaw(k_process *p) {
     lock(&k_tasks);
     for (k_thread *t = p->threads; t; t = t->next) {
         pthread_mutex_lock(&t->m);
-        pthread_cond_broadcast(&t->c);
+        k_rouse(t);
         pthread_mutex_unlock(&t->m);
     }
     unlock(&k_tasks);
@@ -311,13 +311,12 @@ static void add_thread(k_process *p, k_thread *t) { t->next = p->threads, p->thr
 
 static void process_gone(k_process *p);
 
-static void *thread_main(void *arg) {
-    k_thread *t = arg;
+void k_first(void) {                        /* where a thread starts, on its own stack */
+    k_thread *t = k_self();
     k_process *p = t->proc;
-    k_port_thread_begin(t);
-    k_port_set_tls(t->tls);
     k_enter(t);
     k_binder_thread_gone(t);
+    k_gpu_thread_gone();
     if (t->clear_tid && !p->dying) { int zero = 0; if (k_copy((void *)t->clear_tid, &zero, 4)) k_futex_wake(t->clear_tid, 1); }
     if (t->late_unmap[1]) { t->r.sp = 0; uint64_t a = t->late_unmap[0], n = t->late_unmap[1]; t->late_unmap[1] = 0; k_munmap(p->mem, a, n); }
     lock(&k_tasks);
@@ -328,21 +327,7 @@ static void *thread_main(void *arg) {
     unlock(&k_tasks);
     k_wake(&k_task_changed);
     if (last) process_gone(p);
-    k_port_thread_end(t);
-    pthread_mutex_destroy(&t->m), pthread_cond_destroy(&t->c);
-    free(t);
-    return NULL;
-}
-static bool run(k_thread *t) {
-    pthread_attr_t a; pthread_attr_init(&a);
-    pthread_attr_setdetachstate(&a, PTHREAD_CREATE_DETACHED);
-    pthread_attr_setstacksize(&a, 256 << 10);
-#ifdef __APPLE__
-    pthread_attr_set_qos_class_np(&a, QOS_CLASS_USER_INITIATED, 0);
-#endif
-    int e = pthread_create(&t->host, &a, thread_main, t);
-    pthread_attr_destroy(&a);
-    return !e;
+    k_host_leave();
 }
 
 static void free_process(k_process *p) { free(p->exe), free(p->cmdline), free(p->fd), free(p->cloexec), free(p); }
@@ -421,8 +406,8 @@ int64_t k_clone(k_thread *t) {
     if (saved) k_share(p, c, saved);
     bool waits = !thread && !saved && (flags & 0x4000);
     if (waits) p->pins++;
-    if (!run(n)) {
-        k_say("no more threads");
+    if (!k_host_run(n)) {
+        k_say("no memory for a thread");
         lock(&k_tasks);
         k_thread **q = &c->threads;
         while (*q != n) q = &(*q)->next;
@@ -599,12 +584,14 @@ int k_start(k_process *p, const char *path, char *const *argv, char *const *envp
     add_thread(p, t);
     p->next = k_processes, k_processes = p;
     unlock(&k_tasks);
+    void *signals = k_port_signal_stack();
     k_port_thread_begin(t);
     p->mem = NULL;
     *why = k_execve(path, argv, envp);
     p->replaced = false;
-    k_port_thread_end(t);
-    if (*why < 0 || !run(t)) {
+    k_port_keep(t), k_port_thread_end();
+    k_port_signal_stack_end(signals);
+    if (*why < 0 || !k_host_run(t)) {
         lock(&k_tasks); k_process **q = &k_processes; while (*q != p) q = &(*q)->next; *q = p->next; unlock(&k_tasks);
         return -1;
     }

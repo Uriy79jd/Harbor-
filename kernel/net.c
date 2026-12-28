@@ -3,6 +3,11 @@
 #include "kernel.h"
 #include <arpa/inet.h>
 #include <errno.h>
+#ifdef __linux__                            /* it may be another host thread's after sleeping, which the compiler does not expect */
+static __attribute__((noinline)) int *errno_now(void) { int *e = &errno; __asm__ volatile("" : "+r"(e)); return e; }
+#undef errno
+#define errno (*errno_now())
+#endif
 #include <fcntl.h>
 #include <net/if.h>
 #include <netinet/in.h>

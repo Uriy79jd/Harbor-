@@ -24,7 +24,7 @@ static void save_picture(const char *path) {
 }
 
 /* A hand from outside: while the system runs, a file named by HARBOR_HAND can say what to do, a line each: "drag X Y X2 Y2 MS", "button CODE",
- * "picture", or "run PROGRAM ARGUMENTS". It is removed once it is read. */
+ * "picture", "list", or "run PROGRAM ARGUMENTS". It is removed once it is read. */
 static void hand(const char *path, const char *picture) {
     FILE *f = fopen(path, "r");
     if (!f) return;
@@ -39,6 +39,7 @@ static void hand(const char *path, const char *picture) {
             harbor_touch(0, 2, x2, y2);
         } else if (sscanf(line, "button %d", &code) == 1) { harbor_button(code, true); usleep(100000); harbor_button(code, false); }
         else if (!strcmp(line, "picture") && picture) save_picture(picture);
+        else if (!strcmp(line, "list")) { static char list[1 << 20]; harbor_list(list, sizeof list); printf("==== list\n%s==== end\n", list); }
         else if (!strncmp(line, "run ", 4)) {
             const char *args[32]; int n = 0; char why[256] = "";
             for (char *w = strtok(line + 4, " "); w && n < 31; w = strtok(NULL, " ")) args[n++] = w;

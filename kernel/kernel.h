@@ -63,6 +63,7 @@ typedef struct {                            /* enter.S knows these offsets */
 typedef struct k_process k_process;
 typedef struct k_file k_file;
 typedef struct k_memory k_memory;
+typedef struct k_timer { uint64_t when; void (*fn)(void *); void *arg; struct k_timer *next; bool on; } k_timer;
 typedef struct k_thread k_thread;
 struct k_thread {
     k_regs r;
@@ -92,7 +93,9 @@ struct k_thread {
     _Atomic bool wants;                     /* it stands still, and would go on if it could */
     struct k_binder_thread *binder;
     uint64_t last_call;
-    void *signal_stack;
+    void *stack, *on; uint64_t at;          /* host.c: our own stack; the host thread it is on; where to go on */
+    bool dozing, pinned;                    /* asleep without a host thread; never to be so, because something belongs to the host thread */
+    k_thread *next_ready; k_timer nap; uint64_t x18;
     k_thread *next;                         /* of the same process */
 };
 k_thread *k_self(void);
@@ -115,7 +118,14 @@ uint64_t k_now(void);
 uint64_t k_wall(void);                      /* since 1970 */                       /* nanoseconds, monotonic */
 #define K_WAIT(queue, until, cond) ({ k_waiter w_ = { .fn = k_wake_waiter, .arg = k_self() }; int r_ = 0; k_queue_add(queue, &w_); \
     while (!(cond) && !(r_ = k_sleep(until))) { } k_queue_del(&w_); r_; })
-typedef struct k_timer { uint64_t when; void (*fn)(void *); void *arg; struct k_timer *next; bool on; } k_timer;
+
+/* ---- threads of the host (host.c) ---- */
+bool k_host_run(k_thread *t);               /* sets it going; k_first is where it starts */
+void k_host_leave(void) __attribute__((noreturn));
+bool k_can_doze(const k_thread *t);
+void k_doze(k_thread *t, uint64_t deadline);        /* sleeps, for no reason sometimes; with t->m held, like k_rouse */
+void k_rouse(k_thread *t);
+int k_host_tell(char *text, size_t room);
 void k_timer_set(k_timer *t, uint64_t when);        /* 0: off. fn runs on the timer thread */
 void k_timer_drop(k_timer *t);                      /* off, and fn is not running any more */
 
@@ -284,11 +294,13 @@ int64_t k_futex(uint64_t at, uint64_t op, uint64_t val, uint64_t arg, uint64_t a
 void k_futex_wake(uint64_t at, int n);
 int64_t k_gpu(k_thread *t, uint64_t nr);                                 /* gpu_apple.m */
 void k_gpu_gone(int pid);
+void k_gpu_thread_gone(void);
 k_file *k_shm_picture(const char *name, int width, int height, int stride);   /* memory that the GPU can see too, where there is one */
 void *k_shm_surface(k_file *f);                                          /* its IOSurface, or NULL */
 int64_t k_input_open(int which, k_file **out);                           /* input.c */
 void k_input_size(int width, int height);
 int64_t k_drm_open(int minor, k_file **out);                                        /* display.c */
+void k_drawn(uint64_t from, uint64_t to);            /* how long the GPU took for a picture */
 void k_fence_open(k_file **out);                                         /* a finished fence */
 
 /* ---- saying things ---- */
@@ -307,8 +319,11 @@ int64_t k_dispatch(k_thread *t);
 
 /* ---- the port: what differs between Apple systems and Linux ---- */
 bool k_port_init(void);
-void k_port_thread_begin(k_thread *t);
-void k_port_thread_end(k_thread *t);
+void k_port_thread_begin(k_thread *t);      /* this host thread is now that one: t->tls and x18 are where its code looks */
+void k_port_keep(k_thread *t);              /* remembers those */
+void k_port_thread_end(void);
+void *k_port_signal_stack(void);
+void k_port_signal_stack_end(void *s);
 void k_port_set_tls(uint64_t v);
 uint64_t k_port_tls(void);
 void k_port_kick(k_thread *t);              /* interrupts whatever its host thread is doing */

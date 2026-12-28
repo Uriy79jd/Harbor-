@@ -140,13 +140,14 @@ void k_port_signals(void) {
 }
 
 #define SIGNAL_STACK 65536
-void k_port_signal_stack(k_thread *t) {
-    t->signal_stack = mmap(NULL, SIGNAL_STACK, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0);
-    stack_t s = { .ss_sp = t->signal_stack, .ss_size = SIGNAL_STACK };
+void *k_port_signal_stack(void) {
+    void *p = mmap(NULL, SIGNAL_STACK, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0);
+    stack_t s = { .ss_sp = p, .ss_size = SIGNAL_STACK };
     sigaltstack(&s, NULL);
+    return p;
 }
-void k_port_signal_stack_end(k_thread *t) {
+void k_port_signal_stack_end(void *p) {
     stack_t s = { .ss_flags = SS_DISABLE, .ss_size = SIGNAL_STACK };
     sigaltstack(&s, NULL);
-    munmap(t->signal_stack, SIGNAL_STACK);
+    munmap(p, SIGNAL_STACK);
 }

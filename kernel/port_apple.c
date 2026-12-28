@@ -19,8 +19,6 @@
 /* On iOS these three are private; the plain ones do the same within one task. */
 #define ME mach_task_self()
 void k_port_signals(void);
-void k_port_signal_stack(k_thread *t);
-void k_port_signal_stack_end(k_thread *t);
 enum { X18 = 507, TLS, ENTRY, THREAD };       /* iOS gives out 256 to 511, macOS up to 767 */
 static const char *packs[64];
 
@@ -44,12 +42,11 @@ bool k_port_init(void) {
     return true;
 }
 void k_port_thread_begin(k_thread *t) {
-    k_port_signal_stack(t);
-    pthread_setspecific(TLS, NULL), pthread_setspecific(ENTRY, (void *)k_entry), pthread_setspecific(THREAD, t);
+    pthread_setspecific(TLS, (void *)t->tls), pthread_setspecific(X18, (void *)t->x18), pthread_setspecific(ENTRY, (void *)k_entry), pthread_setspecific(THREAD, t);
 }
-void k_port_thread_end(k_thread *t) {
+void k_port_keep(k_thread *t) { t->tls = slots()[TLS], t->x18 = slots()[X18]; }
+void k_port_thread_end(void) {
     pthread_setspecific(THREAD, NULL), pthread_setspecific(TLS, NULL), pthread_setspecific(X18, NULL);
-    k_port_signal_stack_end(t);
 }
 void k_port_set_tls(uint64_t v) { slots()[TLS] = v; }
 uint64_t k_port_tls(void) { return slots()[TLS]; }

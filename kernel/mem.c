@@ -249,7 +249,7 @@ int64_t k_mmap(uint64_t at, uint64_t len, uint64_t p, uint64_t flags, k_file *f,
     } else if (f->ops->map) {
         e = f->ops->map(f, base, len, prot, flags, off);
         if (!e && f->ops == &k_shm_ops) { r.obj = f->p; r.shared = true; atomic_fetch_add(&((k_shm *)f->p)->refs, 1); r.name = strdup(((k_shm *)f->p)->name); }
-        else r.shared = false, r.name = f->path ? strdup(f->path) : NULL;
+        else r.shared = true, r.name = f->path ? strdup(f->path) : NULL;        /* a device's: the kernel writes there, whatever the program may do, and after a fork too */
     } else if (f->host >= 0) {
         if (!place_host(f->host, base, len, off, prot, shared)) e = -L_EACCES;
         r.shared = false;
