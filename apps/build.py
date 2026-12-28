@@ -56,6 +56,15 @@ def know_components():
         modules["compilerOptions"]["ets"] = full["compilerOptions"]["ets"]
         with open(f"{loader}/tsconfig.esm.json", "w") as f:
             json.dump(modules, f, indent=2)
+    # It also reads only @Component structs from other files. This has it read @ComponentV2 ones too, with its own function for them.
+    path, start = f"{loader}/lib/process_import.js", "const m={hasRecycle:!1};if(_typescript.default.isStructDeclaration(e)"
+    code = open(path).read()
+    if "/*V2*/" not in code:
+        if code.count(start) != 1:
+            raise SystemExit(f"{path} is not the one of the 7.0 SDK")
+        more = "/*V2*/if(_typescript.default.isStructDeclaration(e)&&isComponentV2(e)){const v=e.name.getText();parseComponentInImportNode(e,_.has(v)?_.get(v):n.has(v)?n.get(v):v,void 0,{hasRecycle:!1},void 0)}"
+        with open(path, "w") as f:
+            f.write(code.replace(start, more + start))
 
 
 def sign(hap, out, bundle, apl="normal", feature="hos_normal_app", acls=(), restricted=()):
