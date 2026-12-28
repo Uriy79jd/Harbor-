@@ -22,7 +22,14 @@ def dyn(p):
                 if tag == 1: names.append(val)
                 if tag == 5: st = off(val)
     return [b[st+n:b.index(b'\0', st+n)].decode() for n in names]
-def order(ps): return sorted(ps, key=lambda p: ('/asan' in p or 'hwasan' in p, 'ndk' in p, len(p)))
+# The order in which HarmonyOS's linker looks (ld-musl-namespace-aarch64.ini). Files with the same name in other folders are something else.
+PATHS = ['/system/lib64', '/system/lib64/chipset-pub-sdk', '/system/lib64/chipset-sdk', '/system/lib64/platformsdk', '/system/lib64/module', '/system/lib64/module/data',
+         '/system/lib64/module/multimedia', '/system/lib64/module/security', '/system/lib', '/system/lib64/llndk', '/system/lib64/chipset-sdk-sp', '/system/lib64/module/ani', '/system/lib64/ndk']
+def order(ps):
+    def key(p):
+        d = os.path.dirname(p)[len(root):]
+        return (PATHS.index(d) if d in PATHS else 99, 'asan' in p, len(p))
+    return sorted(ps, key=key)
 done, links, total = {}, {}, {}
 def visit(p, into):
     r = resolve(p)
