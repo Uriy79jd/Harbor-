@@ -18,11 +18,15 @@ export struct Editor {
   item: Item = store.fresh(Date.now());
   onDone: () => void = () => {};
   @StorageProp('roomBottom') bottom: number = 48;
-  @State draft: Item = copy(this.item);
+  @State draft: Item = store.fresh(0);
   @State picker: string = '';                         // which date or time is open
   @State wrong: string = '';
   @State busy: boolean = false;
   @State deleting: boolean = false;
+
+  aboutToAppear(): void {
+    this.draft = copy(this.item);
+  }
 
   // The end keeps its distance when the start moves, and never comes before the start.
   setStart(ms: number): void {
