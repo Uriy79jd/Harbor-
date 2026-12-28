@@ -18,7 +18,7 @@ static struct { opened *films; } cameras[CAMERAS];
 static harbor_camera_switch turn;
 static k_lock l = K_LOCK_INIT;              /* over cameras and what is opened */
 static k_lock turning = K_LOCK_INIT;        /* over calls to the app, so that they come in order */
-static const struct { int w, h; } sizes[] = { { 1440, 1080 }, { 640, 480 }, { 1920, 1080 }, { 1280, 720 } };       /* programs take the first of the shape they want */
+static const struct { int w, h; } sizes[] = { { 1440, 1080 }, { 1280, 720 }, { 1920, 1080 } };        /* the camera app takes the smallest of the shape it wants: 640x480 would be all it ever used */
 static const int rates[] = { 30, 15 };
 static const char *const names[] = { "Back camera", "Front camera" };
 
@@ -120,7 +120,7 @@ static int64_t work(k_file *f, uint32_t nr, uint32_t *w) {
     case 4: if (w[0] != CAPTURE) return -L_EINVAL; format(o, w); return 0;
     case 5: case 64: {
         if (w[0] != CAPTURE) return -L_EINVAL;
-        opened t = { .width = 640, .height = 480 }; int i = size_of(w[2], w[3]);
+        opened t = { .width = sizes[0].w, .height = sizes[0].h }; int i = size_of(w[2], w[3]);
         if (i >= 0) t.width = sizes[i].w, t.height = sizes[i].h;
         if (nr == 5) {
             lock(&l);
@@ -231,7 +231,7 @@ static const k_ops camera_ops = { .name = "/dev/video", .poll = camera_poll, .io
 int64_t k_camera_open(int which, k_file **out) {
     if (!turn) return -L_ENODEV;
     opened *o = calloc(1, sizeof *o);
-    o->which = which, o->width = 640, o->height = 480, o->fps = 30;
+    o->which = which, o->width = sizes[0].w, o->height = sizes[0].h, o->fps = 30;
     k_queue_init(&o->q);
     *out = k_file_new(&camera_ops, o, 2);
     return 0;
