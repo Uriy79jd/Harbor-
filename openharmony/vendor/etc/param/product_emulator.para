@@ -1,0 +1,63 @@
+# Copyright (c) 2022 Huawei Device Co., Ltd.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+const.product.brand=default
+const.build.product=default
+const.security.developermode.state=true
+const.settings.screen_never_sleep=true
+
+# deviceInfo.marketName: the "Model name" row in Settings > About device and
+# the default device name, which settingsdata seeds on a fresh userdata.
+# Base default is "OpenHarmony 3.2" from /system/etc/param/ohos.para.
+const.product.name="Oniro Emulator"
+
+# Default UI language / locale: English (UK), as on hybris_generic. This file
+# lands in /vendor/etc/param, reached through the /chipset -> /vendor
+# config_policy layer, which init loads before /system and first write wins,
+# so it overrides the zh-Hans default in /system/etc/param/i18n.para.
+const.global.language=en-Latn-GB
+const.global.locale=en-Latn-GB
+const.global.region=GB
+
+# SceneBoard phone form factor, as on hybris_generic (hybris_native.para):
+# without multiWindowUIType, AMS, window_manager and SceneBoard fall back to a
+# non-phone default; the enable_uiservice pair keeps the legacy UIService off.
+const.window.multiWindowUIType=HandsetSmartWindow
+const.abilityms.enable_uiservice=false
+const.product.preview.enable_uiservice=false
+const.product.preview.device_config=2
+persist.systemui.live2=true
+
+# Auto-rotation: the axes of the virtual accelerometer (window_manager
+# system_patch 0001), see display_manager_config.xml.
+const.window.gravity_sensor_frame=android
+# On until the user locks it (SceneBoard fork), for the rotate buttons of the
+# device window (run.sh --display device).
+const.oniro.auto_rotate_default=1
+
+# Default time zone, matching the GB region above. time.para in /system
+# defaults to Asia/Shanghai; this /chipset-layer file is loaded first and the
+# first write wins. It only seeds a fresh userdata.
+persist.time.timezone=Europe/London
+
+# Mesa's software EGL cannot import NV12/NV21 buffers, so RenderService draws
+# camera and video layers through its CPU YUV-to-RGBA path (graphic_2d
+# system_patch; other products leave this unset and use the GPU).
+const.rs.yuv_cpu_composition=true
+
+# HAPs whose signature cannot be verified (unsigned, untrusted or tampered;
+# bundle_framework system_patch 0003): install them without asking. "allow"
+# needs developer mode (on above); deny|prompt|allow, phones default to prompt
+# (org.oniroproject.installprompt, also preinstalled here). A persisted value
+# set with `param set` overrides this default.
+persist.bms.unverified_hap.policy=allow

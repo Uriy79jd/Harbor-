@@ -1,0 +1,27 @@
+# Copyright (C) 2024 Huawei Device Co., Ltd.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+bootevent.powermgr.ready=false
+persist.powermgr.stopservice = false
+persist.dfx.userclicktime = 0
+persist.dfx.shutdownactiontime = 0
+persist.dfx.shutdowncompletetime = 0
+persist.dfx.eventtype = 0
+persist.dfx.shutdown_reason = ""
+const.power.during_call_state_enable = false
+const.powerkey.down_duration = 3000
+const.power.enable_lid_check = false
+const.power.enable_s4 = true
+const.power.external_screen_wakeup = false
+const.power.active_time_before_long_time_dim = -1
+const.power.lid_type_for_only_external_screen = 0

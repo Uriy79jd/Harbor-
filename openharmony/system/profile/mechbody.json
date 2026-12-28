@@ -1,0 +1,13 @@
+{
+    "process": "mechbody",
+    "systemability": [
+        {
+            "name": 8550,
+            "libpath": "libmechbody_service.z.so",
+            "run-on-create": false,
+            "auto-restart": true,
+            "distributed": false,
+            "min_hdi_proxy_version": []
+        }
+    ]
+}

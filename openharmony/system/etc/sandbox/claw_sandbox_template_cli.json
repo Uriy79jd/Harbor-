@@ -1,0 +1,144 @@
+{
+  "system-mounts": [
+    {
+      "source": "/proc",
+      "target": "/proc",
+      "mount-flags": ["bind", "rec"],
+      "check-exists": true
+    },
+    {
+      "source": "/sys",
+      "target": "/sys",
+      "mount-flags": ["bind", "rec"],
+      "check-exists": true
+    },
+    {
+      "source": "/dev",
+      "target": "/dev",
+      "mount-flags": ["bind", "rec"],
+      "check-exists": true
+    },
+    {
+      "source": "/tmp",
+      "target": "/tmp",
+      "mount-flags": ["bind", "rec"],
+      "check-exists": true
+    },
+    {
+      "source": "/usr",
+      "target": "/usr",
+      "mount-flags": ["bind", "rec"],
+      "check-exists": true
+    },
+    {
+      "source": "/etc",
+      "target": "/etc",
+      "mount-flags": ["bind", "rec"],
+      "check-exists": true
+    },
+    {
+      "source": "/lib",
+      "target": "/lib",
+      "mount-flags": ["bind", "rec"],
+      "check-exists": true
+    },
+    {
+      "source": "/bin",
+      "target": "/bin",
+      "mount-flags": ["bind", "rec"],
+      "check-exists": true
+    },
+    {
+      "source": "/sbin",
+      "target": "/sbin",
+      "mount-flags": ["bind", "rec"],
+      "check-exists": true
+    },
+    {
+      "source": "/sys_prod",
+      "target": "/sys_prod",
+      "mount-flags": ["bind", "rec"],
+      "check-exists": true
+    },
+    {
+      "source": "/system/fonts",
+      "target": "/system/fonts",
+      "mount-flags": ["bind", "rec"],
+      "check-exists": true
+    },
+    {
+      "source": "/system/lib",
+      "target": "/system/lib",
+      "mount-flags": ["bind", "rec"],
+      "check-exists": true
+    },
+    {
+      "source": "/system/usr",
+      "target": "/system/usr",
+      "mount-flags": ["bind", "rec"],
+      "check-exists": true
+    },
+    {
+      "source": "/system/profile",
+      "target": "/system/profile",
+      "mount-flags": ["bind", "rec"],
+      "check-exists": true
+    },
+    {
+      "source": "/system/bin",
+      "target": "/system/bin",
+      "mount-flags": ["bind", "rec"],
+      "check-exists": true
+    },
+    {
+      "source": "/system/lib64",
+      "target": "/system/lib64",
+      "mount-flags": ["bind", "rec"],
+      "check-exists": true
+    },
+    {
+      "source": "/system/etc",
+      "target": "/system/etc",
+      "mount-flags": ["bind", "rec"],
+      "check-exists": true
+    },
+    {
+      "source": "/system/framework",
+      "target": "/system/framework",
+      "mount-flags": ["bind", "rec"],
+      "check-exists": true
+    },
+    {
+      "source": "/system/resource",
+      "target": "/system/resource",
+      "mount-flags": ["bind", "rec"],
+      "check-exists": true
+    },
+    {
+      "source": "/vendor/lib",
+      "target": "/vendor/lib",
+      "mount-flags": ["bind", "rec"],
+      "check-exists": true
+    },
+    {
+      "source": "/vendor/lib64",
+      "target": "/vendor/lib64",
+      "mount-flags": ["bind", "rec"],
+      "check-exists": true
+    },
+    {
+      "source": "/config",
+      "target": "/config",
+      "mount-flags": ["bind", "rec"],
+      "check-exists": true
+    }
+  ],
+  "app-mounts": [
+    {
+      "source": "/data/storage/el1/bundle",
+      "target": "/data/storage/el1/bundle",
+      "mount-flags": ["bind", "rec"],
+      "check-exists": true
+    }
+  ]
+}
