@@ -39,6 +39,18 @@
   {
    "name": "on",
    "value": "#59FFFFFF"
+  },
+  {
+   "name": "blob_a0",
+   "value": "#008A4310"
+  },
+  {
+   "name": "blob_b0",
+   "value": "#001C3F8F"
+  },
+  {
+   "name": "blob_c0",
+   "value": "#004F2A86"
   }
  ]
 }

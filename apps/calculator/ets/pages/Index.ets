@@ -129,14 +129,15 @@ struct Index {
     return n <= 8 ? most : n <= 12 ? Math.min(most, 52) : n <= 18 ? 38 : 28;
   }
 
+  /* Color for the glass to bend; gradients rather than a blur, which would be worked out again with every key pressed. */
   @Builder
   backdrop() {
     Stack() {
-      Circle().width(380).height(380).fill($r('app.color.blob_a')).position({ x: '45%', y: '48%' })
-      Circle().width(420).height(420).fill($r('app.color.blob_b')).position({ x: '-40%', y: '58%' })
-      Circle().width(360).height(360).fill($r('app.color.blob_c')).position({ x: '10%', y: '-12%' })
+      Column().width('100%').height('100%').radialGradient({ center: ['15%', '5%'], radius: '75%', colors: [[$r('app.color.blob_c'), 0], [$r('app.color.blob_c0'), 1]] })
+      Column().width('100%').height('100%').radialGradient({ center: ['0%', '80%'], radius: '85%', colors: [[$r('app.color.blob_b'), 0], [$r('app.color.blob_b0'), 1]] })
+      Column().width('100%').height('100%').radialGradient({ center: ['100%', '65%'], radius: '80%', colors: [[$r('app.color.blob_a'), 0], [$r('app.color.blob_a0'), 1]] })
     }
-    .width('100%').height('100%').backgroundColor($r('app.color.back')).clip(true).blur(90)
+    .width('100%').height('100%').backgroundColor($r('app.color.back'))
     .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
     .hitTestBehavior(HitTestMode.None)
   }
