@@ -30,12 +30,12 @@ void harbor_missing(char *text, size_t room);        /* what programs asked for 
 /* The phone. */
 void harbor_screen(int width, int height, int refresh);     /* in pixels, before booting */
 /* What the system shows now, if it is not the picture `last`. Give it back when it is drawn. */
-typedef struct { uint64_t number; int width, height, stride; bool swapped; const void *pixels; void *held; } harbor_frame;      /* 4 bytes each: blue, green, red, unused; swapped: red first */
+typedef struct { uint64_t number; int width, height, stride; bool swapped; const void *pixels; void *surface, *held; } harbor_frame;      /* 4 bytes each: blue, green, red, unused; swapped: red first; surface: its IOSurface */
 bool harbor_frame_get(harbor_frame *f, uint64_t last);
 void harbor_frame_put(harbor_frame *f);
 int harbor_brightness(void);                /* 0 to 255, as the system wants it */
 void harbor_touch(int finger, int phase, int x, int y);     /* 0 down, 1 moved, 2 up */
-void harbor_button(int code, bool pressed);                 /* 114 volume down, 115 volume up, 116 power */
+void harbor_button(int code, bool pressed);                 /* 114 volume down, 115 volume up, 116 power, 158 back, 172 home, 640 recent apps */
 #ifdef __cplusplus
 }
 #endif

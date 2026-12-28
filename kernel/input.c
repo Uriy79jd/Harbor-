@@ -2,6 +2,7 @@
 #include "kernel.h"
 #include "harbor.h"
 #include <stdlib.h>
+#include <string.h>
 #include <time.h>
 
 enum { EV_SYN, EV_KEY, EV_REL, EV_ABS };
@@ -12,7 +13,8 @@ static opened *all;
 static k_lock l = K_LOCK_INIT;
 static struct { int id, x, y; } finger[FINGERS] = { [0 ... FINGERS - 1] = { -1, 0, 0 } };
 static int slot, next_id = 1, down, width = 720, height = 1280;
-static uint64_t keys;                       /* bit code-64 */
+static uint8_t keys[96];                    /* a bit for each that is held */
+static const int buttons[] = { 114, 115, 116, 158, 172, 640 };        /* quieter, louder, power, back, home, recent apps */
 static const char *const names[] = { "Harbor touch screen", "Harbor buttons" };
 
 void k_input_size(int w, int h) { width = w, height = h; }
@@ -47,10 +49,12 @@ void harbor_touch(int f, int phase, int x, int y) {
     wake(0);
 }
 void harbor_button(int code, bool pressed) {
-    if (code < 64 || code >= 128) return;
+    bool known = false;
+    for (size_t i = 0; i < LEN(buttons); i++) known |= buttons[i] == code;
+    if (!known) return;
     event e[2] = { { k_now(), EV_KEY, (uint16_t)code, pressed }, { k_now(), EV_SYN, 0, 0 } };
     lock(&l);
-    if (pressed) keys |= 1ull << (code - 64); else keys &= ~(1ull << (code - 64));
+    if (pressed) keys[code / 8] |= (uint8_t)(1 << code % 8); else keys[code / 8] &= (uint8_t)~(1 << code % 8);
     put(1, e, 2);
     unlock(&l);
     wake(1);
@@ -95,13 +99,13 @@ static int64_t input_ioctl(k_file *f, uint64_t cmd, uint64_t arg) {
         for (int i = 0; i < FINGERS; i++) v[i] = code == TRACK ? finger[i].id : code == POS_X ? finger[i].x : code == POS_Y ? finger[i].y : 0;
         unlock(&l);
         return k_copy((void *)(arg + 4), v, MIN(sizeof v, room - 4)) ? 0 : -L_EFAULT;
-    } else if (nr == 0x18) { if (o->which) memcpy(b + 8, &keys, 8); else if (down) SET(TOUCH); n = 96; }
+    } else if (nr == 0x18) { if (o->which) memcpy(b, keys, sizeof keys); else if (down) SET(TOUCH); n = 96; }
     else if (nr >= 0x19 && nr <= 0x1b) n = 8;
     else if (nr >= 0x20 && nr < 0x40) {
         int type = nr - 0x20;
         n = type == EV_KEY ? 96 : 8;
         if (!type) { SET(EV_SYN); SET(EV_KEY); if (!o->which) SET(EV_ABS); }
-        else if (type == EV_KEY) { if (o->which) { SET(114); SET(115); SET(116); } else SET(TOUCH); }
+        else if (type == EV_KEY) { if (o->which) for (size_t i = 0; i < LEN(buttons); i++) SET(buttons[i]); else SET(TOUCH); }
         else if (type == EV_ABS && !o->which) { SET(ABS_X); SET(ABS_Y); SET(SLOT); SET(POS_X); SET(POS_Y); SET(TRACK); }
     } else if (nr >= 0x40 && nr < 0x80) {
         int code = nr - 0x40; int32_t v[6] = { 0 };

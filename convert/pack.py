@@ -163,12 +163,12 @@ def main():
                             packed.append(line)
     here = os.path.dirname(os.path.abspath(__file__))
     ours = [("system/etc/param/ohos_const/harbor.para", "../system/harbor.para", "500"),                        # Harbor's own settings of the stock system
-            *((f"system/etc/{f}", f"../system/files/system/etc/{f}", "644") for f in ("communication/netmanager_ext/ethernet_interfaces.json",))]
-    for name, source, mode in ours:
+            *((f, f"../system/files/{f}", "644") for f in ("system/etc/communication/netmanager_ext/ethernet_interfaces.json", "vendor/etc/window/resources/display_manager_config.xml"))]
+    for name, mine, mode in ours:
         os.makedirs(os.path.dirname(f"{out}/files/{name}"), exist_ok=True)
         if os.path.lexists(f"{out}/files/{name}"):
             os.remove(f"{out}/files/{name}")
-        shutil.copyfile(os.path.join(here, source), f"{out}/files/{name}")
+        shutil.copyfile(os.path.join(here, mine), f"{out}/files/{name}")
         index[:] = [line for line in index if not line.startswith(f"F /{name} ")]
         index.append(f"F /{name} {os.path.getsize(f'{out}/files/{name}')} {mode}")
     pack, at, n, data_at = None, 0, 0, 0

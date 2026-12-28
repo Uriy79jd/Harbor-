@@ -7,3 +7,11 @@ persist.sys.prefork.enable = false
 
 # appspawn itself then has no use for the script engine that its copies would have found ready.
 persist.appspawn.preload = false
+
+# What this runs on. The stock build was made for Oniro's emulator and says so.
+const.product.name = "iPhone 16"
+const.product.model = iPhone17,3
+const.product.brand = Apple
+const.product.manufacturer = Apple
+const.product.devicetype = phone
+const.build.characteristics = phone

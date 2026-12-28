@@ -399,7 +399,7 @@ static int64_t show_surface(Surface *s, Image *i) {
     glActiveTexture(GL_TEXTURE0 + (GLenum)c->unit);
     glViewport(view[0], view[1], view[2], view[3]), glColorMask(mask[0], mask[1], mask[2], mask[3]);
     for (int k = 0; k < 6; k++) if (on[k]) glEnable(caps[k]);
-    glFlush();
+    glFinish();                             /* whoever gets the buffer next is told that it is ready (display.c) */
     return ok ? 0 : -L_EINVAL;
 }
 

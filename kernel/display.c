@@ -54,7 +54,7 @@ bool harbor_frame_get(harbor_frame *f, uint64_t last) {
     bool new = shown.memory && shown_n != last;
     if (new) *f = (harbor_frame){ .number = shown_n, .width = (int)shown.width, .height = (int)shown.height, .stride = (int)shown.pitch, .swapped = shown.format == 0x34324258 || shown.format == 0x34324241, .held = k_hold(shown.memory) };
     unlock(&l);
-    if (new) { char *p = k_shm_memory(f->held); f->pixels = p ? p + shown.offset : NULL; }
+    if (new) { char *p = k_shm_memory(f->held); f->pixels = p ? p + shown.offset : NULL, f->surface = shown.offset ? NULL : k_shm_surface(f->held); }
     return new;
 }
 void harbor_frame_put(harbor_frame *f) { if (f->held) k_put(f->held); f->held = NULL; }
@@ -303,7 +303,7 @@ static int64_t card_ioctl(k_file *f, uint64_t cmd, uint64_t arg) {
     case 0xB0: r = show(w[1]); if (!r && (w[2] & 1)) tell(o, 2, q[2]); return r;
     case 0xB1: return 0;
     case 0xB2: {                            /* a buffer: height, width, bits, flags; handle, pitch, size */
-        uint64_t pitch = (uint64_t)w[1] * ((w[2] + 7) / 8), size = UP(pitch * w[0]);
+        uint64_t pitch = ((uint64_t)w[1] * ((w[2] + 7) / 8) + 63) & ~63ull, size = UP(pitch * w[0]);
         if (!size || size > 1ull << 30) return -L_EINVAL;
         k_file *m = w[2] == 32 ? k_shm_picture("dmabuf", (int)w[1], (int)w[0], (int)pitch) : k_shm_new("dmabuf", size);
         if (!m) return -L_ENOMEM;

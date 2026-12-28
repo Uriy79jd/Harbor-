@@ -74,4 +74,6 @@ jobs:
           mkdir Payload && tar -C Payload -xf app.tar
           python3 app/bundle.py packs Payload/Harbor.app
           zip -qr -4 Harbor.ipa Payload && ls -la Harbor.ipa
-          gh release create "build-${{ github.run_number }}" Harbor.ipa --prerelease --target "$GITHUB_SHA" --title "Harbor build ${{ github.run_number }}" --notes "Unsigned, for LiveContainer or sideloading. OpenHarmony 7.0 on Harbor's own kernel, for testing."
+          # GitHub lets a workflow tag a commit only while its workflows are also those of a branch: after a later push, of the branch instead.
+          publish() { gh release create "build-${{ github.run_number }}" Harbor.ipa --prerelease --target "$1" --title "Harbor build ${{ github.run_number }}" --notes "Unsigned, for LiveContainer or sideloading. OpenHarmony 7.0 on Harbor's own kernel, for testing."; }
+          publish "$GITHUB_SHA" || publish "$GITHUB_REF_NAME"

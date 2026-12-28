@@ -57,6 +57,8 @@ int main(int argc, char **argv) {
     int code;
     static char text[1 << 20];
     if (!strcmp(argv[i], "boot")) {
+        int w, h;
+        if (getenv("HARBOR_SCREEN") && sscanf(getenv("HARBOR_SCREEN"), "%dx%d", &w, &h) == 2) harbor_screen(w, h, 60);
         const char *first[] = { "/system/bin/toybox", "uname", "-a", NULL };       /* as the app does */
         int pid = harbor_start(first[0], first, why, sizeof why);
         printf("==== the first program ended with %d\n", pid < 0 ? pid : harbor_wait(pid, 20000));

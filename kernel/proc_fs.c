@@ -17,7 +17,7 @@ static struct { const char *path, *text; char *now; } fixed[] = {
     { "/sys/devices/platform/harbor/drm/renderD128/uevent", "MAJOR=226\nMINOR=128\nDEVNAME=dri/renderD128\nDEVTYPE=drm_minor\n" },
     { INPUT "0/uevent", "PRODUCT=6/4842/1/1\nNAME=\"Harbor touch screen\"\nPHYS=\"harbor/input0\"\nPROP=2\nEV=b\nKEY=400 0 0 0 0 0\nABS=260800000000003\n" }, { INPUT "0/name", "Harbor touch screen\n" },
     { INPUT "0/event0/uevent", "MAJOR=13\nMINOR=64\nDEVNAME=input/event0\n" }, { INPUT "0/event0/dev", "13:64\n" },
-    { INPUT "1/uevent", "PRODUCT=6/4842/2/1\nNAME=\"Harbor buttons\"\nPHYS=\"harbor/input1\"\nPROP=0\nEV=3\nKEY=1c000000000000 0\n" }, { INPUT "1/name", "Harbor buttons\n" },
+    { INPUT "1/uevent", "PRODUCT=6/4842/2/1\nNAME=\"Harbor buttons\"\nPHYS=\"harbor/input1\"\nPROP=0\nEV=3\nKEY=1 0 0 0 0 0 0 0 100040000000 1c000000000000 0\n" }, { INPUT "1/name", "Harbor buttons\n" },
     { INPUT "1/event1/uevent", "MAJOR=13\nMINOR=65\nDEVNAME=input/event1\n" }, { INPUT "1/event1/dev", "13:65\n" },
     { "/proc/version", "Linux version 6.6.101 (harbor) #1 SMP PREEMPT\n" },
     { "/proc/cmdline", "loglevel=4 init=init ohos.boot.hardware=emulator ohos.boot.timeout_ratio=1 ohos.boot.appfreeze_ratio=1\n" },
