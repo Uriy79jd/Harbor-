@@ -60,6 +60,7 @@ void hb_touch(int phase, int finger, int x, int y, double seconds);     /* 0 dow
 /* Facts and switches, which programs read and write as files in /sys/class/harbor. */
 typedef void (*hb_device_fn)(void *user, const char *name, const char *text);
 void hb_set_device(const char *name, const char *text);
+void hb_camera_frame(void *pixels);                                    /* a CVPixelBuffer (BGRA) with what the camera sees now, or NULL when it is off */
 void hb_on_device(hb_device_fn written, void *user);                    /* called on the program's thread */
 
 /* What HarmonyOS writes to its kernel log arrives at the output function as this file number. */

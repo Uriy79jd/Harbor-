@@ -461,6 +461,7 @@ void notes_draw(); bool notes_back(); void notes_closed();
 void calculator_draw(); void clock_draw(); void calendar_draw(); bool calendar_back();
 void files_draw(); bool files_back(); void files_closed();
 void terminal_draw(); void terminal_closed();
+void camera_draw(); void camera_closed();
 
 const App app[apps] = {
     { "Settings", hex(0x5d6878), settings_draw, settings_back, settings_closed },
@@ -473,4 +474,5 @@ const App app[apps] = {
     { "Files", hex(0x2b86f0), files_draw, files_back, files_closed },
     { "Terminal", hex(0x14181d), terminal_draw, nullptr, terminal_closed },
     { "System log", hex(0x05999b), log_draw, nullptr, nullptr },
+    { "Camera", hex(0x3a3f47), camera_draw, nullptr, camera_closed },
 };

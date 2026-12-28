@@ -513,15 +513,15 @@ static void time_text(char out[16], const Clock &c)
     snprintf(out, 16, c.is24 ? "%02d:%02d" : "%d:%02d", h, c.minute);
 }
 
-static const int docked[4] = { app_browser, app_gallery, app_notes, app_settings };
-static const int grid[] = { app_calculator, app_clock, app_calendar, app_files, app_terminal, app_log };
+static const int docked[4] = { app_browser, app_camera, app_gallery, app_notes };
+static const int grid[] = { app_settings, app_calculator, app_clock, app_calendar, app_files, app_terminal, app_log };
 
 static void arrange()
 {
-    float side = W > 500 ? (W - 460) / 2 : 20, cell = (W - 2 * side) / 4, icon = fminf(64, cell - 22), row = icon + 37;
+    float side = W > 500 ? (W - 460) / 2 : 20, cell = (W - 2 * side) / 4, icon = fminf(72, cell - 20), row = icon + 38;
     for (int i = 0; i < (int)(sizeof grid / sizeof *grid); i++) icon_place[grid[i]] = { side + cell * ((float)(i % 4) + .5f) - icon / 2, safe_top + 22 + row * (float)(i / 4), icon, icon };
     /* The dock holds its icons closely: as much glass around them as between them, or a little less. */
-    float in = 11, between = 17, wide = icon * 4 + between * 3 + in * 2;
+    float in = 11, between = 16, wide = icon * 4 + between * 3 + in * 2;
     tray = { (W - wide) / 2, nav_top - 12 - icon - in * 2, wide, icon + in * 2 };
     for (int i = 0; i < 4; i++) { icon_place[docked[i]] = { tray.x + in + (icon + between) * (float)i, tray.y + in, icon, icon }; in_dock[docked[i]] = true; }
 }
@@ -1150,6 +1150,7 @@ int main()
 
         nhots[drawing] = 0;
         page_dark = false;
+        if (!(mode == in_app && front == app_camera) && !(windows[app_camera].shown && windows[app_camera].from_icon && windows[app_camera].w.value > W * .6f)) app[app_camera].closed();
         gfx_begin();
         float shown = booting ? smooth(hole.value, .45f, 1) : 1;
         if (booting) booting = draw_boot();

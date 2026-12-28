@@ -155,6 +155,7 @@ void *hb_gl_context(void *share);
 bool hb_gl_current(void *context);
 bool hb_gl_screen(void *context);           /* the renderbuffer that is bound becomes the screen */
 void hb_gl_show(void *context, int w, int h);
+int64_t hb_gl_camera(void *context, int32_t *size);      /* the camera's newest picture as a texture: gives its name, 0 when there is none */
 void hb_gl_drop(void *context);
 bool hb_device_read(const char *name, int i, char out[200]);
 void hb_device_write(const char *name, const char *text, size_t n);

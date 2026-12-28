@@ -45,3 +45,5 @@ void hb_gl_show(void *c, int w, int h)
     }
     free(p);
 }
+
+int64_t hb_gl_camera(void *c, int32_t *size) { (void)c; (void)size; return 0; }

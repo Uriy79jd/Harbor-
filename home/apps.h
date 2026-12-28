@@ -2,7 +2,7 @@
 #pragma once
 #include "ui.h"
 
-enum { app_settings, app_gallery, app_browser, app_notes, app_calculator, app_clock, app_calendar, app_files, app_terminal, app_log, apps };
+enum { app_settings, app_gallery, app_browser, app_notes, app_calculator, app_clock, app_calendar, app_files, app_terminal, app_log, app_camera, apps };
 struct App { const char *name; Color color; void (*draw)(); bool (*back)(); void (*closed)(); };
 extern const App app[apps];
 void icon_draw(int a, Vec middle, float size, float opacity);           /* what is on a round icon; its glass is drawn before */

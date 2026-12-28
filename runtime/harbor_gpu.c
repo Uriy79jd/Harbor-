@@ -176,6 +176,7 @@ int64_t hb_gpu_call(uint64_t n, const uint64_t *a)
     } else if (n == 1002) r = make_current((int64_t)a[0], (int)a[1], (int)a[2]);
     else if (n == 1003) r = show();
     else if (n == 1004 && a[0] >= 1 && a[0] <= 32 && contexts[a[0] - 1].used) { drop(&contexts[a[0] - 1]); r = 0; }
+    else if (n == 1010 && current) r = hb_gl_camera(current->native, (int32_t *)(uintptr_t)a[0]);
     pthread_mutex_unlock(&gpu_lock);
     return r;
 }
@@ -201,7 +202,7 @@ const char *hb_gpu_name(void) { return "none"; }
 
 /* ---- what the app knows about the phone ---- */
 
-static struct { char name[24], text[200]; } devices[24];
+static struct { char name[24], text[200]; } devices[48];
 static pthread_mutex_t device_lock = PTHREAD_MUTEX_INITIALIZER;
 static hb_device_fn device_set;
 static void *device_user;
@@ -211,7 +212,7 @@ void hb_on_device(hb_device_fn fn, void *user) { device_set = fn; device_user = 
 void hb_set_device(const char *name, const char *text)
 {
     pthread_mutex_lock(&device_lock);
-    for (int i = 0; i < 24; i++) {
+    for (int i = 0; i < 48; i++) {
         if (devices[i].name[0] && strcmp(devices[i].name, name)) continue;
         snprintf(devices[i].name, sizeof devices[i].name, "%s", name);
         snprintf(devices[i].text, sizeof devices[i].text, "%s\n", text);
@@ -226,7 +227,7 @@ bool hb_device_read(const char *name, int i, char out[200])
 {
     bool ok = false;
     pthread_mutex_lock(&device_lock);
-    for (int k = 0; k < 24 && !ok; k++)
+    for (int k = 0; k < 48 && !ok; k++)
         if (devices[k].name[0] && (name ? !strcmp(devices[k].name, name) : k == i)) { snprintf(out, 200, "%s", name ? devices[k].text : devices[k].name); ok = true; }
     pthread_mutex_unlock(&device_lock);
     return ok;

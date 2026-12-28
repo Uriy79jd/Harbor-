@@ -18,6 +18,7 @@ final class Phone {
     private var watching: [NSKeyValueObservation] = []
     private var timer: Timer?
     private var link = "none"
+    private let lens = Camera()
 
     nonisolated static let identifier: String = {
         if let s = ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"] { return s }
@@ -34,6 +35,7 @@ final class Phone {
     func attach(to view: UIView) {
         volume.alpha = 0.01
         view.addSubview(volume)
+        lens.view = view
     }
 
     func begin() {
@@ -67,6 +69,7 @@ final class Phone {
             let megabytes = size / 1_000_000
             DispatchQueue.main.async { [weak self] in self?.appSize = megabytes }
         }
+        hb_set_device("camera", "off")
         photosNow()
         tell()
         timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.tell() } }
@@ -101,6 +104,7 @@ final class Phone {
         case "haptic": if text == "soft" { soft.impactOccurred(intensity: 0.8) } else { light.impactOccurred(intensity: 0.7) }
         case "copy": UIPasteboard.general.string = System.report()
         case "power": if text == "restart" { onRestart?() }
+        case "camera": lens.wrote(text)
         case "photos": photos(ask: text == "ask")
         case "photo": if let n = Int(text) { largePhoto(n) }
         case "ready": onReady?()

@@ -86,6 +86,14 @@ void icon_draw(int a, Vec m, float s, float o)
         line({ -5, 0 }, { -13, 8 }, 3.4f, hex(0x55f0a0));
         box({ 1, 6.6f, 14, 3.4f }, 1.7f, white);
         break;
+    case app_camera:
+        box({ -20, -13, 40, 29 }, 8, white, hex(0xd9dee5));
+        box({ -9, -18, 18, 9 }, 4, white);
+        box({ -10.5f, -8.5f, 21, 21 }, 10.5f, hex(0x2a2e35));
+        box({ -8, -6, 16, 16 }, 8, hex(0x4c7dff), hex(0x1b2f78));
+        box({ -4.5f, -3.5f, 5, 5 }, 2.5f, hex(0xffffff, .75f));
+        box({ 12, -8.5f, 4, 4 }, 2, hex(0xffb300));
+        break;
     case app_log: symbol(sym_pulse, { 0, 0 }, 44, white); break;
     }
     now = was;
