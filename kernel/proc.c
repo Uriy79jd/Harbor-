@@ -582,7 +582,9 @@ int64_t k_execve(const char *path, char *const *argv, char *const *envp) {
     return 0;
 }
 
-/* The first program, and what the app starts itself. */
+static void reap(k_process *p);
+
+/* The first program, and what the app starts itself. When nothing is left of what ran before, numbers start over: init only works as number 1. */
 int k_start(k_process *p, const char *path, char *const *argv, char *const *envp, int64_t *why) {
     k_thread *t = k_thread_new(p);
     pthread_t here = pthread_self();
@@ -590,6 +592,9 @@ int k_start(k_process *p, const char *path, char *const *argv, char *const *envp
     k_thread *was = k_self();
     if (was) { free(t); *why = -L_EBUSY; return -1; }
     lock(&k_tasks);
+    k_process *left = k_processes;
+    while (left && left->zombie) left = left->next;
+    if (!left) { while (k_processes) reap(k_processes); last_id = 0; }
     p->pid = p->pgid = p->sid = t->tid = new_id();
     add_thread(p, t);
     p->next = k_processes, k_processes = p;
