@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Harbor's look for OpenHarmony's home screen and system interface: build.py SYSTEM     (made by system/get_system.sh)
 
-SceneBoard.hap, the home screen, comes only compiled. Our own code (sceneboard/*.ts, lockscreen/*.ts) is compiled into the same modules.abc beside
-it and is started first: it imports the old parts and changes them while they load. Nothing of the old code is edited.
+SceneBoard.hap, the home screen, comes only compiled. Our own code, the .ts files in the folders here, is compiled into the same modules.abc beside it
+and is started first: it imports the old parts and changes them while they load. Nothing of the old code is edited. A folder with an index.ts is a
+part of its own, such as the lock screen: its index.ts exports a function start(), which sceneboard/Main.ts calls.
 
 HARBOR_SDK names the folder of OpenHarmony's SDK 7.0; without it, the one that apps/build.py uses."""
 import glob
@@ -25,8 +26,12 @@ OURS = "./ets/harbor/sceneboard/Main.ets"
 def compile_with(old, out, folder):
     """All of our files and the old modules.abc, in one."""
     lines = []
-    for path in sorted(glob.glob(f"{HERE}/sceneboard/*.ts") + glob.glob(f"{HERE}/lockscreen/*.ts")):
-        name = "harbor/" + os.path.relpath(path, HERE)[:-3]
+    parts = sorted(os.path.basename(os.path.dirname(p)) for p in glob.glob(f"{HERE}/*/index.ts"))
+    with open(f"{folder}/Parts.ts", "w") as f:
+        f.write("".join(f"import {{ start as {p} }} from '@normalized:N&&&sceneboard/src/main/ets/harbor/{p}/index&';\n" for p in parts))
+        f.write("export const parts: Record<string, () => void> = {" + ", ".join(parts) + "};\n")
+    for path in [f"{folder}/Parts.ts"] + sorted(glob.glob(f"{HERE}/*/*.ts")):
+        name = "harbor/" + ("sceneboard/Parts" if path.startswith(folder) else os.path.relpath(path, HERE)[:-3])
         lines.append(f"{path};&sceneboard/src/main/ets/{name}&;esm;sceneboard|sceneboard|1.0.0|src/main/ets/{name}.ts;sceneboard;false;ts")
     with open(f"{folder}/info", "w") as f:
         f.write("\n".join(lines + [f"{old};;;;sceneboard;"]) + "\n")
