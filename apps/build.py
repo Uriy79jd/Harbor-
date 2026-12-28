@@ -1,0 +1,153 @@
+#!/usr/bin/env python3
+"""Harbor's own OpenHarmony apps: build.py OUT APP...      makes OUT/APP.hap, compiled, packed and signed
+
+An app is a folder here:
+    app.json        what a module.json has, "app" and "module" together; what all apps share is added below. Two parts are ours:
+                    "sign": { "apl": "normal", "feature": "hos_normal_app", "acls": [] } for apps that need more rights, and nothing else
+    ets/            its ArkTS. The folder common/ here is laid in as ets/common/, so a page imports '../common/Glass'
+    resources/      base/, dark/ and so on, as in any project
+
+HARBOR_SDK names the folder of the SDK of OpenHarmony 7.0 (API 26); the first time it is fetched (get_sdk). Needs Linux on x86-64, node and java.
+sign(HAP, OUT, BUNDLE, ...) can be used for a ready package too."""
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+import zipfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SDK = os.path.abspath(os.environ.get("HARBOR_SDK", os.path.expanduser("~/.cache/harbor-sdk")))
+FROM = "https://github.com/openharmony-rs/ohos-sdk/releases/download/v7.0/ohos-sdk-windows_linux-public.tar.gz"
+SUM = "130a438c"
+API = 26
+APP = {"minAPIVersion": API, "targetAPIVersion": API, "apiReleaseType": "Release", "compileSdkVersion": "26.0.0.38", "compileSdkType": "OpenHarmony",
+       "bundleType": "app", "debug": False, "buildMode": "release", "vendor": "harbor", "distributedNotificationEnabled": True}
+MODULE = {"deviceTypes": ["default", "tablet", "phone"], "deliveryWithInstall": True, "installationFree": False, "virtualMachine": "ark24.0.0.0",
+          "compileMode": "esmodule", "metadata": [{"name": "ArkTSPartialUpdate", "value": "true"}, {"name": "partialUpdateStrictCheck", "value": "all"}],
+          "dependencies": []}
+
+
+def run(*args, **more):
+    p = subprocess.run([str(a) for a in args], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, **more)
+    if p.returncode:
+        raise SystemExit(f"{p.stdout}\n{' '.join(str(a) for a in args[:4])} ... ended with {p.returncode}")
+    return p.stdout
+
+
+def get_sdk():
+    if os.path.isdir(f"{SDK}/ets") and os.path.isdir(f"{SDK}/toolchains"):
+        return
+    os.makedirs(SDK, exist_ok=True)
+    run("bash", "-euo", "pipefail", "-c", f"""cd "$1"; mkdir -p dl; for p in aa ab; do curl -fsSL --retry 3 -o dl/$p {FROM}.$p & done; wait
+        cat dl/aa dl/ab | sha256sum | grep -q '^{SUM}' || {{ echo 'The SDK did not arrive whole'; exit 1; }}
+        cat dl/aa dl/ab | tar xz -C dl --wildcards '*linux/ets-*' '*linux/js-*' '*linux/toolchains-*'
+        for z in $(find dl -name '*.zip'); do unzip -qo $z; done; rm -rf dl""", "-", SDK)
+
+
+def know_components():
+    """The compiler has two lists of ArkUI's components, and the one for modules (tsconfig.esm.json) was left behind: no SymbolGlyph, no words in
+    a ForEach. It gets the other one's."""
+    loader = f"{SDK}/ets/build-tools/ets-loader"
+    full, modules = (json.loads(re.sub(r",(\s*[\]}])", r"\1", open(f"{loader}/{n}.json").read())) for n in ("tsconfig", "tsconfig.esm"))
+    if modules["compilerOptions"].get("ets") != full["compilerOptions"]["ets"]:
+        modules["compilerOptions"]["ets"] = full["compilerOptions"]["ets"]
+        with open(f"{loader}/tsconfig.esm.json", "w") as f:
+            json.dump(modules, f, indent=2)
+
+
+def sign(hap, out, bundle, apl="normal", feature="hos_normal_app", acls=(), restricted=()):
+    """Sign with OpenHarmony's public release key, which the stock system trusts."""
+    lib = f"{SDK}/toolchains/lib"
+    profile = json.load(open(f"{lib}/UnsgnedReleasedProfileTemplate.json"))
+    now = int(time.time())
+    profile["validity"] = {"not-before": now - 5 * 365 * 86400, "not-after": now + 20 * 365 * 86400}
+    profile["bundle-info"].update({"bundle-name": bundle, "apl": apl, "app-feature": feature})
+    profile["acls"] = {"allowed-acls": list(acls) or [""]}
+    profile["permissions"] = {"restricted-permissions": list(restricted)}
+    plain, p7b = out + ".json", out + ".p7b"
+    with open(plain, "w") as f:
+        json.dump(profile, f)
+    key = ["-keystoreFile", f"{lib}/OpenHarmony.p12", "-keystorePwd", "123456", "-keyPwd", "123456", "-signAlg", "SHA256withECDSA", "-mode", "localSign"]
+    tool = ["java", "-jar", f"{lib}/hap-sign-tool.jar"]
+    run(*tool, "sign-profile", *key, "-keyAlias", "openharmony application profile release", "-profileCertFile", f"{lib}/OpenHarmonyProfileRelease.pem",
+        "-inFile", plain, "-outFile", p7b)
+    chain = out + ".cer"
+    certificates(chain, profile["bundle-info"]["distribution-certificate"])
+    run(*tool, "sign-app", *key, "-keyAlias", "openharmony application release", "-appCertFile", chain, "-profileFile", p7b,
+        "-inFile", hap, "-outFile", out, "-compatibleVersion", API, "-signCode", "1")
+    for f in (plain, p7b, chain):
+        os.remove(f)
+
+
+def certificates(path, own):
+    """The chain of the release key: its own certificate, then the two above it from the key store."""
+    text = own
+    for name in ("openharmony application ca", "openharmony application root ca"):
+        out = subprocess.run(["keytool", "-exportcert", "-rfc", "-keystore", f"{SDK}/toolchains/lib/OpenHarmony.p12", "-storepass", "123456", "-alias", name],
+                             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, check=True).stdout
+        text += re.search(r"-----BEGIN.*?END CERTIFICATE-----\n?", out, re.S)[0]
+    with open(path, "w") as f:
+        f.write(text.replace("\r", ""))
+
+
+def build(name, out):
+    work = f"{out}/{name}.build"
+    shutil.rmtree(work, ignore_errors=True)
+    shutil.copytree(f"{HERE}/{name}", f"{work}/src")
+    if os.path.isdir(f"{HERE}/common"):
+        shutil.copytree(f"{HERE}/common", f"{work}/src/ets/common", dirs_exist_ok=True)
+    about = json.load(open(f"{work}/src/app.json"))
+    signing = about.pop("sign", {})
+    about["app"] = {**APP, **about["app"]}
+    about["module"] = {**MODULE, "packageName": about["module"]["name"], **about["module"]}
+    bundle, module = about["app"]["bundleName"], about["module"]["name"]
+    with open(f"{work}/module.json", "w") as f:
+        json.dump(about, f)
+    # resources: gives every $string:x in module.json its number, and the numbers to the compiler
+    for folder in ("res", "cache"):
+        os.makedirs(f"{work}/{folder}")
+    run(f"{SDK}/toolchains/restool", "-i", f"{work}/src", "-j", f"{work}/module.json", "-p", bundle, "-m", module, "-o", f"{work}/res",
+        "-r", f"{work}/ResourceTable.txt", "-f")
+    # ArkTS
+    loader = f"{SDK}/ets/build-tools/ets-loader"
+    config = {"projectRootPath": f"{work}/src", "modulePathMap": {module: f"{work}/src"}, "moduleName": module}
+    with open(f"{work}/build.json", "w") as f:
+        json.dump(config, f)
+    env = {**os.environ, "aceModuleRoot": f"{work}/src/ets", "aceModuleBuild": f"{work}/ets", "aceModuleJsonPath": f"{work}/res/module.json",
+           "aceProfilePath": f"{work}/src/resources/base/profile", "aceBuildJson": f"{work}/build.json", "appResource": f"{work}/ResourceTable.txt",
+           "cachePath": f"{work}/cache", "compileMode": "esmodule", "compilerType": "ark", "minPlatformVersion": str(API)}
+    log = run("node", f"{loader}/node_modules/webpack/bin/webpack.js", "--config", "webpack.config.js", "--env", "buildMode=release", "compilerType=ark", "sourceMap=none",
+              cwd=loader, env=env)
+    if "ERROR" in log or not os.path.isfile(f"{work}/ets/modules.abc"):
+        raise SystemExit(log)
+    print("\n".join(line for line in log.splitlines() if "WARN" in line))
+    # one package
+    pack = {"summary": {"app": {"bundleName": bundle, "bundleType": "app", "version": {"code": about["app"]["versionCode"], "name": about["app"]["versionName"]}},
+                        "modules": [{"mainAbility": about["module"].get("mainElement", ""), "deviceType": about["module"]["deviceTypes"],
+                                     "abilities": [{"name": a["name"], "label": a.get("label", "")} for a in about["module"].get("abilities", [])],
+                                     "extensionAbilities": [{"name": a["name"], "forms": []} for a in about["module"].get("extensionAbilities", [])],
+                                     "distro": {"moduleType": about["module"]["type"], "installationFree": False, "deliveryWithInstall": True, "moduleName": module},
+                                     "apiVersion": {"compatible": API, "releaseType": "Release", "target": API}}]},
+            "packages": [{"deviceType": about["module"]["deviceTypes"], "moduleType": about["module"]["type"], "deliveryWithInstall": True, "name": f"{module}-default"}]}
+    with open(f"{work}/pack.info", "w") as f:
+        json.dump(pack, f)
+    plain = f"{work}/{name}.hap"
+    run("java", "-jar", f"{SDK}/toolchains/lib/app_packing_tool.jar", "--mode", "hap", "--force", "true", "--json-path", f"{work}/res/module.json",
+        "--ets-path", f"{work}/ets", "--resources-path", f"{work}/res/resources", "--index-path", f"{work}/res/resources.index",
+        "--pack-info-path", f"{work}/pack.info", "--out-path", plain)
+    sign(plain, f"{out}/{name}.hap", bundle, **signing)
+    with zipfile.ZipFile(f"{out}/{name}.hap") as z:
+        print(f"{name}.hap: {bundle}, {sum(i.file_size for i in z.infolist()) >> 10} KB, {len(z.namelist())} files")
+
+
+if __name__ == "__main__":
+    if len(sys.argv) < 3:
+        raise SystemExit(__doc__)
+    get_sdk()
+    know_components()
+    os.makedirs(sys.argv[1], exist_ok=True)
+    for each in sys.argv[2:]:
+        build(each.strip("/").split("/")[-1], os.path.abspath(sys.argv[1]))
