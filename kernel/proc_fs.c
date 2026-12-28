@@ -100,7 +100,7 @@ static k_process *process_in(const char *path, const char **rest, k_thread **t) 
 }
 
 static void fd_name(k_file *f, char *out, size_t n) {
-    if (f->ops == &k_shm_ops) { extern char *k_shm_name(k_file *); snprintf(out, n, "/dev/ashmem/%s (deleted)", k_shm_name(f)); }
+    if (f->ops == &k_shm_ops) { extern char *k_shm_name(k_file *); const char *name = k_shm_name(f); snprintf(out, n, "%s%s (deleted)", *name == '/' ? "" : "/dev/ashmem/", name); }
     else if (f->path) snprintf(out, n, "%s", f->path);
     else if (is(f->ops->name, "socket") || is(f->ops->name, "pipe")) snprintf(out, n, "%s:[%u]", f->ops->name, (unsigned)((uint64_t)f->p >> 4 & 0xFFFFFFFF));
     else snprintf(out, n, "%s", f->ops->name);

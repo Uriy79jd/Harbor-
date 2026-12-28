@@ -23,7 +23,7 @@ jobs:
         run: |
           python3 -m venv ../py && ../py/bin/pip -q install numpy
           bash system/get_system.sh stock
-          sudo apt-get -qq install -y gcc-aarch64-linux-gnu libegl-dev >/dev/null
+          sudo apt-get -qq update && sudo apt-get -qq install -y gcc-aarch64-linux-gnu libegl-dev >/dev/null
           bash gpu/build.sh stock
           HARBOR_PLATFORM=2 ../py/bin/python convert/pack.py stock packs
           du -sh packs
@@ -32,7 +32,7 @@ jobs:
         with: { name: packs, path: packs.tgz, compression-level: 0, retention-days: 1 }
   compile:
     runs-on: ${{ matrix.mac }}
-    strategy: { fail-fast: false, matrix: { mac: [macos-15, macos-26] } }
+    strategy: { fail-fast: false, matrix: { mac: [macos-26] } }
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4

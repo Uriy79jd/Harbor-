@@ -246,8 +246,8 @@ static int64_t misc(uint64_t nr, const uint64_t *a, k_thread *t) {
     case 277: return 0;
     case 278: arc4random_buf((void *)a[0], a[1]); return (int64_t)a[1];
     case 279: {
-        char n[250]; int i = 0; while (i < 60 && (n[i] = ((char *)a[0])[i])) i++;
-        n[i] = 0;
+        char n[64] = "/memfd:"; int i = 0; while (i < 56 && (n[i + 7] = ((char *)a[0])[i])) i++;
+        n[i + 7] = 0;
         return k_fd_new(k_shm_new(n, 0), a[1] & 1, 0);
     }
     case 270: case 271: {                   /* another process's memory is in reach like one's own */

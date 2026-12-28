@@ -9,7 +9,7 @@ concurrency: { group: mac, cancel-in-progress: false }
 permissions: { contents: write }
 jobs:
   boot:
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
