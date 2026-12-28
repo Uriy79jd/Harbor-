@@ -174,7 +174,9 @@ def main():
     subprocess.run([sys.executable, os.path.join(here, "../system/signers.py"), source, signers], check=True)
     buttons, bar = "system/app/com.ohos.floatingnavigation/Floatingnavigation.hap", os.path.join(tmp.name, "buttons")
     subprocess.run([sys.executable, os.path.join(here, "../system/buttons.py"), f"{source}/{buttons}", bar], check=True)
-    ours = [(buttons, bar, "644"),
+    home, still = "system/app/SceneBoard/SceneBoard.hap", os.path.join(tmp.name, "home")
+    subprocess.run([sys.executable, os.path.join(here, "../system/gestures.py"), f"{source}/{home}", still], check=True)
+    ours = [(buttons, bar, "644"), (home, still, "644"),
             ("system/etc/app/install_list_capability.json", signers, "644"),
             ("system/etc/param/ohos_const/harbor.para", "../system/harbor.para", "500"),                        # Harbor's own settings of the stock system
             *((f, f"../system/files/{f}", "644") for f in ("system/etc/communication/netmanager_ext/ethernet_interfaces.json", "system/etc/camera/CameraProfiles.json", "vendor/etc/window/resources/display_manager_config.xml"))]
