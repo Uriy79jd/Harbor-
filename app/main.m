@@ -3,6 +3,7 @@
 #import <IOSurface/IOSurfaceRef.h>
 #import <Metal/Metal.h>
 #import <QuartzCore/CAMetalLayer.h>
+#import "start.h"
 #include "../kernel/harbor.h"
 void film_ready(void (*say)(NSString *));           /* film.m */
 void radio_ready(void (*say)(NSString *));          /* radio.m */
@@ -87,7 +88,8 @@ static void note(void) {                    /* how things stand */
 }
 static NSString *device(void) {
     struct utsname u; uname(&u);
-    return [NSString stringWithFormat:@"Harbor %s, %s, iOS %@, %.1f GB memory", BUILD, u.machine, UIDevice.currentDevice.systemVersion, NSProcessInfo.processInfo.physicalMemory / 1073741824.0];
+    NSNumber *room = [NSFileManager.defaultManager attributesOfFileSystemForPath:NSHomeDirectory() error:nil][NSFileSystemFreeSize];
+    return [NSString stringWithFormat:@"Harbor %s, %s, iOS %@, %.1f GB memory, %.1f GB storage free", BUILD, u.machine, UIDevice.currentDevice.systemVersion, NSProcessInfo.processInfo.physicalMemory / 1073741824.0, room.doubleValue / 1e9];
 }
 static NSString *report(const record *r, bool all) {
     NSString *t = text_of(r);
@@ -254,52 +256,6 @@ static void share_from(UIViewController *c, UIView *at, NSString *text) {
 }
 @end
 
-/* ---- what is there until OpenHarmony draws ---- */
-@interface Splash : UIView
-@end
-@implementation Splash { CAShapeLayer *waves[3]; UILabel *name, *under; }
-- (instancetype)initWithFrame:(CGRect)r {
-    if (!(self = [super initWithFrame:r])) return nil;
-    self.backgroundColor = UIColor.blackColor, self.userInteractionEnabled = NO;
-    self.isAccessibilityElement = YES, self.accessibilityLabel = @"Harbor, powered by OpenHarmony, is starting";
-    for (int i = 0; i < 3; i++) {
-        waves[i] = [CAShapeLayer new];
-        waves[i].fillColor = NULL, waves[i].lineWidth = 5, waves[i].lineCap = kCALineCapRound;
-        waves[i].strokeColor = [UIColor colorWithRed:0.35 - 0.1 * i green:0.78 - 0.14 * i blue:1 alpha:1].CGColor;
-        [self.layer addSublayer:waves[i]];
-    }
-    name = [UILabel new], name.text = @"Harbor", name.textColor = UIColor.whiteColor, name.font = [UIFont systemFontOfSize:44 weight:UIFontWeightSemibold];
-    under = [UILabel new], under.text = @"powered by OpenHarmony", under.textColor = [UIColor colorWithWhite:0.65 alpha:1], under.font = [UIFont systemFontOfSize:17 weight:UIFontWeightRegular];
-    for (UILabel *l in @[ name, under ]) l.textAlignment = NSTextAlignmentCenter, [self addSubview:l];
-    return self;
-}
-- (void)layoutSubviews {
-    CGFloat w = self.bounds.size.width, y = self.bounds.size.height * 0.4, x = w / 2 - 60;
-    for (int i = 0; i < 3; i++) {
-        UIBezierPath *p = [UIBezierPath bezierPath]; CGFloat in = i * 16, at = y + i * 18;
-        [p moveToPoint:CGPointMake(x + in, at)];
-        [p addCurveToPoint:CGPointMake(w / 2, at) controlPoint1:CGPointMake(x + in + (60 - in) / 3, at - 18) controlPoint2:CGPointMake(w / 2 - (60 - in) / 3, at - 18)];
-        [p addCurveToPoint:CGPointMake(x + 120 - in, at) controlPoint1:CGPointMake(w / 2 + (60 - in) / 3, at + 18) controlPoint2:CGPointMake(x + 120 - in - (60 - in) / 3, at + 18)];
-        waves[i].path = p.CGPath;
-    }
-    name.frame = CGRectMake(0, y + 74, w, 54), under.frame = CGRectMake(0, y + 130, w, 24);
-}
-- (void)didMoveToWindow {
-    if (!self.window) return;
-    bool calm = UIAccessibilityIsReduceMotionEnabled();
-    for (int i = 0; i < 3; i++) {
-        CABasicAnimation *draw = [CABasicAnimation animationWithKeyPath:calm ? @"opacity" : @"strokeEnd"];
-        draw.fromValue = calm ? @0.35 : @0, draw.toValue = @1, draw.duration = 1.4, draw.beginTime = CACurrentMediaTime() + 0.18 * i, draw.fillMode = kCAFillModeBackwards;
-        draw.autoreverses = YES, draw.repeatCount = HUGE_VALF, draw.removedOnCompletion = NO;
-        draw.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
-        [waves[i] addAnimation:draw forKey:@"draw"];
-    }
-    name.alpha = under.alpha = 0;
-    [UIView animateWithDuration:0.9 delay:0.3 options:0 animations:^{ self->name.alpha = 1; } completion:nil];
-    [UIView animateWithDuration:0.9 delay:0.9 options:0 animations:^{ self->under.alpha = 1; } completion:nil];
-}
-@end
-
 /* ---- the one view controller ---- */
 @interface Main : UIViewController
 @end
@@ -359,19 +315,29 @@ static void share_from(UIViewController *c, UIView *at, NSString *text) {
 - (void)motionEnded:(UIEventSubtype)m withEvent:(UIEvent *)e { if (m == UIEventSubtypeMotionShake) [self settings]; }
 - (void)held:(UIGestureRecognizer *)g { if (g.state == UIGestureRecognizerStateBegan) [self settings]; }
 - (void)showCrash {
+    [self tell:@"Harbor stopped unexpectedly" text:@"The last run did not end as it should. Copy the report and paste it into the chat, so that it can be fixed."
+       buttons:@[ [self button:@"Copy report" action:@selector(copyBefore) main:YES], [self button:@"Share full report" action:@selector(shareBefore:) main:NO], [self button:@"Start OpenHarmony" action:@selector(startAgain) main:NO] ]];
+}
+- (void)cannot:(NSString *)what why:(const char *)why {
+    NSString *text = @(why) ?: @"";
+    say([NSString stringWithFormat:@"harbor: cannot %@: %@", what, text]);
+    dispatch_async(dispatch_get_main_queue(), ^{ [self tell:@"OpenHarmony can't start" text:text buttons:@[ [self button:@"Copy report" action:@selector(copyNow) main:YES] ]]; });
+}
+- (void)tell:(NSString *)head text:(NSString *)words buttons:(NSArray<UIButton *> *)buttons {
     crash = [[UIView alloc] initWithFrame:self.view.bounds];
     crash.backgroundColor = UIColor.systemBackgroundColor;
     UILabel *title = [UILabel new], *text = [UILabel new];
-    title.text = @"Harbor stopped unexpectedly", title.font = [UIFont preferredFontForTextStyle:UIFontTextStyleTitle1], title.numberOfLines = 0;
-    text.text = @"The last run did not end as it should. Copy the report and paste it into the chat, so that it can be fixed.", text.numberOfLines = 0;
+    title.text = head, title.font = [UIFont preferredFontForTextStyle:UIFontTextStyleTitle1], title.numberOfLines = 0;
+    text.text = words, text.numberOfLines = 0;
     text.font = [UIFont preferredFontForTextStyle:UIFontTextStyleBody], text.textColor = UIColor.secondaryLabelColor;
-    UIStackView *s = [[UIStackView alloc] initWithArrangedSubviews:@[ title, text, [self button:@"Copy report" action:@selector(copyBefore) main:YES], [self button:@"Share full report" action:@selector(shareBefore:) main:NO], [self button:@"Start OpenHarmony" action:@selector(startAgain) main:NO] ]];
+    UIStackView *s = [[UIStackView alloc] initWithArrangedSubviews:[@[ title, text ] arrayByAddingObjectsFromArray:buttons]];
     s.axis = UILayoutConstraintAxisVertical, s.spacing = 16, s.translatesAutoresizingMaskIntoConstraints = NO;
     [crash addSubview:s];
     [self.view addSubview:crash];
     UILayoutGuide *g = crash.safeAreaLayoutGuide;
     [NSLayoutConstraint activateConstraints:@[ [s.centerYAnchor constraintEqualToAnchor:g.centerYAnchor], [s.leadingAnchor constraintEqualToAnchor:g.leadingAnchor constant:24], [s.trailingAnchor constraintEqualToAnchor:g.trailingAnchor constant:-24] ]];
 }
+- (void)copyNow { copy_from(self, report(now, false)); }
 - (void)copyBefore { copy_from(self, report(before, false)); }
 - (void)shareBefore:(UIView *)b { share_from(self, b, report(before, true)); }
 - (void)startAgain { [crash removeFromSuperview]; crash = nil; [self start]; }
@@ -391,15 +357,15 @@ static void share_from(UIViewController *c, UIView *at, NSString *text) {
             [NSUserDefaults.standardUserDefaults setBool:NO forKey:ERASE];
         }
         [m createDirectoryAtPath:root withIntermediateDirectories:YES attributes:nil error:nil];
-        char why[256] = "";
+        char why[700] = "";
         say([@"harbor: " stringByAppendingString:device()]);
-        if (!harbor_init(system.fileSystemRepresentation, root.fileSystemRepresentation, output, NULL, why, sizeof why)) { say([NSString stringWithFormat:@"harbor: cannot start: %s", why]); return; }
+        if (!harbor_init(system.fileSystemRepresentation, root.fileSystemRepresentation, output, NULL, why, sizeof why)) { [self cannot:@"start" why:why]; return; }
         film_ready(say), radio_ready(say);
         const char *echo[] = { "/system/bin/toybox", "uname", "-a", NULL };
         int p = harbor_start(echo[0], echo, why, sizeof why);
         say([NSString stringWithFormat:@"harbor: the first program ended with %d %s", p < 0 ? p : harbor_wait(p, 20000), why]);
         p = harbor_boot(why, sizeof why);
-        if (p < 0) { say([NSString stringWithFormat:@"harbor: cannot boot: %s", why]); return; }
+        if (p < 0) { [self cannot:@"boot" why:why]; return; }
         harbor_settle(NSTimeZone.localTimeZone.name.UTF8String, why, sizeof why);
         say([NSString stringWithFormat:@"harbor: OpenHarmony ended with %d", harbor_wait(p, 0)]);
     }];
@@ -408,7 +374,7 @@ static void share_from(UIViewController *c, UIView *at, NSString *text) {
 }
 - (void)frame {
     [screen look];
-    if (!splash || !screen.alive) return;
+    if (!splash || !splash.over || !screen.alive) return;
     UIView *over = splash; splash = nil;
     [UIView animateWithDuration:0.5 animations:^{ over.alpha = self->gear.alpha = 0; } completion:^(BOOL done) { [over removeFromSuperview]; self->gear.hidden = YES; }];
 }

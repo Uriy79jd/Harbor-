@@ -49,7 +49,7 @@ bool harbor_init(const char *system, const char *root, harbor_output o, void *us
     if (!k_port_init()) { snprintf(why, room, "This device keeps thread data in an unknown way."); return false; }
     if (!k_files_init(system, root)) { snprintf(why, room, "The system's files are not complete."); return false; }
     if (!k_port_packs(system)) { snprintf(why, room, "The system's programs could not be opened."); return false; }
-    return true;
+    return k_files_whole(why, room);
 }
 
 static char *environment[] = { "PATH=/usr/local/bin:/bin:/usr/bin", "HOME=/", "TERM=linux",

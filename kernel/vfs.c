@@ -1014,6 +1014,30 @@ bool k_files_init(const char *system, const char *root) {
     return find("/system/bin/init") != NULL;
 }
 
+/* Whether everything arrived whole: a copy of the app that was cut short has holes, which read as zeroes, and its programs would crash without a
+ * word of why. Every program begins with the same four bytes; there are 3,300 of them all over the packs. */
+bool k_files_whole(char *why, size_t room) {
+    int all[64] = { 0 }, bad[64] = { 0 }, holes = 0; uint64_t end = 0; size_t at = 0; const char *first = NULL;
+    for (size_t i = 0; i < LEN(table); i++) for (const node *x = table[i]; x; x = x->next) {
+        const k_program *g = x->prog;
+        if (!g) continue;
+        end = MAX(end, g->data_at + g->data_size);
+        if (!g->data_size) continue;                    /* ready-made code, which is no program */
+        uint32_t head = 0;
+        k_port_read_code(g->pack, g->code_at, &head, 4);
+        all[g->pack & 63]++;
+        if (head != 0x464C457F) { bad[g->pack & 63]++, holes++; if (!first) first = g->path; }
+    }
+    struct stat s;
+    bool data = !fstat(k_data_file, &s) && (uint64_t)s.st_size >= end;
+    if (!holes && data) return true;
+    at += (size_t)snprintf(why, room, "This copy of Harbor is damaged: parts of it are missing on this device. Please delete it, make sure there are at least 6 GB free, and install it again. (");
+    if (!data) at += (size_t)snprintf(why + at, room - at, "data.bin is too short; ");
+    for (int i = 0; i < 64 && at < room; i++) if (bad[i]) at += (size_t)snprintf(why + at, room - at, "pack%d: %d of %d programs empty; ", i, bad[i], all[i]);
+    if (at < room) snprintf(why + at, room - at, "first: %s)", first ? first : "none");
+    return false;
+}
+
 int64_t k_real_name(uint64_t path, char real[NAME]) {
     k_place p;
     int64_t r = at_place(-100, path, 0, true, &p);

@@ -332,6 +332,7 @@ void k_port_set_tls(uint64_t v);
 uint64_t k_port_tls(void);
 void k_port_kick(k_thread *t);              /* interrupts whatever its host thread is doing */
 void k_port_full(k_thread *t);              /* leave with every register from t->r */
+bool k_files_whole(char *why, size_t room);
 bool k_port_packs(const char *dir);
 uint64_t k_port_top(void);
 extern const bool k_port_new_code;         /* may programs make machine code while they run? not on iOS; the test machine is faster with it */
