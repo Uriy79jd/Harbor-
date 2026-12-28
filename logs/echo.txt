@@ -1,0 +1,4 @@
+[ 177.631] kernel: memory rules: 0 0 0(57) 0 0 0 0 0 0 0 0 0
+[ 177.633] kernel: toybox[1] runs /system/bin/toybox
+it works
+[ 177.651] kernel: toybox[1] ended, status 0
