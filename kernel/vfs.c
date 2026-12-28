@@ -943,7 +943,7 @@ bool k_files_init(const char *system, const char *root) {
         }
     }
     fclose(f);
-    static const char *const folders[] = { "/chip_ckm", "/chip_prod", "/config", "/data", "/dev", "/eng_chipset", "/eng_system", "/mnt", "/module_update", "/opt", "/proc", "/run", "/storage", "/sys", "/sys_prod", "/tmp", "/updater", "/usr", "/var" };
+    static const char *const folders[] = { "/chip_ckm", "/chip_prod", "/config", "/data", "/dev", "/dev/block", "/dev/dri", "/dev/input", "/eng_chipset", "/eng_system", "/mnt", "/module_update", "/opt", "/proc", "/run", "/storage", "/sys", "/sys_prod", "/tmp", "/updater", "/usr", "/var" };
     static const char *const links[][2] = { { "/bin", "/system/bin" }, { "/chipset", "/vendor" }, { "/etc", "/system/etc" }, { "/init", "/system/bin/init" }, { "/lib", "/system/lib" }, { "/lib64", "/system/lib64" } };
     for (size_t i = 0; i < LEN(folders); i++) put(folders[i], 'D');
     for (size_t i = 0; i < LEN(links); i++) put(links[i][0], 'L')->link = strdup(links[i][1]);

@@ -9,6 +9,20 @@
 
 static void out(void *user, int fd, const char *s, size_t n) { if (write(fd == 3 ? 2 : 1, s, n)) { } }
 
+/* What was on the screen last, as a PPM picture. */
+static void save_picture(const char *path) {
+    harbor_frame f;
+    if (!harbor_frame_get(&f, 0)) { printf("==== nothing on the screen\n"); return; }
+    FILE *o = fopen(path, "wb");
+    printf("==== screen: picture %llu, %dx%d\n", (unsigned long long)f.number, f.width, f.height);
+    if (o && f.pixels) {
+        fprintf(o, "P6 %d %d 255\n", f.width, f.height);
+        for (int y = 0; y < f.height; y++) for (int x = 0; x < f.width; x++) { const unsigned char *p = (const unsigned char *)f.pixels + y * f.stride + x * 4; putc(p[f.swapped ? 0 : 2], o), putc(p[1], o), putc(p[f.swapped ? 2 : 0], o); }
+    }
+    if (o) fclose(o);
+    harbor_frame_put(&f);
+}
+
 int main(int argc, char **argv) {
     char why[256] = ""; int seconds = 0, i = 3;
     if (argc > 5 && !strcmp(argv[3], "-t")) seconds = atoi(argv[4]), i = 5;
@@ -18,8 +32,9 @@ int main(int argc, char **argv) {
     static char text[1 << 20];
     if (!strcmp(argv[i], "boot")) {
         if (harbor_boot(why, sizeof why) < 0) { fprintf(stderr, "%s\n", why); return 1; }
-        code = harbor_wait(1, seconds * 1000);
+        for (int ms = 0; (code = harbor_wait(1, -1)) == 124 && ms < seconds * 1000; ms += 100) usleep(100000);
         harbor_list(text, sizeof text);
+        if (getenv("HARBOR_PICTURE")) save_picture(getenv("HARBOR_PICTURE"));
         printf("==== running: %d\n%s", harbor_running(), text);
     } else {
         int pid = harbor_start(argv[i], (const char *const *)argv + i, why, sizeof why);

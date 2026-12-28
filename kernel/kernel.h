@@ -276,8 +276,10 @@ void k_binder_thread_gone(k_thread *t);
 int64_t k_futex(uint64_t at, uint64_t op, uint64_t val, uint64_t arg, uint64_t at2, uint64_t val3);     /* futex.c */
 void k_futex_wake(uint64_t at, int n);
 int64_t k_gpu(uint64_t n, const uint64_t *a);
-int64_t k_input_open(int which, k_file **out);
-int64_t k_drm_open(k_file **out);
+int64_t k_input_open(int which, k_file **out);                           /* input.c */
+void k_input_size(int width, int height);
+int64_t k_drm_open(k_file **out);                                        /* display.c */
+void k_fence_open(k_file **out);                                         /* a finished fence */
 
 /* ---- saying things ---- */
 void k_say(const char *fmt, ...) __attribute__((format(printf, 1, 2)));

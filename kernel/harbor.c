@@ -70,13 +70,14 @@ int harbor_boot(char *why, size_t room) {
 }
 
 int harbor_wait(int pid, int ms) {
-    int status = -1; uint64_t end = ms ? k_now() + (uint64_t)ms * 1000000 : 0;
+    int status = -1; uint64_t end = ms > 0 ? k_now() + (uint64_t)ms * 1000000 : 0;
     for (;;) {
         k_lock_host(&k_tasks);
         k_process *p = k_process_find(pid);
         if (!p) status = 0; else if (p->zombie) status = p->status;
         k_unlock_host(&k_tasks);
         if (status >= 0) return status & 127 ? 128 + (status & 127) : status >> 8;
+        if (ms < 0) return 124;
         if (end && k_now() > end) { k_kill(pid, 0, 9, 0, 0); return 124; }
         struct timespec s = { 0, 2000000 }; nanosleep(&s, NULL);
     }

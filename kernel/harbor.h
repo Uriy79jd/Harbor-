@@ -15,7 +15,7 @@ bool harbor_init(const char *system, const char *root, harbor_output out, void *
 
 /* Start a program by its OpenHarmony name; argv ends with NULL. Its number, or -1. */
 int harbor_start(const char *path, const char *const *argv, char *why, size_t room);
-/* Its exit code, or 128 + the signal that ended it; 124 if it took longer than this and was ended. 0: no limit. */
+/* Its exit code, or 128 + the signal that ended it; 124 if it took longer than this and was ended. 0: no limit; below 0: only look. */
 int harbor_wait(int pid, int milliseconds);
 
 /* OpenHarmony itself: process 1. */
@@ -27,7 +27,13 @@ void harbor_missing(char *text, size_t room);        /* what programs asked for 
 
 /* The phone. */
 void harbor_screen(int width, int height, int refresh);     /* in pixels, before booting */
+/* What the system shows now, if it is not the picture `last`. Give it back when it is drawn. */
+typedef struct { uint64_t number; int width, height, stride; bool swapped; const void *pixels; void *held; } harbor_frame;      /* 4 bytes each: blue, green, red, unused; swapped: red first */
+bool harbor_frame_get(harbor_frame *f, uint64_t last);
+void harbor_frame_put(harbor_frame *f);
+int harbor_brightness(void);                /* 0 to 255, as the system wants it */
 void harbor_touch(int finger, int phase, int x, int y);     /* 0 down, 1 moved, 2 up */
+void harbor_button(int code, bool pressed);                 /* 114 volume down, 115 volume up, 116 power */
 #ifdef __cplusplus
 }
 #endif

@@ -39,6 +39,7 @@ int64_t k_shm_ioctl(k_file *f, uint64_t cmd, uint64_t arg) {
     case 0x7704: return (int64_t)f->size;
     case 0x7705: *k_shm_prot(f) = (uint32_t)arg; return 0;
     case 0x7706: return *k_shm_prot(f);
+    case 0x6200: case 0x6201: return 0;     /* a buffer's: begin and end of looking at it, and its name */
     case 0x7707: case 0x7708: case 0x7709: case 0x770A: return 0;
     }
     return -L_ENOTTY;
@@ -49,10 +50,10 @@ static int64_t quiet_ioctl(k_file *f, uint64_t cmd, uint64_t arg) { k_missing(f-
 static int quiet_poll(k_file *f, k_poll *w) { return 0; }
 static const k_ops quiet_ops = { .name = "device", .read = null_read, .write = null_write, .ioctl = quiet_ioctl, .poll = quiet_poll, .stat = char_stat };
 
-typedef enum { NUL, ZERO, RANDOM, KMSG, TTY, ASHMEM, TOKEN, BINDER, HWBINDER, VNDBINDER, QUIET } device;
+typedef enum { NUL, ZERO, RANDOM, KMSG, TTY, ASHMEM, TOKEN, BINDER, HWBINDER, VNDBINDER, CARD, INPUT0, INPUT1, QUIET } device;
 static const struct { const char *path; device d; } devices[] = {
     { "/dev/null", NUL }, { "/dev/zero", ZERO }, { "/dev/full", ZERO }, { "/dev/random", RANDOM }, { "/dev/urandom", RANDOM }, { "/dev/hwrng", RANDOM }, { "/dev/kmsg", KMSG }, { "/dev/tty", TTY }, { "/dev/console", TTY },
-    { "/dev/ashmem", ASHMEM }, { "/dev/access_token_id", TOKEN }, { "/dev/binder", BINDER }, { "/dev/hwbinder", HWBINDER }, { "/dev/vndbinder", VNDBINDER }, { "/dev/cpu_dma_latency", QUIET }, { "/dev/watchdog", QUIET }, { "/dev/block/vdd", QUIET },
+    { "/dev/ashmem", ASHMEM }, { "/dev/access_token_id", TOKEN }, { "/dev/binder", BINDER }, { "/dev/hwbinder", HWBINDER }, { "/dev/vndbinder", VNDBINDER }, { "/dev/cpu_dma_latency", QUIET }, { "/dev/dri/card0", CARD }, { "/dev/input/event0", INPUT0 }, { "/dev/input/event1", INPUT1 }, { "/dev/watchdog", QUIET }, { "/dev/block/vdd", QUIET },
 };
 bool k_dev_known(const char *path) { for (size_t i = 0; i < LEN(devices); i++) if (!strcmp(devices[i].path, path)) return true; return false; }
 void k_dev_list(const char *dir, void (*add)(void *, char, const char *), void *arg) {
@@ -74,6 +75,8 @@ int64_t k_dev_open(const char *path, uint32_t flags, k_file **out) {
     case ASHMEM: *out = k_shm_new("dev/ashmem", 0); break;
     case TOKEN: *out = k_file_new(&k_token_ops, NULL, flags); break;
     case BINDER: case HWBINDER: case VNDBINDER: { int64_t r = k_binder_open((int)(d - BINDER), out); if (r >= 0) (*out)->flags = flags & ~(uint32_t)O_L_CLOEXEC; return r; }
+    case CARD: { int64_t r = k_drm_open(out); if (r >= 0) (*out)->flags = flags & ~(uint32_t)O_L_CLOEXEC; return r; }
+    case INPUT0: case INPUT1: { int64_t r = k_input_open((int)(d - INPUT0), out); if (r >= 0) (*out)->flags = flags & ~(uint32_t)O_L_CLOEXEC; return r; }
     default: *out = k_file_new(&quiet_ops, NULL, flags);
     }
     return 0;

@@ -10,7 +10,12 @@
 #endif
 
 /* What stays the same, or is only remembered. Folders follow from the names. */
+#define INPUT "/sys/devices/virtual/input/input"
 static struct { const char *path, *text; char *now; } fixed[] = {
+    { INPUT "0/uevent", "PRODUCT=6/4842/1/1\nNAME=\"Harbor touch screen\"\nPHYS=\"harbor/input0\"\nPROP=2\nEV=b\nKEY=400 0 0 0 0 0\nABS=260800000000003\n" }, { INPUT "0/name", "Harbor touch screen\n" },
+    { INPUT "0/event0/uevent", "MAJOR=13\nMINOR=64\nDEVNAME=input/event0\n" }, { INPUT "0/event0/dev", "13:64\n" },
+    { INPUT "1/uevent", "PRODUCT=6/4842/2/1\nNAME=\"Harbor buttons\"\nPHYS=\"harbor/input1\"\nPROP=0\nEV=3\nKEY=1c000000000000 0\n" }, { INPUT "1/name", "Harbor buttons\n" },
+    { INPUT "1/event1/uevent", "MAJOR=13\nMINOR=65\nDEVNAME=input/event1\n" }, { INPUT "1/event1/dev", "13:65\n" },
     { "/proc/version", "Linux version 6.6.101 (harbor) #1 SMP PREEMPT\n" },
     { "/proc/cmdline", "loglevel=4 init=init ohos.boot.hardware=emulator ohos.boot.timeout_ratio=1 ohos.boot.appfreeze_ratio=1\n" },
     { "/proc/filesystems", "nodev\tsysfs\nnodev\ttmpfs\nnodev\tproc\n\text4\n" },
@@ -98,6 +103,14 @@ static void fd_name(k_file *f, char *out, size_t n) {
     else snprintf(out, n, "%s", f->ops->name);
 }
 
+/* Links below /sys: a device by its number, and by its kind. */
+static const char *const sys_links[][2] = {
+    { "/sys/dev/char/13:64", "../../devices/virtual/input/input0/event0" }, { "/sys/dev/char/13:65", "../../devices/virtual/input/input1/event1" },
+    { "/sys/class/input/event0", "../../devices/virtual/input/input0/event0" }, { "/sys/class/input/event1", "../../devices/virtual/input/input1/event1" },
+    { "/sys/class/input/input0", "../../devices/virtual/input/input0" }, { "/sys/class/input/input1", "../../devices/virtual/input/input1" },
+    { INPUT "0/subsystem", "../../../../class/input" }, { INPUT "1/subsystem", "../../../../class/input" }, { INPUT "0/event0/subsystem", "../../../../../class/input" }, { INPUT "1/event1/subsystem", "../../../../../class/input" },
+};
+
 int k_proc_kind(const char *path, char *link, size_t cap) {
     char b[64];
     if (is(path, "/proc") || is(path, "/sys")) return 'd';
@@ -108,6 +121,7 @@ int k_proc_kind(const char *path, char *link, size_t cap) {
     if (cpu_text(path, b)) return 'f';
     if (cpu_dir(path)) return 'd';
     size_t l = strlen(path);
+    for (size_t i = 0; i < LEN(sys_links); i++) if (!strncmp(sys_links[i][0], path, l)) { if (!sys_links[i][0][l]) { snprintf(link, cap, "%s", sys_links[i][1]); return 'l'; } if (sys_links[i][0][l] == '/') return 'd'; }
     for (int i = 0; i < N_FIXED; i++) if (!strncmp(fixed[i].path, path, l)) { if (!fixed[i].path[l]) return 'f'; if (fixed[i].path[l] == '/') return 'd'; }
     if (path[1] != 'p') return 0;
     int kind = 0; const char *r; k_thread *t;
@@ -145,6 +159,13 @@ int k_proc_list(const char *path, void (*add)(void *, char, const char *), void 
         size_t n = strcspn(f + l + 1, "/"); char name[256];
         snprintf(name, sizeof name, "%.*s", (int)n, f + l + 1);
         add(arg, f[l + 1 + n] ? 'd' : 'f', name);
+    }
+    for (size_t i = 0; i < LEN(sys_links); i++) {
+        const char *f = sys_links[i][0];
+        if (strncmp(f, path, l) || f[l] != '/') continue;
+        size_t n = strcspn(f + l + 1, "/"); char name[64];
+        snprintf(name, sizeof name, "%.*s", (int)n, f + l + 1);
+        add(arg, f[l + 1 + n] ? 'd' : 'l', name);
     }
     if (is(path, "/sys")) add(arg, 'd', "devices");
     if (is(path, "/sys/devices")) add(arg, 'd', "system");
