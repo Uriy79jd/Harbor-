@@ -20,6 +20,9 @@ jobs:
         with:
           path: packs
           key: ${{ matrix.kind }}-${{ hashFiles('convert/**', 'system/**', 'addons/**', 'gpu/**') }}
+      - uses: actions/cache@v4               # system/sign.py needs OpenHarmony's SDK
+        if: steps.packs.outputs.cache-hit != 'true'
+        with: { path: ~/.cache/harbor-sdk, key: ohos-sdk-7.0 }
       - name: Fetch and convert the system
         if: steps.packs.outputs.cache-hit != 'true'
         run: |
