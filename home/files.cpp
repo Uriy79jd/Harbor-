@@ -490,7 +490,8 @@ void gallery_draw()
     }
     page_end(p);
     page_top(p, "Gallery", false);
-    static bool asked;
-    if (!asked && photo_state == 2) { asked = true; set_device("photos", "look"); }
+    static double asked_at = -99;
+    if (photo_state == 2 && clock_now - asked_at > 20) set_device("photos", "look");       /* are there new ones? */
+    asked_at = clock_now;
     if (viewing >= 0) draw_viewer();
 }

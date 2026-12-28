@@ -833,7 +833,8 @@ static void draw_panel()
     State was = now;
     float p = clamp01(panel.value);
     keep_moving = true;
-    backdrop(lerp(3, 30, p), hex(0x0b0f17, .34f * p), smooth(p, 0, .22f));
+    float bright = mode == in_app && !dark_apps && !page_dark ? 1 : 0;       /* over a white page it has to be darker */
+    backdrop(lerp(3, 30, p), hex(0x0b0f17, (.34f + .24f * bright) * p), smooth(p, 0, .22f));
     behind({ 0, 0, W, H });                             /* its pieces stand in that blur */
     now.live = panel.target > .5f;
     hot(100, { 0, 0, W, H });                           /* a touch beside the pieces closes it */
@@ -881,8 +882,8 @@ static void draw_panel()
         Lens g;
         g.radius = round;
         g.tint = smoke;
-        g.glow = .35f * clamp01(m);
-        g.shadow = .8f;
+        g.glow = .20f * clamp01(m);
+        g.shadow = .45f;
         lens(in, g);
         Rect clip = now.clip;
         float clip_radius = now.clip_radius;
@@ -1214,7 +1215,7 @@ static void demo()
         if (at(9, 17.2f)) go_home();
         return;
     }
-    if (!strncmp(what, "panel", 5)) { if (at(2, 6)) { if (what[5]) open_app(app_settings); } if (at(3, 7)) panel.aim(1, .46f, .68f); return; }
+    if (!strncmp(what, "panel", 5)) { if (at(2, 6)) { if (what[5]) open_app(atoi(what + 5) % apps); } if (at(3, 7)) panel.aim(1, .46f, .68f); return; }
     if (!strncmp(what, "web ", 4)) { if (at(2, 6.2f)) open_app(app_browser); if (at(3, 7)) browser_open(what + 4); return; }
     if (!strncmp(what, "run ", 4)) { if (at(2, 6.2f)) open_app(app_terminal); if (at(3, 7)) terminal_run(what + 4); return; }
     if (at(2, 6.2f)) {

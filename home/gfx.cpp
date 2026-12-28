@@ -430,27 +430,16 @@ void lens(Rect r0, const Lens &g)
 
 void backdrop(float blur, Color tint, float opacity)
 {
-    /* What is there, made small through the picture's own smaller copies, then blurred sideways and upright, three times over. */
+    /* What is there, made small, then blurred sideways and upright, three times over. */
     behind({ 0, 0, W, H });
     float o = opacity * now.alpha;
     if (o < .004f) return;
     glDisable(GL_BLEND);
     glViewport(0, 0, small_w, small_h);
     glBindVertexArray(nothing);
-    glUseProgram(images.id);                            /* first copy: the picture as it is, small */
-    glUniform1i(images.letters, 0);
-    glUniform2f(images.size, W, H);
-    glUniform4f(images.frame, -50, -50, W + 100, H + 100);
-    glUniform1f(images.frame_r, 0);
-    glUniform1f(images.scale, 1);
-    glUniform4f(images.pane, 0, 0, W, H);
-    float u = W * picture_scale / 1024, v = H * picture_scale / 1024;
-    glUniform4f(images.part, 0, v, u, -v);
-    glUniform4f(images.shape, 0, 0, 0, 1);
-    glUniform4f(images.rect, 0, 0, W, H);
-    glBindFramebuffer(GL_FRAMEBUFFER, small_frame[0]);
-    glBindTexture(GL_TEXTURE_2D, picture);
-    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, picture_frame);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, small_frame[0]);
+    glBlitFramebuffer(0, 0, (GLint)(W * picture_scale), (GLint)(H * picture_scale), 0, 0, small_w, small_h, GL_COLOR_BUFFER_BIT, GL_LINEAR);
     glUseProgram(blurs.id);
     glUniform1i(blurs.letters, 0);
     glUniform2f(blurs.size, W, H);

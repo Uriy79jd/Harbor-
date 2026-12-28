@@ -138,6 +138,8 @@ final class Phone {
         how.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
         how.fetchLimit = 400
         let all = PHAsset.fetchAssets(with: .image, options: how), album = Self.album
+        // Nothing new since the last time: they are all there already.
+        if let had = assets, had.count == all.count, had.firstObject?.localIdentifier == all.firstObject?.localIdentifier { readsPhotos = false; return }
         assets = all
         DispatchQueue.global(qos: .userInitiated).async {
             try? FileManager.default.removeItem(at: album)
