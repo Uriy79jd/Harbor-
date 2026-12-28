@@ -14,6 +14,7 @@
 <key>LSRequiresIPhoneOS</key><true/>
 <key>NSBluetoothAlwaysUsageDescription</key><string>OpenHarmony looks for Bluetooth devices nearby and talks to them.</string>
 <key>NSCameraUsageDescription</key><string>OpenHarmony's camera app shows what the camera sees.</string>
+<key>NSMicrophoneUsageDescription</key><string>Programs of OpenHarmony that record sound hear what the microphone hears.</string>
 <key>UIDeviceFamily</key><array><integer>1</integer></array>
 <key>UIRequiredDeviceCapabilities</key><array><string>arm64</string></array>
 <key>UILaunchScreen</key><dict/>

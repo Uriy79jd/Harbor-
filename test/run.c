@@ -51,6 +51,28 @@ static void camera_switch(int which, int w, int h, int fps) {
     if (!film[which].runs) { pthread_t t; film[which].runs = true; pthread_create(&t, NULL, film_it, (void *)(size_t)which); pthread_detach(t); }
 }
 
+/* A loudspeaker that writes down what it plays, in the file HARBOR_SOUND, and a microphone that hears a tone of 440 Hz. */
+static volatile int rates[2], voices[2];
+static void *sound_it(void *arg) {
+    int slow = getenv("HARBOR_SLOW") ? atoi(getenv("HARBOR_SLOW")) : 1; FILE *f = fopen(getenv("HARBOR_SOUND"), "wb"); double at = 0;
+    int16_t b[2 * 960];
+    for (;; usleep((useconds_t)(10000 * slow))) for (int way = 0; way < 2; way++) {
+        int rate = rates[way], c = voices[way], n = rate / 100;
+        if (!rate) continue;
+        if (!way) { harbor_sound_take(b, n, c); fwrite(b, (size_t)(2 * c), (size_t)n, f); fflush(f); continue; }
+        for (int i = 0; i < n; i++, at += 440.0 / rate) for (int k = 0; k < c; k++) b[i * c + k] = (int16_t)((at - (int)at < 0.5 ? 1 : -1) * 8000);
+        harbor_sound_give(b, n, c);
+    }
+    return NULL;
+}
+static void sound_switch(int record, int rate, int c) {
+    static bool runs;
+    printf("==== sound: %s %d Hz, %d channels\n", record ? "record" : "play", rate, c);
+    voices[record] = c, rates[record] = rate;
+    if (!runs) { pthread_t t; runs = true; pthread_create(&t, NULL, sound_it, NULL); pthread_detach(t); }
+}
+static void vibrate(int ms, int strength, int sharpness) { printf("==== vibrate %d ms, strength %d, sharpness %d\n", ms, strength, sharpness); }
+
 /* A Bluetooth device that measures a heart; it answers at once. */
 static const uint8_t heart[6] = { 0x11, 0x22, 0x33, 0x44, 0x55, 0xC6 };
 static volatile bool looks, tells;
@@ -100,6 +122,7 @@ int main(int argc, char **argv) {
     if (argc > 5 && !strcmp(argv[3], "-t")) seconds = atoi(argv[4]), i = 5;
     if (argc <= i) { fprintf(stderr, "run SYSTEM ROOT [-t seconds] PROGRAM [ARGUMENTS] | boot\n"); return 2; }
     if (!harbor_init(argv[1], argv[2], out, NULL, why, sizeof why)) { fprintf(stderr, "%s\n", why); return 1; }
+    if (getenv("HARBOR_SOUND")) harbor_sound(sound_switch), harbor_vibrator(vibrate);
     int code;
     static char text[1 << 20];
     if (!strcmp(argv[i], "boot")) {

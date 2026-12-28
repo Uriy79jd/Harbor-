@@ -50,12 +50,12 @@ static int64_t quiet_ioctl(k_file *f, uint64_t cmd, uint64_t arg) { k_missing(f-
 static int quiet_poll(k_file *f, k_poll *w) { return 0; }
 static const k_ops quiet_ops = { .name = "device", .read = null_read, .write = null_write, .ioctl = quiet_ioctl, .poll = quiet_poll, .stat = char_stat };
 
-typedef enum { NUL, ZERO, RANDOM, KMSG, TTY, ASHMEM, TOKEN, BINDER, HWBINDER, VNDBINDER, CARD, RENDER, INPUT0, INPUT1, CAMERA0, CAMERA1, BLUETOOTH, QUIET } device;
+typedef enum { NUL, ZERO, RANDOM, KMSG, TTY, ASHMEM, TOKEN, BINDER, HWBINDER, VNDBINDER, CARD, RENDER, INPUT0, INPUT1, CAMERA0, CAMERA1, BLUETOOTH, SOUND, SPEAKER, MICROPHONE, VIBRATOR, QUIET } device;
 static const struct { const char *path; device d; } devices[] = {
     { "/dev/null", NUL }, { "/dev/zero", ZERO }, { "/dev/full", ZERO }, { "/dev/random", RANDOM }, { "/dev/urandom", RANDOM }, { "/dev/hwrng", RANDOM }, { "/dev/kmsg", KMSG }, { "/dev/tty", TTY }, { "/dev/console", TTY },
-    { "/dev/ashmem", ASHMEM }, { "/dev/access_token_id", TOKEN }, { "/dev/binder", BINDER }, { "/dev/hwbinder", HWBINDER }, { "/dev/vndbinder", VNDBINDER }, { "/dev/cpu_dma_latency", QUIET }, { "/dev/dri/card0", CARD }, { "/dev/dri/renderD128", RENDER }, { "/dev/input/event0", INPUT0 }, { "/dev/input/event1", INPUT1 }, { "/dev/video0", CAMERA0 }, { "/dev/video1", CAMERA1 }, { "/dev/harbor-bluetooth", BLUETOOTH }, { "/dev/watchdog", QUIET }, { "/dev/block/vdd", QUIET },
+    { "/dev/ashmem", ASHMEM }, { "/dev/access_token_id", TOKEN }, { "/dev/binder", BINDER }, { "/dev/hwbinder", HWBINDER }, { "/dev/vndbinder", VNDBINDER }, { "/dev/cpu_dma_latency", QUIET }, { "/dev/dri/card0", CARD }, { "/dev/dri/renderD128", RENDER }, { "/dev/input/event0", INPUT0 }, { "/dev/input/event1", INPUT1 }, { "/dev/video0", CAMERA0 }, { "/dev/video1", CAMERA1 }, { "/dev/harbor-bluetooth", BLUETOOTH }, { "/dev/snd/controlC0", SOUND }, { "/dev/snd/pcmC0D0p", SPEAKER }, { "/dev/snd/pcmC0D0c", MICROPHONE }, { "/dev/hdf_misc_vibrator", VIBRATOR }, { "/dev/watchdog", QUIET }, { "/dev/block/vdd", QUIET },
 };
-static bool there(size_t i) { device d = devices[i].d; return d == CAMERA0 || d == CAMERA1 ? k_camera_there() : d != BLUETOOTH || k_bluetooth_there(); }
+static bool there(size_t i) { device d = devices[i].d; return d == CAMERA0 || d == CAMERA1 ? k_camera_there() : d >= SOUND && d <= MICROPHONE ? k_sound_there() : d == VIBRATOR ? k_vibrator_there() : d != BLUETOOTH || k_bluetooth_there(); }
 bool k_dev_known(const char *path) { for (size_t i = 0; i < LEN(devices); i++) if (!strcmp(devices[i].path, path)) return there(i); return false; }
 void k_dev_list(const char *dir, void (*add)(void *, char, const char *), void *arg) {
     size_t l = strlen(dir);
@@ -80,6 +80,8 @@ int64_t k_dev_open(const char *path, uint32_t flags, k_file **out) {
     case INPUT0: case INPUT1: { int64_t r = k_input_open((int)(d - INPUT0), out); if (r >= 0) (*out)->flags = flags & ~(uint32_t)O_L_CLOEXEC; return r; }
     case CAMERA0: case CAMERA1: { int64_t r = k_camera_open((int)(d - CAMERA0), out); if (r >= 0) (*out)->flags = flags & ~(uint32_t)O_L_CLOEXEC; return r; }
     case BLUETOOTH: { int64_t r = k_bluetooth_open(out); if (r >= 0) (*out)->flags = flags & ~(uint32_t)O_L_CLOEXEC; return r; }
+    case SOUND: case SPEAKER: case MICROPHONE: { int64_t r = k_sound_open((int)(d - SOUND), out); if (r >= 0) (*out)->flags = flags & ~(uint32_t)O_L_CLOEXEC; return r; }
+    case VIBRATOR: { int64_t r = k_vibrator_open(out); if (r >= 0) (*out)->flags = flags & ~(uint32_t)O_L_CLOEXEC; return r; }
     default: *out = k_file_new(&quiet_ops, NULL, flags);
     }
     return 0;
