@@ -1,6 +1,6 @@
 // Harbor's calendar: the month, a day by the hour, and what comes. The glass over it is shared by all of Harbor's apps (common/Glass.ets).
 import { common } from '@kit.AbilityKit';
-import { GlassBar, GlassButton } from '../common/Glass';
+import { GlassButton, GlassChoices } from '../common/Glass';
 import { firstOf, longDay, monthName, monthOf, startOf, today, yearOf, HOUR } from '../model/Days';
 import { Item, onDay, store } from '../model/Store';
 import { Agenda, dayTitle } from '../parts/Agenda';
@@ -16,10 +16,11 @@ const BAR: number = 58;             // the glass at the bottom
 @Entry
 @Component
 struct Index {
-  @StorageProp('top') top: number = 44;
-  @StorageProp('bottom') bottom: number = 48;
+  @StorageProp('roomTop') top: number = 44;
+  @StorageProp('roomBottom') bottom: number = 48;
   @StorageProp('today') now: number = today();
   @StorageProp('eventsChanged') @Watch('load') changes: number = 0;
+  @State wide: number = 360;
   @State view: number = View.MONTH;
   @State @Watch('load') chosen: number = today();
   @State month: number = monthOf(today());
@@ -143,7 +144,7 @@ struct Index {
           .onChange((v: string) => {
             this.words = v;
           })
-        GlassButton({ symbol: $r('sys.symbol.xmark'), label: 'Stop searching', onTap: () => this.stopSearch() })
+        GlassButton({ w: 44, h: 44, corner: 22, symbol: $r('sys.symbol.xmark'), ink: $r('app.color.text'), hint: 'Stop searching', onPress: () => this.stopSearch() })
       } else {
         Column() {
           Text(this.view === View.NEXT ? 'Upcoming' : monthName(this.view === View.DAY ? monthOf(this.chosen) : this.month))
@@ -161,9 +162,9 @@ struct Index {
           }
         })
         if (this.view !== View.NEXT && (this.chosen !== this.now || this.month !== monthOf(this.now))) {
-          GlassButton({ text: 'Today', label: 'Go to today', onTap: () => this.goToday() })
+          GlassButton({ w: 76, h: 44, corner: 22, textSize: 15, ink: $r('app.color.text'), label: 'Today', hint: 'Go to today', onPress: () => this.goToday() })
         }
-        GlassButton({ symbol: $r('sys.symbol.magnifyingglass'), label: 'Search', onTap: () => {
+        GlassButton({ w: 44, h: 44, corner: 22, symbol: $r('sys.symbol.magnifyingglass'), ink: $r('app.color.text'), hint: 'Search', onPress: () => {
           this.searching = true;
         } })
       }
@@ -223,12 +224,15 @@ struct Index {
 
       if (!this.searching) {
         Row({ space: 10 }) {
-          GlassBar({ names: ['Month', 'Day', 'Upcoming'], chosen: this.view, onChoose: (n: number) => this.show(n) }).layoutWeight(1)
-          GlassButton({ symbol: $r('sys.symbol.plus'), label: 'New event', big: true, onTap: () => this.create() })
+          GlassChoices({ choices: ['Month', 'Day', 'Upcoming'], index: this.view, each: Math.floor((this.wide - 2 * 16 - 10 - BAR - 8) / 3), h: BAR, onPick: (n: number) => this.show(n) })
+          GlassButton({ w: BAR, h: BAR, corner: BAR / 2, textSize: 26, symbol: $r('sys.symbol.plus'), ink: $r('app.color.accent'), hint: 'New event', onPress: () => this.create() })
         }.width('100%').padding({ left: 16, right: 16 }).margin({ bottom: this.bottom + 8 })
       }
     }
     .width('100%').height('100%')
+    .onSizeChange((_: SizeOptions, now: SizeOptions) => {
+      this.wide = Number(now.width);
+    })
     .linearGradient({ angle: 160, colors: [[$r('app.color.back1'), 0], [$r('app.color.back2'), 0.55], [$r('app.color.back3'), 1]] })
     .bindSheet($$this.editing, this.Sheet(), {
       height: SheetSize.LARGE, dragBar: true, showClose: false, backgroundColor: $r('app.color.sheet'), preferType: SheetType.BOTTOM

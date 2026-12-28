@@ -17,7 +17,7 @@ function copy(i: Item): Item {
 export struct Editor {
   item: Item = store.fresh(Date.now());
   onDone: () => void = () => {};
-  @StorageProp('bottom') bottom: number = 48;
+  @StorageProp('roomBottom') bottom: number = 48;
   @State draft: Item = copy(this.item);
   @State picker: string = '';                         // which date or time is open
   @State wrong: string = '';

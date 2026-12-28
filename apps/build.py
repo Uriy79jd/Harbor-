@@ -47,6 +47,17 @@ def get_sdk():
         for z in $(find dl -name '*.zip'); do unzip -qo $z; done; rm -rf dl""", "-", SDK)
 
 
+def know_components():
+    """The compiler has two lists of ArkUI's components, and the one for modules (tsconfig.esm.json) was left behind: no SymbolGlyph, no words in
+    a ForEach. It gets the other one's."""
+    loader = f"{SDK}/ets/build-tools/ets-loader"
+    full, modules = (json.loads(re.sub(r",(\s*[\]}])", r"\1", open(f"{loader}/{n}.json").read())) for n in ("tsconfig", "tsconfig.esm"))
+    if modules["compilerOptions"].get("ets") != full["compilerOptions"]["ets"]:
+        modules["compilerOptions"]["ets"] = full["compilerOptions"]["ets"]
+        with open(f"{loader}/tsconfig.esm.json", "w") as f:
+            json.dump(modules, f, indent=2)
+
+
 def sign(hap, out, bundle, apl="normal", feature="hos_normal_app", acls=(), restricted=()):
     """Sign with OpenHarmony's public release key, which the stock system trusts."""
     lib = f"{SDK}/toolchains/lib"
@@ -136,6 +147,7 @@ if __name__ == "__main__":
     if len(sys.argv) < 2:
         raise SystemExit(__doc__)
     get_sdk()
+    know_components()
     os.makedirs(sys.argv[1], exist_ok=True)
     with open(f"{HERE}/list") as f:
         listed = [line.split()[0] for line in f if line.strip() and not line.startswith("#")]
