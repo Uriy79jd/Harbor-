@@ -15,11 +15,11 @@ final class Camera: NSObject, @unchecked Sendable {
     private var saved = 0, waiting = 0, began: Date?
     private var watch: [NSKeyValueObservation] = []
     private var unit: CGFloat = 1                       // what the lens's zoom of 1 is called: 0.5 with the ultra wide one
-    private var buttons: (any UIInteraction)?
-    weak var view: UIView?
+    @MainActor private var buttons: (any UIInteraction)?
+    @MainActor weak var view: UIView?
     private static let last = System.root.appendingPathComponent("data/harbor/camera.jpg")
 
-    func wrote(_ text: String) {
+    @MainActor func wrote(_ text: String) {
         let w = text.split(separator: " ").map(String.init)
         guard let first = w.first else { return }
         let a = w.count > 1 ? w[1] : "", number = CGFloat(Double(a) ?? 0)
@@ -38,7 +38,7 @@ final class Camera: NSObject, @unchecked Sendable {
         }
     }
 
-    private func open() {
+    @MainActor private func open() {
         switch AVCaptureDevice.authorizationStatus(for: .video) {
         case .authorized: queue.async { self.isOpen = true; self.arrange(); if self.input != nil { self.session.startRunning() }; self.tell() }
         case .notDetermined:
@@ -49,7 +49,7 @@ final class Camera: NSObject, @unchecked Sendable {
         shutterButtons(true)
     }
 
-    private func close() {
+    @MainActor private func close() {
         shutterButtons(false)
         queue.async {
             self.isOpen = false
@@ -61,7 +61,7 @@ final class Camera: NSObject, @unchecked Sendable {
     }
 
     /// The Camera Control and the volume buttons take the photo, as in Apple's camera.
-    private func shutterButtons(_ on: Bool) {
+    @MainActor private func shutterButtons(_ on: Bool) {
         guard #available(iOS 17.2, *), let view else { return }
         if on, buttons == nil {
             let i = AVCaptureEventInteraction { [weak self] event in if event.phase == .ended { self?.queue.async { self?.shoot() } } }
