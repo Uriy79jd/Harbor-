@@ -1,0 +1,6 @@
+# Harbor's own settings of the stock system. init reads this folder first, and what stands here is not replaced by later files.
+
+# Every app gets a program of its own from the start, rather than a copy of appspawn: a copy keeps its addresses, and here all share theirs.
+startup.appspawn.cold.boot = true
+startup.appspawn.dfx.root.preload = true
+persist.sys.prefork.enable = false
