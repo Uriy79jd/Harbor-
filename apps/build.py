@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Harbor's own OpenHarmony apps: build.py OUT APP...      makes OUT/APP.hap, compiled, packed and signed
+"""Harbor's own OpenHarmony apps: build.py OUT [APP...]    makes OUT/APP.hap, compiled, packed and signed; without APP all of apps/list
 
 An app is a folder here:
     app.json        what a module.json has, "app" and "module" together; what all apps share is added below. Two parts are ours:
@@ -56,6 +56,15 @@ def know_components():
         modules["compilerOptions"]["ets"] = full["compilerOptions"]["ets"]
         with open(f"{loader}/tsconfig.esm.json", "w") as f:
             json.dump(modules, f, indent=2)
+    # It also reads only @Component structs from other files. This has it read @ComponentV2 ones too, with its own function for them.
+    path, start = f"{loader}/lib/process_import.js", "const m={hasRecycle:!1};if(_typescript.default.isStructDeclaration(e)"
+    code = open(path).read()
+    if "/*V2*/" not in code:
+        if code.count(start) != 1:
+            raise SystemExit(f"{path} is not the one of the 7.0 SDK")
+        more = "/*V2*/if(_typescript.default.isStructDeclaration(e)&&isComponentV2(e)){const v=e.name.getText();parseComponentInImportNode(e,_.has(v)?_.get(v):n.has(v)?n.get(v):v,void 0,{hasRecycle:!1},void 0)}"
+        with open(path, "w") as f:
+            f.write(code.replace(start, more + start))
 
 
 def sign(hap, out, bundle, apl="normal", feature="hos_normal_app", acls=(), restricted=()):
@@ -144,10 +153,12 @@ def build(name, out):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) < 3:
+    if len(sys.argv) < 2:
         raise SystemExit(__doc__)
     get_sdk()
     know_components()
     os.makedirs(sys.argv[1], exist_ok=True)
-    for each in sys.argv[2:]:
+    with open(f"{HERE}/list") as f:
+        listed = [line.split()[0] for line in f if line.strip() and not line.startswith("#")]
+    for each in sys.argv[2:] or listed:
         build(each.strip("/").split("/")[-1], os.path.abspath(sys.argv[1]))

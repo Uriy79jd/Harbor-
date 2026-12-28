@@ -1,0 +1,16 @@
+{
+  "string": [
+    {
+      "name": "app_name",
+      "value": "Browser"
+    },
+    {
+      "name": "why_camera",
+      "value": "Websites that you allow can use the camera"
+    },
+    {
+      "name": "why_microphone",
+      "value": "Websites that you allow can use the microphone"
+    }
+  ]
+}

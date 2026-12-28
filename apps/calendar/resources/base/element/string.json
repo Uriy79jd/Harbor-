@@ -1,1 +1,12 @@
-{ "string": [{ "name": "app_name", "value": "Calendar" }] }
+{
+  "string": [
+    {
+      "name": "app_name",
+      "value": "Calendar"
+    },
+    {
+      "name": "why_calendar",
+      "value": "To show your events and keep the ones you add"
+    }
+  ]
+}
