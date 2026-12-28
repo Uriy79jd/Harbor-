@@ -11,6 +11,7 @@ float W, H, PX;
 bool moving_picture;
 State now;
 Light light;
+bool choice_effects = true;
 
 const Palette palettes[4] = {
     { { .100f, .180f, .370f }, { .400f, .480f, .680f }, { .985f, .700f, .540f }, { 1.f, .86f, .66f }, { .040f, .095f, .200f }, .085f, .050f, 1 },
@@ -53,6 +54,18 @@ static const char *const glass_fragment =
     "void main() { vec2 q = PART.xy + at * PART.z; vec4 c = pane((at - PANE.xy) * PART.z, PANE.zw * PART.z, SHAPE.x * PART.z, q, SHAPE.y, SHAPE.w, TINT, SHAPE.z, GLOW);\n"
     "  o = (c + vec4(vec3((hash(gl_FragCoord.xy) - .5) / 200.) * c.w, 0.)) * inside(at); }\n";
 /* Shapes and letters, many at a time. what: 0 box, 1 letter, 2 outline, 3 arc, 4 line, 5 glow. */
+static const char *const lens_fragment =
+    "uniform vec4 PANE, SHAPE, TINT, AREA; uniform float GLOW; uniform sampler2D BEHIND;\n"
+    "vec3 seen(vec2 p, float blur) { vec2 k = AREA.zw; vec2 q = clamp(p - AREA.xy, vec2(1.), AREA.zw - 1.); q.y = AREA.w - q.y; if (blur < .3) return textureLod(BEHIND, q / 1024. * SHAPE.w, 0.).rgb;\n"
+    "  float l = max(log2(blur * SHAPE.w * .55), 0.); vec3 c = textureLod(BEHIND, q / 1024. * SHAPE.w, l).rgb; float w = 1.;\n"
+    "  for (int i = 0; i < 10; i++) { float a = float(i) * 2.39996, r = blur * sqrt((float(i) + .5) / 10.); vec2 t = clamp(q + r * vec2(cos(a), sin(a)), vec2(1.), k - 1.); c += textureLod(BEHIND, t / 1024. * SHAPE.w, l).rgb; w += 1.; }\n"
+    "  return c / w; }\n"
+    "void main() { vec2 local = at - PANE.xy, b = PANE.zw; float r = SHAPE.x, d = box(local, b, r), under = shadow(local, b, r) * LOOK.z; if (d > 1.) { o = vec4(0., 0., 0., under * LOOK.w * (1. - smoothstep(22., 30., d))) * inside(at); return; }\n"
+    "  vec2 e = vec2(.75, 0.), n = vec2(box(local + e.xy, b, r) - box(local - e.xy, b, r), box(local + e.yx, b, r) - box(local - e.yx, b, r)); n = n / (length(n) + 1e-4);\n"
+    "  float small = min(b.x, b.y); vec2 g = lens(d, min(small * .92, 26.), min(small * .85, 30.)) * SHAPE.z; float blur = SHAPE.y * mix(.25, 1., clamp(-d / 16., 0., 1.));\n"
+    "  vec2 q = at - n * g.x - local * .05 * SHAPE.z, s = n * g.x * .08; vec3 c = vec3(seen(q - s, blur).x, seen(q, blur).y, seen(q + s, blur).z);\n"
+    "  c = mix(c, TINT.rgb, TINT.a); c = shining(c, d, n, at, vec2(SCREEN.x * .7, -60.), SHAPE.z, 1.); c += vec3(GLOW) * (.06 + .26 * exp(-dot(local / b, local / b) * 1.6));\n"
+    "  float a = 1. - smoothstep(-.5, .5, d); o = vec4(clamp(c, 0., 1.) * a * LOOK.w, mix(under, 1., a) * LOOK.w) * inside(at); }\n";
 static const char *const item_vertex =
     "layout(location=0) in vec4 rect; layout(location=1) in vec4 extra; layout(location=2) in vec4 c0; layout(location=3) in vec4 c1; layout(location=4) in vec4 clip; layout(location=5) in vec4 what;\n"
     "uniform vec2 SIZE; out vec2 at, uv; out vec4 color; flat out vec4 f_rect, f_extra, f_clip, f_what;\n"
@@ -76,9 +89,12 @@ static const char *const item_fragment =
 
 struct Program {
     GLuint id;
-    GLint screen, look, more, sun, deep, r, top, mid, low, rect, size, frame, frame_r, scale, part, hole, hole_r, pane, shape, tint, glow, letters;
+    GLint screen, look, more, sun, deep, r, top, mid, low, rect, size, frame, frame_r, scale, part, hole, hole_r, pane, shape, tint, glow, letters, area, behind;
 };
-static Program sky, pane, items;
+static Program sky, pane, items, through;
+static GLuint picture, picture_frame;       /* what is behind the glass */
+static Rect picture_area;
+static const float picture_scale = 1.5f;    /* its pixels per point */
 static GLuint nothing, many, buffer, atlas;
 static float full_w, full_h;                /* the screen in pixels */
 
@@ -105,7 +121,7 @@ static bool link(Program &p, const char *const *v, int nv, const char *const *f,
 #define FIND(field, name) p.field = glGetUniformLocation(p.id, name)
     FIND(screen, "SCREEN"); FIND(look, "LOOK"); FIND(more, "MORE"); FIND(sun, "SUN"); FIND(deep, "DEEP"); FIND(r, "R"); FIND(top, "TOP"); FIND(mid, "MID"); FIND(low, "LOW");
     FIND(rect, "RECT"); FIND(size, "SIZE"); FIND(frame, "FRAME"); FIND(frame_r, "FRAME_R"); FIND(scale, "SCALE"); FIND(part, "PART"); FIND(hole, "HOLE"); FIND(hole_r, "HOLE_R");
-    FIND(pane, "PANE"); FIND(shape, "SHAPE"); FIND(tint, "TINT"); FIND(glow, "GLOW"); FIND(letters, "LETTERS");
+    FIND(pane, "PANE"); FIND(shape, "SHAPE"); FIND(tint, "TINT"); FIND(glow, "GLOW"); FIND(letters, "LETTERS"); FIND(area, "AREA"); FIND(behind, "BEHIND");
     return true;
 }
 
@@ -184,8 +200,20 @@ bool gfx_open(int w, int h, float scale, const char *path)
 {
     full_w = (float)w; full_h = (float)h; PX = scale; W = full_w / scale; H = full_h / scale;
     const char *v[] = { head, quad_vertex }, *s[] = { head, uniforms, core, frame, scene_fragment }, *g[] = { head, uniforms, core, frame, glass_fragment };
+    const char *t[] = { head, uniforms, core, frame, lens_fragment };
     const char *iv[] = { head, item_vertex }, *i[] = { head, item_fragment };
-    if (!link(sky, v, 2, s, 5) || !link(pane, v, 2, g, 5) || !link(items, iv, 2, i, 2)) return false;
+    if (!link(sky, v, 2, s, 5) || !link(pane, v, 2, g, 5) || !link(items, iv, 2, i, 2) || !link(through, v, 2, t, 5)) return false;
+    glGenTextures(1, &picture);
+    glBindTexture(GL_TEXTURE_2D, picture);
+    glTexStorage2D(GL_TEXTURE_2D, 6, GL_RGBA8, 1024, 1024);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glGenFramebuffers(1, &picture_frame);
+    glBindFramebuffer(GL_FRAMEBUFFER, picture_frame);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, picture, 0);
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
     glGenVertexArrays(1, &nothing);
     glGenVertexArrays(1, &many);
     glGenBuffers(1, &buffer);
@@ -298,7 +326,46 @@ void glass(Rect r0, const Glass &g)
     glUniform4f(pane.shape, g.radius * now.s, g.frost, g.strength, o);
     glUniform4f(pane.tint, g.tint.r, g.tint.g, g.tint.b, g.tint.a);
     glUniform1f(pane.glow, g.glow);
-    glUniform4f(pane.rect, r.x - 1, r.y - 1, r.x + r.w + 1, r.y + r.h + 1);
+    glUniform4f(pane.rect, r.x - 32, r.y - 32, r.x + r.w + 32, r.y + r.h + 32);      /* with room for its shadow */
+    glBindVertexArray(nothing);
+    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+}
+
+void behind(Rect r0)
+{
+    flush();
+    Rect r = place(r0);
+    float x0 = fmaxf(0, floorf(r.x)), y0 = fmaxf(0, floorf(r.y)), x1 = fminf(W, ceilf(r.x + r.w)), y1 = fminf(H, ceilf(r.y + r.h));
+    x1 = fminf(x1, x0 + 1024 / picture_scale);
+    y1 = fminf(y1, y0 + 1024 / picture_scale);
+    if (x1 <= x0 || y1 <= y0) return;
+    picture_area = { x0, y0, x1 - x0, y1 - y0 };
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, picture_frame);
+    glBlitFramebuffer((GLint)(x0 * PX), (GLint)((H - y1) * PX), (GLint)(x1 * PX), (GLint)((H - y0) * PX), 0, 0, (GLint)((x1 - x0) * picture_scale), (GLint)((y1 - y0) * picture_scale), GL_COLOR_BUFFER_BIT, GL_LINEAR);
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, picture);
+    glGenerateMipmap(GL_TEXTURE_2D);
+}
+
+void lens(Rect r0, const Lens &g)
+{
+    Rect r = place(r0), a = picture_area;
+    float o = g.opacity * now.alpha;
+    if (o < .004f || a.w <= 0) return;
+    flush();
+    glUseProgram(through.id);
+    lit(through, light.palette, 0, o, W, H);
+    glUniform4f(through.look, light.tilt, 0, g.shadow, o);
+    glUniform4f(through.area, a.x, a.y, a.w, a.h);
+    glUniform4f(through.pane, r.mx(), r.my(), r.w / 2, r.h / 2);
+    glUniform4f(through.shape, g.radius * now.s, g.blur * now.s, g.strength * (choice_effects ? 1.f : .25f), picture_scale);
+    glUniform4f(through.tint, g.tint.r, g.tint.g, g.tint.b, g.tint.a);
+    glUniform1f(through.glow, g.glow);
+    glUniform1i(through.behind, 0);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, picture);
+    glUniform4f(through.rect, r.x - 32, r.y - 32, r.x + r.w + 32, r.y + r.h + 32);
     glBindVertexArray(nothing);
     glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
 }

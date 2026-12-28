@@ -33,6 +33,7 @@ enum Align { Left, Center, Right };
 struct State { float s, ox, oy, alpha; Rect clip; float clip_radius; bool live; };       /* live: what is drawn can be touched */
 extern State now;
 extern float W, H, PX;                      /* the screen in points, and pixels per point */
+extern bool choice_effects;                 /* glass that bends light, or plain */
 extern bool moving_picture;                 /* something was drawn that never rests: the sea */
 
 bool gfx_open(int w, int h, float scale, const char *letters);
@@ -44,6 +45,11 @@ void scene(float opacity);                                          /* the whole
 void scene_in(Rect r, float radius, const Palette &p, Rect part, float opacity);  /* a part of a scene, a screen wide, in a frame */
 struct Glass { float radius, frost = 1, strength = 1, opacity = 1; Color tint = { 0, 0, 0, 0 }; float glow = 0; Vec shift = { 0, 0 }; float map = 1; Vec origin = { 0, 0 }; };
 void glass(Rect r, const Glass &g);
+
+/* Glass over what has been drawn so far, in an app: first take a picture of a part of the screen, then look at it through the glass. */
+void behind(Rect r);
+struct Lens { float radius, blur = 5, strength = 1, opacity = 1; Color tint = { 1, 1, 1, .20f }; float glow = 0, shadow = 1; };
+void lens(Rect r, const Lens &g);
 
 void box(Rect r, float radius, Color c);
 void box(Rect r, float radius, Color top, Color bottom);

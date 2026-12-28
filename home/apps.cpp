@@ -31,20 +31,37 @@ static void go(int page)
     slide.aim(1, .42f * pace, .90f);
 }
 
-/* This phone: its name, on a plain card like all others. */
+/* The phone as a slab of glass that stands in the water, with its name. */
 static void phone_card(Page &p)
 {
-    Rect r = { p.x, p.y, p.wide, 88 };
-    p.y += 88 + 14;
+    Rect r = { p.x, p.y, p.wide, 168 };
+    p.y += 168 + 14;
     if (r.y > H || r.y + r.h < 0) { button(ID(1), r); return; }
-    box(r, 22, theme.card);
-    shine(ID(1), r.inset(4), 18, with(theme.accent, theme.dark ? .55f : .42f));
-    Vec m = { r.x + 46, r.my() };
-    box({ m.x - 28, m.y - 28, 56, 56 }, 28, hex(0x5b8def), hex(0x1b4fc4));
-    symbol(sym_wheel, m, 34, hex(0xffffff));
-    text_in(Bold, 19, r.x + 90, r.my() - 1, r.w - 130, theme.text, system_parameter("const.product.name", "Harbor"));
-    text_in(Regular, 14, r.x + 90, r.my() + 21, r.w - 130, theme.quiet, "Harbor OS 1.0");
-    symbol(sym_chevron, { r.x + r.w - 24, r.my() }, 17, with(theme.text, .30f));
+    float k = pressed(ID(1));
+    Rect q = r.scaled(1 - .025f * k);
+    Palette c = palettes[light_now];
+    c.height = .078f;                                   /* the sun stands low behind the glass, whatever the time */
+    float sea = H * .615f;
+    Rect part = { 0, sea - 108, W, 168 };
+    scene_in(q, 26, c, part, 1);
+    float ph = q.h * .76f, pw = ph * .475f, px = q.x + q.w - pw - 34, py = q.y + (q.h - ph) / 2, map = W / q.w / now.s;
+    Light was = light;
+    light.palette = c;
+    light.zoom = 1;
+    light.mist = light.shade = light.drop = 0;
+    light.strength = choice.effects ? 1 : .3f;
+    memset(light.ripples, 0, sizeof light.ripples);
+    Glass g;
+    g.radius = 15;
+    g.frost = .10f;
+    g.map = map;
+    g.shift = { part.x, part.y };
+    g.origin = { now.ox + q.x * now.s, now.oy + q.y * now.s };
+    glass({ px, py, pw, ph }, g);
+    light = was;
+    text_in(Bold, 21, q.x + 20, q.y + q.h - 42, px - q.x - 34, hex(0xffffff), system_parameter("const.product.name", "Harbor"));
+    text_in(Medium, 14, q.x + 20, q.y + q.h - 20, px - q.x - 34, hex(0xffffff, .88f), "Harbor OS 1.0");
+    shine(ID(1), q, 26, hex(0xffffff, .7f));
     if (button(ID(1), r)) go(page_about);
 }
 

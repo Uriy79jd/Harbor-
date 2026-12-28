@@ -38,25 +38,37 @@ vec3 scene(CTX vec2 p,float soft){
 // How far outside a rounded box; its corners are the smooth kind.
 float box(vec2 p,vec2 b,float r){ r=min(r,min(b.x,b.y)); vec2 q=abs(p)-b+r,m=max(q,0.);
   float n=r>min(b.x,b.y)-.5?2.:2.5; return min(max(q.x,q.y),0.)+pow(pow(m.x,n)+pow(m.y,n)+1e-6,1./n)-r; }
-// A pane of glass. local: from its middle; at: the same place on the screen; both in points. Returns colour already multiplied by opacity.
-vec4 pane(CTX vec2 local,vec2 b,float r,vec2 at,float frost,float opacity,vec4 tint,float strength,float glow){
-  float d=box(local,b,r); if(d>1.) return vec4(0.);
-  vec2 e=vec2(.75,0.); strength*=MORE.x; float dark=MORE.z,small=min(b.x,b.y);
-  vec2 n=vec2(box(local+e.xy,b,r)-box(local-e.xy,b,r),box(local+e.yx,b,r)-box(local-e.yx,b,r)); n=n/(length(n)+1e-4);
-  float edge=1.-clamp(-d/min(22.,small*.62),0.,1.); edge*=edge; float lens=1.-smoothstep(0.,1.,length(local/b));
-  float wide=SCREEN.x,soft=max(frost,LOOK.y);
-  vec2 q=at-n*edge*24.*strength-local*lens*.05*strength,s=n*edge*2.5*strength;
-  vec3 c=edge*strength>.01?vec3(scene(CTX_ (q-s)/wide,soft).x,scene(CTX_ q/wide,soft).y,scene(CTX_ (q+s)/wide,soft).z):scene(CTX_ q/wide,soft);
-  c=mix(c,mix(vec3(1.),TOP*.80+LOW*.04,dark),mix(.34,.46,dark)*frost); c+=vec3(.045)*frost*dark*(1.-local.y/b.y*.5);
-  c=mix(c,tint.xyz*(1.12-.30*(local.y/b.y*.5+.5)),tint.w);
-  vec2 sun=sunPlace(CTX_ SCREEN.y/SCREEN.x)*wide,toSun=normalize(sun-at+vec2(.01,-30.)); float face=dot(n,toSun);
-  float rim=smoothstep(-2.1,-.8,d)*(1.-smoothstep(-.7,.4,d)); vec3 light=mix(SUN.xyz,vec3(1.),.45);
-  float in_=max(-d,0.),solid=1.-tint.w*.75;                                   // light fades into the glass from the edge that faces the sun; there is no outline
-  c+=light*rim*(.045+.34*pow(max(face,0.),3.)+.10*pow(max(-face,0.),4.))*strength*solid;
-  c+=light*(exp(-in_/3.2)*.20+exp(-in_/12.)*.12)*pow(max(face,0.),2.)*strength*solid;
-  c+=SUN.xyz*.07*strength*solid*exp(-distance(at,sun)/260.);
-  c+=light*glow*(.10+.34*exp(-dot(local/b,local/b)*1.6));
-  float o=(1.-smoothstep(-.5,.5,d))*opacity; return vec4(clamp(c,0.,1.)*o,o);
+// What a thick piece of glass with a rounded edge does to the light, worked out from its shape: d is how far inside its outline we are (below 0).
+// Returns how far away the light comes from that is seen here (in points), and how steep the glass is.
+vec2 lens(float d,float wide,float thick){
+  float t=clamp(-d/wide,0.,1.),u=1.-t,k=max(1.-u*u*u*u,1e-4),height=sqrt(sqrt(k)),slope=min(u*u*u/(height*height*height)*thick/wide,9.);
+  float in_=atan(slope),out_=asin(sin(in_)/1.48); return vec2(tan(in_-out_)*(height*thick+thick*.55),slope);
 }
-
+// The light on the glass itself: a bright edge towards the key light, a softer one across from it, and none between them.
+vec3 shining(CTX vec3 c,float d,vec2 n,vec2 at,vec2 sun,float amount,float solid){
+  vec2 key=normalize(mix(vec2(-.45,-.9),normalize(sun-at+vec2(.01,-20.)),.45)+vec2(LOOK.x*.5,0.)); float a=dot(n,key),in_=max(-d,0.);
+  vec3 light=mix(SUN.xyz,vec3(1.),.62); float line=smoothstep(-1.9,-1.,d)*(1.-smoothstep(-.6,.4,d));
+  float front=pow(max(a,0.),1.6),rear=pow(max(-a,0.),2.4);
+  c*=1.-(exp(-in_/4.)*.20*max(-a,0.)+exp(-in_/2.2)*.10)*amount*solid;
+  c+=light*line*(.05+.80*front+.46*rear)*amount*solid;
+  c+=light*(exp(-in_/2.6)*.26*front+exp(-in_/9.)*.13*front+exp(-in_/7.)*.13*rear)*amount*solid;
+  return c;
+}
+float shadow(vec2 local,vec2 b,float r){ float d=box(local-vec2(0.,min(b.y*.12,7.)),b,r); return exp(-max(d,0.)/11.)*.26; }
+// A pane of glass over the scene. local: from its middle; at: the same place on the screen; both in points. Returns colour already multiplied by opacity.
+vec4 pane(CTX vec2 local,vec2 b,float r,vec2 at,float frost,float opacity,vec4 tint,float strength,float glow){
+  float d=box(local,b,r),under=shadow(local,b,r)*min(strength,1.)*mix(.55,1.,MORE.z); if(d>1.) return vec4(0.,0.,0.,under*opacity*(1.-smoothstep(22.,30.,d)));
+  vec2 e=vec2(.75,0.); strength*=MORE.x; float dark=MORE.z,small=min(b.x,b.y),wide=SCREEN.x,solid=1.-tint.w*.72;
+  vec2 n=vec2(box(local+e.xy,b,r)-box(local-e.xy,b,r),box(local+e.yx,b,r)-box(local-e.yx,b,r)); n=n/(length(n)+1e-4);
+  vec2 g=lens(d,min(small*.92,30.),min(small*.80,34.))*strength; float depth=clamp(-d/24.,0.,1.),soft=max(frost*mix(.30,1.,depth),LOOK.y);
+  vec2 q=at-n*g.x-local*.045*strength,s=n*g.x*.075;
+  vec3 c=tint.w>.985?vec3(0.):g.x>.4?vec3(scene(CTX_ (q-s)/wide,soft).x,scene(CTX_ q/wide,soft).y,scene(CTX_ (q+s)/wide,soft).z):scene(CTX_ q/wide,soft);
+  float grey=dot(c,vec3(.3,.59,.11)); c=mix(vec3(grey),c,1.22);                               // glass gathers colour
+  c=mix(c,mix(vec3(1.),TOP*.70,dark),mix(.40,.26,dark)*frost)+vec3(.050)*frost*dark*(1.-local.y/b.y*.6);
+  c=mix(c,tint.xyz*(1.14-.34*(local.y/b.y*.5+.5)),tint.w);
+  vec2 sun=sunPlace(CTX_ SCREEN.y/SCREEN.x)*wide; c=shining(CTX_ c,d,n,at,sun,strength,solid);
+  c+=SUN.xyz*.08*strength*solid*exp(-distance(at,sun)/240.);
+  c+=mix(SUN.xyz,vec3(1.),.45)*glow*(.08+.30*exp(-dot(local/b,local/b)*1.6));
+  float a=(1.-smoothstep(-.5,.5,d)); return vec4(clamp(c,0.,1.)*a*opacity,mix(under,1.,a)*opacity);
+}
 )"

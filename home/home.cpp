@@ -106,6 +106,7 @@ static void follow_choices()
     }
     dark_apps = choice.look == 2 || (choice.look == 0 && phone.dark);
     theme = theme_for(dark_apps);
+    choice_effects = choice.effects;
 }
 
 void choices_changed()
@@ -786,8 +787,21 @@ static void draw_bars(float seen)
     if (phone.battery >= 0) { snprintf(t, sizeof t, "%d", phone.battery); x -= text(Bold, 12.5f, x, y + 4.5f, c, t, Right) + 5; }
     symbol(phone.wifi ? sym_wifi : phone.cell ? sym_cell : sym_nowifi, { x - 9, y }, 18, c);
 
+    /* In an app, the buttons stand in a piece of glass over whatever the app shows there. */
+    float in = 0;
+    if (mode == in_app && windows[front].shown) { Window &v = windows[front]; in = (v.from_icon ? smooth((v.w.value - v.origin.w) / fmaxf(W - v.origin.w, 1), .82f, .99f) : 1) * (1 - overview.value) * (1 - smooth(panel.value, 0, .3f)); }
+    if (in > .01f) {
+        float bw = fminf(W - 72, 300);
+        behind({ 0, nav_top - 40, W, H - nav_top + 40 });
+        Lens g;
+        g.radius = 25;
+        g.tint = dark_apps ? hex(0x3a4048, .42f) : hex(0xffffff, .38f);
+        g.shadow = dark_apps ? .9f : .40f;
+        g.opacity = in;
+        lens({ (W - bw) / 2, nav_top + 1, bw, 50 }, g);
+    }
     static const Symbol keys[3] = { sym_back, sym_home, sym_recents };
-    float wide = fminf(W, 440), w = wide / 3, left = (W - wide) / 2;
+    float wide = lerp(fminf(W, 440), fminf(W - 72, 300) + 24, in), w = wide / 3, left = (W - wide) / 2;
     for (int n = 0; n < 3; n++) {
         uint32_t id = 200 + (uint32_t)n;
         float k = pressed(id), cx = left + w * ((float)(choice.back_right ? 2 - n : n) + .5f), cy = nav_top + 26;
@@ -940,7 +954,7 @@ int main()
         if (choice.tilt && device("tilt", t, sizeof t)) tilt.aim(fmaxf(-1, fminf(1, strtof(t, nullptr) * 1.6f))); else tilt.aim(0);
         tilt.step(dt);
         light.tilt = tilt.value;
-        light.strength = choice.effects ? 1 : .35f;
+        light.strength = choice.effects ? 1 : .30f;
         light.mist = .85f * smooth(away.value, 0, 1);
         light.zoom = 1 + .12f * away.value;
         light.shade = .18f * overview.value;

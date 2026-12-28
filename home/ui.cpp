@@ -69,20 +69,39 @@ Page page_begin(uint32_t id, Scroll &s, const char *title, bool back, float bott
     return p;
 }
 
+/* The glass of controls inside apps: clear on a light page, smoky on a dark one. */
+static Lens control(float radius, float k)
+{
+    Lens g;
+    g.radius = radius;
+    g.tint = theme.dark ? hex(0x3a4048, .42f) : hex(0xffffff, .38f);
+    g.glow = .7f * clamp01(k);
+    g.shadow = theme.dark ? .9f : .40f;
+    return g;
+}
+
 void page_top(const Page &p, const char *title, bool back)
 {
-    float over = smooth(p.scroll->y, 0, 24);
-    box({ 0, 0, W, p.top - 6 }, 0, theme.page);
-    box({ 0, p.top - 6, W, 14 }, 0, with(theme.page, over), with(theme.page, 0));
+    float over = smooth(p.scroll->y, 2, 46);
+    /* What scrolls up fades under the bar, and the title floats over it in glass. */
+    box({ 0, 0, W, safe_top }, 0, theme.page);
+    box({ 0, safe_top, W, p.top - safe_top + 6 }, 0, theme.page, with(theme.page, 1 - over));
+    float big = back ? 0 : 1 - over, x = back ? p.x + 50 : p.x;
+    behind({ 0, safe_top - 20, W, p.top - safe_top + 60 });
     if (back) {
         float k = pressed(p.id + 2);
-        Rect r = { p.x - 4, safe_top + 10, 40, 40 };
-        box(r.scaled(1 - .08f * k), 20, with(theme.text, .06f));
-        shine(p.id + 2, r.scaled(1 - .08f * k), 20, theme.dark ? hex(0xffffff) : theme.accent);
+        Rect r = { p.x - 4, safe_top + 9, 44, 44 };
+        lens(r.scaled(1 + .10f * k), control(22, k));
         symbol(sym_back, { r.mx() - 1, r.my() }, 23, theme.text);
-        text_in(Bold, 21, r.x + 52, safe_top + 37.5f, W - r.x - 80, theme.text, title);
-        hot(p.id + 2, { 0, safe_top, 72, 58 });
-    } else text(Bold, 31, p.x + 6, safe_top + 48, theme.text, title);
+        hot(p.id + 2, { 0, safe_top, 72, 60 });
+    }
+    float w = width(Bold, 17.5f, title) + 36;
+    if (over > .01f) { Lens g = control(22, 0); g.opacity = over; lens({ x, safe_top + 9, w, 44 }, g); }
+    if (back) text(Bold, lerp(21, 17.5f, over), lerp(x + 6, x + 18, over), safe_top + lerp(38.5f, 37.2f, over), theme.text, title);
+    else {
+        text(Bold, 31, p.x + 6, safe_top + 48 - 10 * over, with(theme.text, big), title);
+        text(Bold, 17.5f, x + 18, safe_top + 37.2f, with(theme.text, over), title);
+    }
 }
 
 void page_end(Page &p)
@@ -90,8 +109,7 @@ void page_end(Page &p)
     float bottom = H - nav_top + 26;
     p.scroll->most = fmaxf(0, p.y + p.scroll->y - (H - bottom));
     /* It scrolls on under the navigation buttons and fades out before it reaches them. */
-    box({ 0, nav_top - 22, W, 34 }, 0, with(theme.page, 0), theme.page);
-    box({ 0, nav_top + 12, W, H - nav_top }, 0, theme.page);
+    box({ 0, nav_top - 6, W, H - nav_top + 6 }, 0, with(theme.page, 0), with(theme.page, .92f));
 }
 
 bool page_back(const Page &p) { return clicked(p.id + 2); }
@@ -157,8 +175,18 @@ bool toggle(Page &p, uint32_t id, const char *name, bool &on, bool first)
         glow({ x + 23, r.y + 30 }, 40, with(theme.accent, .30f * clamp01(t)));                  /* it lights up what is around it */
         box({ x, r.y + 15, 46, 26 }, 13, mix(lit, hex(0xffffff, lit.a), .16f * clamp01(t)), lit);
         shine(id, { x, r.y + 15, 46, 26 }, 13, hex(0xffffff));
-        float w = 20 + 4 * k;
-        box({ x + 3 + (46 - 6 - w) * t, r.y + 18, w, 20 }, 10, hex(0xffffff));
+        /* The knob is white at rest. Touched or on its way, it swells into a drop of glass over the switch. */
+        float move = clamp01(k + 4 * clamp01(t) * (1 - clamp01(t))), w = 20 + 14 * move, h = 20 + 12 * move, cx = x + 13 + 20 * t;
+        Rect knob = { cx - w / 2, r.y + 28 - h / 2, w, h };
+        if (move > .02f && now.s > .98f) {
+            behind({ x - 30, r.y - 6, 106, 68 });
+            Lens g;
+            g.radius = h / 2;
+            g.blur = 0;
+            g.tint = hex(0xffffff, 1 - .92f * move);
+            g.shadow = .8f;
+            lens(knob, g);
+        } else { glow({ knob.mx(), knob.my() + 2 }, 17, { 0, 0, 0, .22f }); box(knob, h / 2, hex(0xffffff)); }
     }
     p.y += 56;
     return hit;
@@ -181,6 +209,8 @@ int choices(Rect r, uint32_t id, const char *const *names, int n, int chosen)
 {
     static struct { uint32_t id; Spring at; } seen[6];
     int i = 0;
+    float held = 0;
+    for (int k = 0; k < n; k++) held = fmaxf(held, pressed(id + 1 + (uint32_t)k));
     while (i < 5 && seen[i].id && seen[i].id != id) i++;
     if (seen[i].id != id) { seen[i].id = id; seen[i].at = Spring((float)chosen, .34f, .80f); }
     for (int k = 0; k < n; k++) if (button(id + 1 + (uint32_t)k, { r.x + r.w / (float)n * (float)k, r.y, r.w / (float)n, r.h }) && k != chosen) { chosen = k; buzz("light"); }
@@ -192,6 +222,17 @@ int choices(Rect r, uint32_t id, const char *const *names, int n, int chosen)
     for (int k = 0; k < n; k++) shine(id + 1 + (uint32_t)k, { r.x + 4 + w * (float)k, r.y + 4, w, r.h - 8 }, (r.h - 8) / 2, k == chosen || theme.dark ? hex(0xffffff) : with(theme.accent, .6f));
     for (int k = 0; k < n; k++)
         text(Medium, 14.5f, r.x + 4 + w * ((float)k + .5f), r.my() + 5, mix(theme.text, theme.on_accent, clamp01(1 - fabsf(seen[i].at.value - (float)k))), names[k], Center);
+    /* While it glides, a drop of glass runs over the words and bends them. */
+    float move = clamp01(fmaxf(clamp01(held) * .6f, fminf(1, fabsf(seen[i].at.speed) * .22f)));
+    if (move > .02f && now.s > .98f) {
+        behind(r.inset(-26));
+        Lens g;
+        g.radius = r.h / 2 + 3;
+        g.blur = 0;
+        g.tint = hex(0xffffff, .04f);
+        g.opacity = move;
+        lens(Rect{ r.x + 4 + w * seen[i].at.value, r.y + 4, w, r.h - 8 }.inset(-5 - 3 * move), g);
+    }
     return chosen;
 }
 
@@ -206,6 +247,21 @@ void page_level(Page &p, uint32_t id, Symbol s, const char *name, float &value)
     full.w = fmaxf(46, r.w * value);
     box(full, 23, mix(theme.accent, hex(0xffffff), .20f), theme.accent);
     symbol(s, { r.x + 23, r.my() }, 21, theme.on_accent);
+    /* The handle: a drop of glass that sits on the end of the light, and swells while it is held. */
+    static Spring grip[4];
+    Spring &g0 = grip[id >> 4 & 3];
+    g0.aim(u.held ? 1 : 0, .30f, .70f);
+    g0.step(dt);
+    float k = g0.value, h = 34 + 20 * k, w = 34 + 26 * k, end = fmaxf(r.x + 26, fminf(r.x + r.w - 20, r.x + full.w - 20));
+    if (now.s > .98f && value > .16f) {
+        behind({ end - 70, r.y - 24, 140, 94 });
+        Lens g;
+        g.radius = h / 2;
+        g.blur = 0;
+        g.tint = hex(0xffffff, .80f - .74f * clamp01(k));
+        g.shadow = .8f;
+        lens({ end - w / 2, r.my() - h / 2, w, h }, g);
+    } else if (value > .16f) box({ end - 17, r.my() - 17, 34, 34 }, 17, hex(0xffffff, .82f));
     now = was;
     p.y += 46;
 }
