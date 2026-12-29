@@ -12,7 +12,7 @@ typedef struct {
     bool on;
     k_queue q;
     struct { k_file *memory; int state; uint32_t number; uint64_t when, order; } b[BUFFERS];
-    uint32_t pictures; uint64_t order;
+    uint32_t pictures; uint64_t order; int taken;
 } opened;
 static struct { opened *films; } cameras[CAMERAS];
 static harbor_camera_switch turn;
@@ -58,6 +58,7 @@ void harbor_camera_picture(int which, const uint8_t *y, size_t y_stride, const u
             for (int x = 0; x < ow; x += 2, p += 4, at += 2 * step) { uint32_t a = at >> 16, b = (at + step) >> 16; p[0] = py[a], p[1] = pc[a & ~1u], p[2] = py[b], p[3] = pc[a | 1]; }
         }
     }
+    if (o->taken++ < 3) k_say("camera: a picture of %dx%d for %s", w, h, names[which]);
     o->b[i].state = DONE, o->b[i].number = o->pictures++, o->b[i].when = k_now(), o->b[i].order = ++o->order;
     k_wake(&o->q);
     unlock(&l);
@@ -171,7 +172,8 @@ static int64_t work(k_file *f, uint32_t nr, uint32_t *w) {
         bool mine = o->on;
         if (!o->n) r = -L_EINVAL; else if (!mine && cameras[o->which].films) r = -L_EBUSY; else o->on = true, o->pictures = 0, cameras[o->which].films = o;
         unlock(&l);
-        if (!r && !mine) tell(o->which);
+        if (!r && !mine) k_say("camera: %s films, %dx%d, %d a second, %d buffers", names[o->which], o->width, o->height, o->fps, o->n), tell(o->which);
+        else if (r) k_say("camera: %s cannot film: %lld", names[o->which], (long long)-r);
         return r;
     case 19: if (w[0] != CAPTURE) return -L_EINVAL; stop(o); return 0;
     case 21: case 22: {
@@ -221,6 +223,7 @@ static int camera_poll(k_file *f, k_poll *w) {
 static void camera_stat(k_file *f, struct l_stat *s) { s->mode = 020666, s->dev = 5, s->rdev = 81 << 8 | (uint64_t)((opened *)f->p)->which; }
 static void camera_close(k_file *f) {
     opened *o = f->p;
+    if (o->on) k_say("camera: closed after %u pictures", o->pictures);
     stop(o);
     lock(&l);
     drop_buffers(o);
@@ -229,7 +232,7 @@ static void camera_close(k_file *f) {
 }
 static const k_ops camera_ops = { .name = "/dev/video", .poll = camera_poll, .ioctl = camera_ioctl, .map = camera_map, .stat = camera_stat, .close = camera_close };
 int64_t k_camera_open(int which, k_file **out) {
-    if (!turn) return -L_ENODEV;
+    if (!turn) { k_say("camera: the app offers none"); return -L_ENODEV; }
     opened *o = calloc(1, sizeof *o);
     o->which = which, o->width = sizes[0].w, o->height = sizes[0].h, o->fps = 30;
     k_queue_init(&o->q);
