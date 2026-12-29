@@ -31,6 +31,7 @@ jobs:
           bash system/get_system.sh stock
           [ ${{ matrix.kind }} = phone ] && bash gpu/build.sh stock
           bash addons/build.sh stock
+          python3 ui/build.py stock
           HARBOR_PLATFORM=${{ matrix.kind == 'phone' && 7 || 1 }} ../py/bin/python convert/pack.py stock packs
       - run: tar -cf - packs | gzip -1 > packs.tgz
       - uses: actions/upload-artifact@v4

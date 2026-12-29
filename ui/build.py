@@ -18,7 +18,11 @@ import tempfile
 import zipfile
 import zlib
 
-import first_layout, glass
+import first_layout
+import glass
+
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "system"))
+import sign
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SDK = os.path.abspath(os.environ.get("HARBOR_SDK", os.path.expanduser("~/.cache/harbor-sdk")))
@@ -110,6 +114,7 @@ def change(path, start, ours, files, package, level):
 
 
 def main(system):
+    sign.get_sdk()
     glass.main(system)
     first_layout.write(f"{system}/system/etc/hw_launcher_default_workspace.json")
     change(f"{system}/{HOME}", "./ets/MainAbility/MainAbility.ets", "./ets/harbor/sceneboard/Main.ets", home_files, "sceneboard", 23)
