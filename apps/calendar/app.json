@@ -1,11 +1,70 @@
 {
-  "app": { "bundleName": "com.ohos.calendar", "vendor": "harbor", "versionCode": 1000000, "versionName": "1.0.0", "icon": "$media:icon", "label": "$string:app_name" },
+  "app": {
+    "bundleName": "com.ohos.calendar",
+    "vendor": "harbor",
+    "versionCode": 1000000,
+    "versionName": "1.0.0",
+    "icon": "$media:icon",
+    "label": "$string:app_name"
+  },
   "module": {
-    "name": "entry", "type": "entry", "srcEntry": "./ets/entry/MainAbility.ets", "mainElement": "MainAbility", "pages": "$profile:main_pages",
-    "abilities": [{
-      "name": "MainAbility", "srcEntry": "./ets/entry/MainAbility.ets", "description": "$string:app_name", "label": "$string:app_name", "icon": "$media:icon",
-      "startWindowIcon": "$media:icon", "startWindowBackground": "$color:start_background", "exported": true, "orientation": "portrait",
-      "skills": [{ "entities": ["entity.system.home"], "actions": ["action.system.home"] }]
-    }]
-  }
+    "name": "entry",
+    "type": "entry",
+    "srcEntry": "./ets/entry/MainAbility.ets",
+    "mainElement": "MainAbility",
+    "pages": "$profile:main_pages",
+    "abilities": [
+      {
+        "name": "MainAbility",
+        "srcEntry": "./ets/entry/MainAbility.ets",
+        "description": "$string:app_name",
+        "label": "$string:app_name",
+        "icon": "$media:icon",
+        "startWindowIcon": "$media:foreground",
+        "startWindowBackground": "$color:start_background",
+        "exported": true,
+        "orientation": "portrait",
+        "skills": [
+          {
+            "entities": [
+              "entity.system.home"
+            ],
+            "actions": [
+              "action.system.home"
+            ]
+          }
+        ]
+      }
+    ],
+    "requestPermissions": [
+      {
+        "name": "ohos.permission.READ_CALENDAR",
+        "reason": "$string:why_calendar",
+        "usedScene": {
+          "abilities": [
+            "MainAbility"
+          ],
+          "when": "inuse"
+        }
+      },
+      {
+        "name": "ohos.permission.WRITE_CALENDAR",
+        "reason": "$string:why_calendar",
+        "usedScene": {
+          "abilities": [
+            "MainAbility"
+          ],
+          "when": "inuse"
+        }
+      }
+    ]
+  },
+  "sign": {
+    "apl": "normal",
+    "feature": "hos_system_app"
+  },
+  "granted": [
+    "ohos.permission.READ_CALENDAR",
+    "ohos.permission.WRITE_CALENDAR"
+  ]
 }
