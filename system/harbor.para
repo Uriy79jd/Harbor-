@@ -24,3 +24,7 @@ const.product.real_device_radius = 81
 # Each script engine reserves addresses for its memory by this size (MB); the stock 1536 for some twenty of them is more than an iPhone app's
 # addresses have to spare, and then nothing is left for the web engine.
 persist.ark.heap.poolsize = 768
+
+# What programs note down in passing costs time in every one of them, thousands of times a second. Warnings and errors are still written.
+persist.sys.hilog.loggable.global = W
+persist.sys.hilog.kmsg.on = false

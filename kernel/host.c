@@ -39,7 +39,23 @@ static void stack_free(void *s) {
 /* One turn of a program's thread, on this host thread, until it sleeps or ends. */
 static uint64_t used(void) { struct timespec s; clock_gettime(CLOCK_THREAD_CPUTIME_ID, &s); return (uint64_t)s.tv_sec * 1000000000 + (uint64_t)s.tv_nsec; }
 void k_used(k_thread *t) { uint64_t c = used(); t->used += c - t->clock, t->clock = c; }
+/* What people see move goes first: the main threads of apps and of what puts pictures together. Who only takes notes goes last. */
+static __thread int grade;                  /* of this host thread: 1 first, 0 like most, -1 last */
+void k_grade(int want) {
+    if (want == grade) return;
+    grade = want;
+#ifdef __APPLE__
+    pthread_set_qos_class_self_np(want > 0 ? QOS_CLASS_USER_INTERACTIVE : want < 0 ? QOS_CLASS_UTILITY : QOS_CLASS_USER_INITIATED, 0);
+#endif
+}
+static int grade_of(const k_thread *t) {
+    const k_process *p = t->proc;
+    if (!strcmp(p->comm, "render_service") || !strcmp(p->comm, "multimodalinput") || strstr(t->name, "VSync")) return 1;
+    if (t->tid == p->pid) return p->uid >= 20000000;
+    return !strcmp(p->comm, "hilogd") || !strcmp(p->comm, "hiview") ? -1 : 0;
+}
 static void turn(k_host *h, k_thread *t) {
+    k_grade(grade_of(t));
     t->host = h->thread, t->on = h, t->clock = used();
     k_port_thread_begin(t);
     k_switch(&h->sp, t->at);
