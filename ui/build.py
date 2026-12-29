@@ -75,8 +75,15 @@ def compile_with(old, out, folder, lines, package, level):
         raise SystemExit(f"{p.stdout}\nes2abc ended with {p.returncode}")
 
 
-def repack(source, out, changed):
-    """The package with changed files; what is not compressed stays so and at whole pages. The signature's block is kept for the rights it names."""
+def libraries(folder):
+    """The home screen's own native libraries: a part with a native/build.sh makes them. Name in the package, and what is in it."""
+    for script in sorted(glob.glob(f"{HERE}/*/native/build.sh")):
+        subprocess.run(["bash", script, f"{folder}/lib"], check=True)
+    return {f"libs/arm64-v8a/{os.path.basename(p)}": open(p, "rb").read() for p in sorted(glob.glob(f"{folder}/lib/*.so"))}
+
+
+def repack(source, out, changed, added={}):
+    """The package with changed files, and added ones, not compressed; what is not compressed stays so and at whole pages. The signature's block is kept for the rights it names."""
     with open(source, "rb") as f:
         raw = f.read()
     with zipfile.ZipFile(source) as z:
@@ -102,6 +109,11 @@ def repack(source, out, changed):
             offset = f.tell()
             f.write(struct.pack("<IHHHHHIIIHH", 0x04034B50, 20, 0x800, e.compress_type, 0, 0x21, crc, len(data), full, len(name), pad) + name + bytes(pad) + data)
             heads.append(struct.pack("<IHHHHHHIIIHHHHHII", 0x02014B50, 20, 20, 0x800, e.compress_type, 0, 0x21, crc, len(data), full, len(name), 0, 0, 0, 0, 0, offset) + name)
+        for name, data in added.items():
+            name, offset, crc = name.encode(), f.tell(), zlib.crc32(data)
+            pad = -(offset + 30 + len(name)) % 4096
+            f.write(struct.pack("<IHHHHHIIIHH", 0x04034B50, 20, 0x800, 0, 0, 0x21, crc, len(data), len(data), len(name), pad) + name + bytes(pad) + data)
+            heads.append(struct.pack("<IHHHHHHIIIHHHHHII", 0x02014B50, 20, 20, 0x800, 0, 0, 0x21, crc, len(data), len(data), len(name), 0, 0, 0, 0, 0, offset) + name)
         f.write(block)
         table, whole = f.tell(), b"".join(heads)
         f.write(whole + struct.pack("<IHHHHIIH", 0x06054B50, 0, 0, len(heads), len(heads), len(whole), table, 0))
@@ -110,7 +122,7 @@ def repack(source, out, changed):
             raise SystemExit(f"{out}: {z.testzip()} is damaged")
 
 
-def change(path, start, ours, files, package, level):
+def change(path, start, ours, files, package, level, more=lambda folder: {}):
     with zipfile.ZipFile(path) as z:
         about, code = z.read("module.json").decode(), z.read("ets/modules.abc")
     if ours in about:
@@ -125,7 +137,7 @@ def change(path, start, ours, files, package, level):
             code = f.read()
         about = json.loads(about.replace(start, ours))
         about["module"]["buildHash"] = hashlib.sha256(code).hexdigest()         # a phone that has the app already sees by this that it is another
-        repack(path, f"{folder}/new.hap", {"module.json": json.dumps(about).encode(), "ets/modules.abc": code})
+        repack(path, f"{folder}/new.hap", {"module.json": json.dumps(about).encode(), "ets/modules.abc": code}, more(folder))
         with open(f"{folder}/new.hap", "rb") as f, open(path, "wb") as t:
             t.write(f.read())
     print(f"{os.path.basename(path)} with Harbor's look, {os.path.getsize(path) >> 10} KB")
@@ -134,8 +146,10 @@ def change(path, start, ours, files, package, level):
 def main(system):
     sign.get_sdk()
     glass.main(system)
+    for script in sorted(glob.glob(f"{HERE}/*/install.sh")):
+        subprocess.run(["bash", script, system], check=True)
     first_layout.write(f"{system}/system/etc/hw_launcher_default_workspace.json")
-    change(f"{system}/{HOME}", "./ets/MainAbility/MainAbility.ets", "./ets/harbor/sceneboard/Main.ets", home_files, "sceneboard", 23)
+    change(f"{system}/{HOME}", "./ets/MainAbility/MainAbility.ets", "./ets/harbor/sceneboard/Main.ets", home_files, "sceneboard", 23, libraries)
     change(f"{system}/{BUTTONS}", "./ets/application/FloatingNavAbilityStage.ets", "./ets/harbor/Main.ets", button_files, "entry", 20)
 
 

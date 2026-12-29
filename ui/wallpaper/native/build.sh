@@ -10,7 +10,7 @@ web) clang --target=wasm32 -O3 -nostdlib -fno-builtin-memset -mbulk-memory -Wl,-
 esac
 # The system's libraries only have to be named for the linker; their functions are found when the library is loaded.
 needs=()
-for l in libace_napi.z.so libace_ndk.z.so libEGL.so libGLESv3.so libnative_vsync.so libhilog_ndk.z.so libc.so; do
+for l in libace_napi.z.so libEGL.so libGLESv3.so libnative_window.so libnative_vsync.so libhilog_ndk.z.so libc.so; do
     aarch64-linux-gnu-gcc -shared -nostdlib -x c /dev/null -Wl,-soname,$l -o "$tmp/$l"; needs+=("$tmp/$l"); done
 aarch64-linux-gnu-gcc -O2 -fPIC -shared -nostdlib -ffixed-x18 -mno-outline-atomics -fno-stack-protector -U_FORTIFY_SOURCE -DEGL_NO_X11 -D_GNU_SOURCE -Wall -I"$tmp" -I"$here" \
     -isystem /usr/include -Wl,--hash-style=both -Wl,-z,max-page-size=65536 -Wl,--no-as-needed -Wl,-soname,libharborwall.so "$here"/{move,wall,screen}.c "${needs[@]}" -o "$out/libharborwall.so"
