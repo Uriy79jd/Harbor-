@@ -4,6 +4,7 @@
 import fs from '@ohos:file.fs';
 import image from '@ohos:multimedia.image';
 import inputMonitor from '@ohos:multimodalInput.inputMonitor';
+import systemWallpaper from '@ohos:wallpaper';
 import commonEventManager from '@ohos:commonEventManager';
 import { NodeController, typeNode } from '@ohos:arkui.node';
 import wall from '@normalized:Y&&&libharborwall.so&';
@@ -140,6 +141,7 @@ function attend(): void {
   wall.run(yes);
   if (yes !== watching) {
     watching = yes;
+    say(yes ? 'it moves' : 'it rests');
     try {
       if (yes) {
         inputMonitor.on('touch', fingers);
@@ -163,10 +165,11 @@ class Behind extends NodeController {
     return stage as Object;
   }
 }
-/* The XComponent is there only for a live version: its pictures take memory. */
+/* The XComponent is there only for a live version: its pictures take memory. It has a surface of its own: as a TEXTURE it stands still after five pictures
+ * here, because the home screen's process never hears that the system is done with them. */
 function refresh(): void {
   if (choice.name && choice.live && !layer) {
-    layer = typeNode.createNode(screen, 'XComponent', { type: XComponentType.TEXTURE, controller: new Surface() });
+    layer = typeNode.createNode(screen, 'XComponent', { type: XComponentType.SURFACE, controller: new Surface() });
     layer['attribute']['width']('100%')['height']('100%')['opacity'](0)['hitTestBehavior'](HitTestMode.None);
     stage?.['appendChild'](layer);
   } else if (!(choice.name && choice.live) && layer) {
@@ -207,7 +210,13 @@ async function settle(name: string): Promise<void> {
     for (const where of ['lock', 'unlock']) {
       await fs.copyFile(`${FOLDER}/${name}/still.jpg`, `${CURRENT}/wallpaper_${where}_image.webp`);
     }
-    await commonEventManager.publish('ts.event.theme.change');
+    commonEventManager.publish('ts.event.theme.change', (e: Object) => e?.['code'] && complain('nobody hears of the new picture')(e));
+    // the wallpaper service's picture is the one they take when that place cannot be read yet, and the one that apps get
+    const still = await decode(`${FOLDER}/${name}/still.jpg`);
+    for (const where of [systemWallpaper.WallpaperType.WALLPAPER_SYSTEM, systemWallpaper.WallpaperType.WALLPAPER_LOCKSCREEN]) {
+      await systemWallpaper.setImage(still, where);
+    }
+    still['release']();
     say(`${name} is the system's wallpaper`);
   }
 }
