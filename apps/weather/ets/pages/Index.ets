@@ -87,6 +87,7 @@ struct Index {
   @State private at: number = 0;
   @State private fahrenheit: boolean = false;
   @State private list: boolean = false;
+  @State private more: boolean = false;
   @State private scenes: boolean = false;
   @State private scene: number = 0;
   private sky: SkyScreen | undefined = undefined;
@@ -280,8 +281,12 @@ struct Index {
             }, (p: Place, i: number) => `${keyOf(p)} ${i === this.at}`)
           }.visibility(this.places.length > 1 ? Visibility.Visible : Visibility.Hidden)
           Row() {
-            GlassButton({ w: 44, h: 44, corner: 22, symbol: $r('sys.symbol.dot_grid_2x2'), ink: Color.White, hint: 'More' })
-          }.bindMenu(this.menu())
+            GlassButton({ w: 44, h: 44, corner: 22, symbol: $r('sys.symbol.dot_grid_2x2'), ink: Color.White, hint: 'More', onPress: () => {
+              this.more = true;
+            } })
+          }.bindMenu(this.more, this.menu(), { onDisappear: () => {
+            this.more = false;
+          } })
         }
         .width('100%').justifyContent(FlexAlign.SpaceBetween).padding({ left: 18, right: 18 }).margin({ top: this.top + 6 }).hitTestBehavior(HitTestMode.Transparent)
         .transition(TransitionEffect.OPACITY)

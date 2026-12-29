@@ -146,10 +146,10 @@ void main() {
     // clouds are enlarged: take their neighbours along
     vec2 px = 1.3 / vec2(textureSize(clouds, 0));
     veil = 0.4 * veil + 0.15 * (texture(clouds, look + vec2(px.x, 0.0)) + texture(clouds, look - vec2(px.x, 0.0)) + texture(clouds, look + vec2(0.0, px.y)) + texture(clouds, look - vec2(0.0, px.y)));
-    if (dark > 0.01) c += dark * (1.0 - hidden) * vec3(0.85, 0.92, 1.0) * (stars(pl) * smoothstep(0.15, 0.7, h) + shooting(pl)) * smoothstep(0.08, 0.09, length(pl - vec2(0.25, tall * 0.865)));
+    if (dark > 0.01) c += dark * (1.0 - hidden) * vec3(0.85, 0.92, 1.0) * (stars(pl) * smoothstep(0.15, 0.7, h) + shooting(pl)) * smoothstep(0.08, 0.09, length(pl - vec2(0.335, tall * 0.835)));
     vec2 light_at = vec2(0.27, tall * mix(0.62, 0.885, smoothstep(-0.05, 0.4, sun)));
     c += sun_light(pl, light_at, day * (1.0 - hidden)) * mix(1.0, 0.25, smoothstep(0.1, 0.8, veil.a));
-    if (dark > 0.01) c += moon_light(pl, vec2(0.25, tall * 0.865), dark * (1.0 - hidden));
+    if (dark > 0.01) c += moon_light(pl, vec2(0.335, tall * 0.835), dark * (1.0 - hidden));
     c = c * (1.0 - veil.a) + veil.rgb;
     float full = smoothstep(0.55, 0.95, cloud) * (1.0 - 0.6 * fog);
     if (full > 0.01) {

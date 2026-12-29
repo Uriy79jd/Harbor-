@@ -3,6 +3,8 @@ are on, and on again when a person chooses gestures in Settings. Four small func
 the log makes room.
 Also a start of SceneBoard that takes long: when it learns only after the lock screen is drawn that there is no password, the lock screen opens itself for a
 swipe. The stock one stayed as it was, and a swipe then led to a page for the password that shows nothing.
+The back button itself goes the way of the swipe: it is a key that SceneBoard hears and hands to the swipe's code, but only while the swipe is on. That
+condition goes away, for the key alone.
 gestures.py SCENEBOARD.hap CHANGED"""
 import bisect
 import struct
@@ -96,8 +98,24 @@ def no_password(d):
     d[here:here + 108] = new + b"\x65" * (108 - len(new))
 
 
+def back_button(d):
+    """SCBGestureBackViewModel.registerPcKeyCallback(key, enabled): enabled is taken for true."""
+    code = Code(d)
+    found = [at for cls, name, _, at in code.methods() if "/SCBGestureBackViewModel&" in cls and name == "#~@0>#registerPcKeyCallback"]
+    if len(found) != 1:
+        raise SystemExit(f"what hears the back button was found {len(found)} times")
+    registers, at = code.number(found[0])
+    for _ in range(3):
+        _, at = code.number(at)
+    test = d.find(bytes([0x60, registers + 4, 0xFB, 0x13]), at, at + 100)       # if (enabled)
+    if test < 0:
+        raise SystemExit("what hears the back button is not as expected")
+    d[test:test + 2] = b"\x02\xd5"                         # true, and nothing
+
+
 def change(d):
     no_password(d)
+    back_button(d)
     code = Code(d)
     spots = {}
     for cls, name, here, at in code.methods():
