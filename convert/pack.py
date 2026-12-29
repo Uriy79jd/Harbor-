@@ -150,7 +150,8 @@ def main():
     tmp = tempfile.TemporaryDirectory()
     here = os.path.dirname(os.path.abspath(__file__))
     changed = {}                        # the app packages that Harbor changes, signed again
-    for app, by in (("system/app/com.ohos.floatingnavigation/Floatingnavigation.hap", "buttons.py"), ("system/app/SceneBoard/SceneBoard.hap", "gestures.py")):
+    for app, by in (("system/app/com.ohos.floatingnavigation/Floatingnavigation.hap", "buttons.py"), ("system/app/SceneBoard/SceneBoard.hap", "gestures.py"),
+                    ("system/app/dev.patrickgold.florisboard/FlorisBoard.hap", "keyboard.py")):
         changed[app] = os.path.join(tmp.name, os.path.basename(app))
         subprocess.run([sys.executable, os.path.join(here, "../system", by), f"{source}/{app}", changed[app]], check=True)
     subprocess.run([sys.executable, os.path.join(here, "../system/sign.py"), *changed.values()], check=True)
