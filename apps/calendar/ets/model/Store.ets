@@ -2,6 +2,7 @@
 // sends the reminders, also while this app is closed.
 import { calendarManager } from '@kit.CalendarKit';
 import { abilityAccessCtrl, common, Permissions } from '@kit.AbilityKit';
+import { i18n } from '@kit.LocalizationKit';
 import { DAY, dayOf, startOf } from './Days';
 
 export interface Group {                              // one calendar: what the person sees as a kind of event, with its colour
@@ -37,6 +38,9 @@ const PRESETS: Preset[] = [
   { name: 'harbor.family', show: 'Family', color: '#FF30B65C' },
   { name: 'harbor.other', show: 'Other', color: '#FFBF5AF2' }
 ];
+// Asked for by name, because what is asked for without names comes without the repeats and the reminder.
+const KEYS: (keyof calendarManager.Event)[] = ['id', 'type', 'title', 'location', 'startTime', 'endTime', 'isAllDay', 'timeZone', 'reminderTime', 'recurrenceRule', 'description'];
+const INSTANCE_KEYS: (keyof calendarManager.Event)[] = KEYS.concat(['instanceStartTime', 'instanceEndTime']);
 const RIGHTS: Permissions[] = ['ohos.permission.READ_CALENDAR', 'ohos.permission.WRITE_CALENDAR'];
 export const CHANGED: string = 'eventsChanged';       // in AppStorage: a number that grows with every change
 
@@ -49,6 +53,18 @@ function hex(c: number | string | undefined): string {
     return '#FF' + (c & 0xFFFFFF).toString(16).padStart(6, '0').toUpperCase();
   }
   return c ? c : '#FF0A84FF';
+}
+
+// Dates that were taken out of an event that repeats, as the system gives them back: an object with numbers as names rather than an array, and each
+// off by the time zone, because it keeps them in UTC and reads them as local time. Put right they begin at the event's own time of day.
+function goneDates(from: number[], start: number): number[] {
+  const at = new Date(start), gone: number[] = [];
+  for (const v of Object.values(from)) {
+    const d = new Date(Number(v));
+    const right = d.getHours() === at.getHours() && d.getMinutes() === at.getMinutes();
+    gone.push(right ? Number(v) : Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds()));
+  }
+  return gone;
 }
 
 class Store {
@@ -133,7 +149,7 @@ class Store {
     const items: Item[] = [];
     for (const g of this.groups) {
       try {
-        const found = await this.calendars.get(g.id)!.queryEventInstances(from, to - 1);
+        const found = await this.calendars.get(g.id)!.queryEventInstances(from, to - 1, undefined, INSTANCE_KEYS);
         for (const e of found) {
           items.push(this.item(e, g));
         }
@@ -160,6 +176,24 @@ class Store {
     };
   }
 
+  // The same event with all that the system keeps of it: a list of dates comes without the reminder, and a save would lose it.
+  async full(i: Item): Promise<Item> {
+    const found = await this.calendars.get(i.group)!.getEvents(calendarManager.EventFilter.filterById([i.id]), KEYS);
+    if (found.length === 0) {
+      return i;
+    }
+    const e = found[0];
+    if (e.recurrenceRule?.excludedDates) {
+      e.recurrenceRule.excludedDates = goneDates(e.recurrenceRule.excludedDates, e.startTime);
+    }
+    i.whole = e;
+    i.notes = e.description ?? '';
+    i.reminder = e.reminderTime && e.reminderTime.length > 0 ? e.reminderTime[0] : -1;
+    i.repeat = e.recurrenceRule ? e.recurrenceRule.recurrenceFrequency : -1;
+    console.info('HarborCalendar', `event ${i.id}: reminders ${JSON.stringify(e.reminderTime)}, rule ${JSON.stringify(e.recurrenceRule)}, ${e.startTime} to ${e.endTime}`);
+    return i;
+  }
+
   fresh(start: number): Item {
     return {
       id: 0, group: this.groups.length > 0 ? this.groups[0].id : 0, color: '', title: '', place: '', notes: '', start: start, end: start + 3600000,
@@ -176,12 +210,13 @@ class Store {
       end = start + (i.end - i.start);
     }
     const event: calendarManager.Event = {
+      timeZone: i18n.getTimeZone().getID(),           // without it repeats are counted in UTC, and an evening's event lands a day early
       type: calendarManager.EventType.NORMAL, title: i.title.trim() ? i.title.trim() : 'New event', startTime: start, endTime: end, isAllDay: i.allDay,
       description: i.notes, location: { location: i.place }, reminderTime: i.reminder >= 0 ? [i.reminder] : []
     };
     if (i.repeat >= 0) {
-      event.recurrenceRule = old && old.recurrenceRule && old.recurrenceRule.recurrenceFrequency === i.repeat ? old.recurrenceRule :
-        { recurrenceFrequency: i.repeat };
+      const kept = old && old.recurrenceRule && old.recurrenceRule.recurrenceFrequency === i.repeat && dayOf(old.startTime) === dayOf(start);
+      event.recurrenceRule = kept ? old.recurrenceRule : { recurrenceFrequency: i.repeat };     // the system adds the weekday or date itself
     }
     const to = this.calendars.get(i.group);
     if (!to) {

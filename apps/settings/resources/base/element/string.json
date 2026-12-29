@@ -1,0 +1,12 @@
+{
+ "string": [
+  {
+   "name": "app_name",
+   "value": "Settings"
+  },
+  {
+   "name": "reason",
+   "value": "Settings shows and changes how the phone works."
+  }
+ ]
+}

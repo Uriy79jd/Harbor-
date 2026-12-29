@@ -1,10 +1,33 @@
 // A sheet to write a new event or change one.
-import { Group, Item, store } from '../model/Store';
+import { GlassButton } from '../common/Glass';
+import { Group, Item, lastDay, store } from '../model/Store';
 import { clock, DAY, dayOf, HOUR, mediumDay, startOf } from '../model/Days';
 
-const REPEATS: string[] = ['Never', 'Every year', 'Every month', 'Every week', 'Every day'];       // minus 1: calendarManager.RecurrenceFrequency
+const REPEATS: string[] = ['Never', 'Every day', 'Every week', 'Every month', 'Every year'];
+const REPEAT_KINDS: number[] = [-1, 3, 2, 1, 0];      // the same as calendarManager.RecurrenceFrequency
 const REMINDERS: number[] = [-1, 0, 5, 15, 30, 60, 1440];
 const REMINDER_NAMES: string[] = ['None', 'At the start', '5 minutes before', '15 minutes before', '30 minutes before', '1 hour before', '1 day before'];
+
+// What the builders below get, each as one object: only then ArkUI draws them again when something in it changes.
+interface PillOf {
+  text: string;
+  name: string;
+}
+
+interface WhenOf {
+  label: string;
+  which: string;
+  ms: number;
+  day: number;
+}
+
+interface ChoiceOf {
+  label: string;
+  value: string;
+  names: string[];
+  chosen: number;
+  choose: (n: number) => void;
+}
 
 function copy(i: Item): Item {
   return {
@@ -80,7 +103,7 @@ export struct Editor {
     if (on === this.draft.allDay) {
       return;
     }
-    const first = dayOf(this.draft.start), last = this.endDay();
+    const first = dayOf(this.draft.start), last = lastDay(this.draft);
     this.draft.allDay = on;
     if (on) {
       this.draft.start = startOf(first);
@@ -95,24 +118,24 @@ export struct Editor {
   }
 
   @Builder
-  Pill(text: string, name: string) {
-    Text(text).fontSize(15).fontColor(this.picker === name ? $r('app.color.accent') : $r('app.color.text'))
+  Pill(p: PillOf) {
+    Text(p.text).fontSize(15).fontColor(this.picker === p.name ? $r('app.color.accent') : $r('app.color.text'))
       .padding({ left: 11, right: 11, top: 7, bottom: 7 }).borderRadius(12).backgroundColor($r('app.color.field'))
       .onClick(() => {
         this.getUIContext().getFocusController().clearFocus();
         this.getUIContext().animateTo({ duration: 220, curve: Curve.Friction }, () => {
-          this.picker = this.picker === name ? '' : name;
+          this.picker = this.picker === p.name ? '' : p.name;
         });
       })
   }
 
   @Builder
-  When(label: string, which: string, ms: number, day: number) {
+  When(w: WhenOf) {
     Row({ space: 8 }) {
-      Text(label).fontSize(16).fontColor($r('app.color.text')).layoutWeight(1)
-      this.Pill(mediumDay(day), `${which} date`)
+      Text(w.label).fontSize(16).fontColor($r('app.color.text')).layoutWeight(1)
+      this.Pill({ text: mediumDay(w.day), name: `${w.which} date` })
       if (!this.draft.allDay) {
-        this.Pill(clock(ms), `${which} time`)
+        this.Pill({ text: clock(w.ms), name: `${w.which} time` })
       }
     }.width('100%').height(52).padding({ left: 16, right: 12 })
   }
@@ -148,27 +171,23 @@ export struct Editor {
   }
 
   @Builder
-  Choice(label: string, value: string, names: string[], chosen: number, choose: (n: number) => void) {
+  Choice(c: ChoiceOf) {
     Row() {
-      Text(label).fontSize(16).fontColor($r('app.color.text')).layoutWeight(1)
-      Select(names.map((v: string): SelectOption => ({ value: v }))).value(value).selected(chosen)
+      Text(c.label).fontSize(16).fontColor($r('app.color.text')).layoutWeight(1)
+      Select(c.names.map((v: string): SelectOption => ({ value: v }))).value(c.value).selected(c.chosen)
         .font({ size: 15 }).fontColor($r('app.color.quiet')).backgroundColor(Color.Transparent)
-        .onSelect((n: number) => choose(n))
+        .onSelect((n: number) => c.choose(n))
     }.width('100%').height(52).padding({ left: 16, right: 4 })
   }
 
   build() {
     Column() {
       Row() {
-        Button({ type: ButtonType.Circle }) {
-          SymbolGlyph($r('sys.symbol.xmark')).fontSize(20).fontColor([$r('app.color.text')])
-        }.width(44).height(44).backgroundColor($r('app.color.field')).accessibilityText('Close').onClick(() => this.onDone())
+        GlassButton({ w: 44, h: 44, corner: 22, symbol: $r('sys.symbol.xmark'), ink: $r('app.color.text'), hint: 'Close', onPress: () => this.onDone() })
         Text(this.item.id > 0 ? 'Event' : 'New event').layoutWeight(1).textAlign(TextAlign.Center).fontSize(18).fontWeight(FontWeight.Bold).fontColor($r('app.color.text'))
-        Button({ type: ButtonType.Circle }) {
-          SymbolGlyph($r('sys.symbol.checkmark')).fontSize(20).fontColor([Color.White])
-        }.width(44).height(44).backgroundColor($r('app.color.accent')).enabled(!this.busy).accessibilityText('Save').onClick(() => {
+        GlassButton({ w: 44, h: 44, corner: 22, symbol: $r('sys.symbol.checkmark'), ink: '#FFFFFF', tint: '#E60A84FF', dim: this.busy, hint: 'Save', onPress: () => {
           this.save();
-        })
+        } })
       }.width('100%').padding({ left: 16, right: 16, top: 14, bottom: 12 })
 
       Scroll() {
@@ -196,10 +215,10 @@ export struct Editor {
               Toggle({ type: ToggleType.Switch, isOn: this.draft.allDay }).selectedColor($r('app.color.accent')).onChange((on: boolean) => this.setAllDay(on))
             }.width('100%').height(52).padding({ left: 16, right: 12 })
             Divider().color($r('app.color.line')).margin({ left: 16 })
-            this.When('Starts', 'start', this.draft.start, dayOf(this.draft.start))
+            this.When({ label: 'Starts', which: 'start', ms: this.draft.start, day: dayOf(this.draft.start) })
             this.Pickers('start')
             Divider().color($r('app.color.line')).margin({ left: 16 })
-            this.When('Ends', 'end', this.draft.end, this.endDay())
+            this.When({ label: 'Ends', which: 'end', ms: this.draft.end, day: this.endDay() })
             this.Pickers('end')
           }.borderRadius(22).backgroundColor($r('app.color.card')).border({ width: 1, color: $r('app.color.edge') })
 
@@ -217,14 +236,16 @@ export struct Editor {
           }.width('100%')
 
           Column() {
-            this.Choice('Repeats', REPEATS[this.draft.repeat + 1], REPEATS, this.draft.repeat + 1, (n: number) => {
-              this.draft.repeat = n - 1;
-            })
+            this.Choice({ label: 'Repeats', value: REPEATS[REPEAT_KINDS.indexOf(this.draft.repeat)], names: REPEATS, chosen: REPEAT_KINDS.indexOf(this.draft.repeat),
+              choose: (n: number) => {
+                this.draft.repeat = REPEAT_KINDS[n];
+              } })
             Divider().color($r('app.color.line')).margin({ left: 16 })
-            this.Choice('Reminder', REMINDERS.includes(this.draft.reminder) ? REMINDER_NAMES[REMINDERS.indexOf(this.draft.reminder)] : `${this.draft.reminder} minutes before`,
-              REMINDER_NAMES, Math.max(0, REMINDERS.indexOf(this.draft.reminder)), (n: number) => {
+            this.Choice({ label: 'Reminder',
+              value: REMINDERS.includes(this.draft.reminder) ? REMINDER_NAMES[REMINDERS.indexOf(this.draft.reminder)] : `${this.draft.reminder} minutes before`,
+              names: REMINDER_NAMES, chosen: Math.max(0, REMINDERS.indexOf(this.draft.reminder)), choose: (n: number) => {
                 this.draft.reminder = REMINDERS[n];
-              })
+              } })
           }.borderRadius(22).backgroundColor($r('app.color.card')).border({ width: 1, color: $r('app.color.edge') })
 
           TextArea({ text: this.draft.notes, placeholder: 'Notes' }).fontSize(16).constraintSize({ minHeight: 96 }).borderRadius(22).padding(16)

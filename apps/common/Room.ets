@@ -4,8 +4,8 @@
  *   In a page:       @StorageProp('roomTop') top: number = 0;  also roomBottom, roomKeyboard; all in vp */
 import window from '@ohos.window';
 
-/** What the three buttons take, should the system not tell: Harbor makes their bar 48 high. */
-const BUTTONS: number = 48;
+/** What the three buttons take, should the system not tell: their dock and the iPhone's own bar under it (system/buttons.py). */
+const BUTTONS: number = 70;
 
 export class Room {
   static async watch(stage: window.WindowStage): Promise<void> {

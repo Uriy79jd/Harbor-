@@ -74,6 +74,7 @@ export struct GlassSurface {
   touch: boolean = true;
   side: Alignment = Alignment.Center;
   @BuilderParam content: () => void = nothing;
+  @StorageProp('glassVeil') veil: ResourceColor = Color.Transparent;     // an app whose ground is dark sets it, or the glass can hardly be seen there
   @State private down: boolean = false;
   @State private atX: number = 0;
   @State private atY: number = 0;
@@ -146,7 +147,7 @@ export struct GlassSurface {
     .clip(!SYSTEM_GLASS)
     .systemMaterial(glass(this.kind, this.tint, this.touch))
     .backgroundEffect(standIn(this.kind))
-    .backgroundColor(!SYSTEM_GLASS && this.tint ? this.tint : Color.Transparent)
+    .backgroundColor(!this.tint ? this.veil : SYSTEM_GLASS ? Color.Transparent : this.tint)
     .border({ width: SYSTEM_GLASS ? 0 : 0.8, radius: this.corner, color: '#4DFFFFFF' })     // undefined here would make the corners square again
     .shadow(SYSTEM_GLASS ? undefined : SHADE)
     .scale({ x: this.sx, y: this.sy })
@@ -264,6 +265,8 @@ export struct GlassChoices {
   @Prop each: number = 84;
   @Prop h: number = 44;
   @Prop textSize: number = 15;
+  @Prop chosen: string = '';                               // the colour of the chosen one's words, if not that of the others
+  @Prop tint: string = '';
   onPick: (index: number) => void = () => {};
 
   private pick(x: number): void {
@@ -281,12 +284,13 @@ export struct GlassChoices {
     Stack({ alignContent: Alignment.Start }) {
       Row()
         .width(this.each).height(this.h - 8).borderRadius(this.h / 2 - 4)
-        .backgroundColor('#73FFFFFF').shadow({ radius: 6, color: '#1F000000', offsetY: 1 })
+        .backgroundColor(this.chosen ? '#2EFFFFFF' : '#73FFFFFF').shadow({ radius: 6, color: '#1F000000', offsetY: 1 })
         .translate({ x: this.index * this.each })
       Row() {
         ForEach(this.choices, (name: string, i: number) => {
           Text(name).width(this.each).textAlign(TextAlign.Center).fontSize(this.textSize).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
-            .fontWeight(i === this.index ? FontWeight.Bold : FontWeight.Regular).fontColor($r('sys.color.font_primary'))
+            .fontWeight(i === this.index ? FontWeight.Bold : FontWeight.Regular)
+            .fontColor(i === this.index && this.chosen ? this.chosen : $r('sys.color.font_primary'))
             .accessibilitySelected(i === this.index)
         }, (name: string, i: number) => `${i} ${name}`)
       }
@@ -295,7 +299,7 @@ export struct GlassChoices {
 
   build() {
     Row() {
-      GlassSurface({ w: this.each * this.choices.length + 8, h: this.h, corner: this.h / 2, inset: 4, content: () => { this.inside() } })
+      GlassSurface({ w: this.each * this.choices.length + 8, h: this.h, corner: this.h / 2, inset: 4, tint: this.tint, content: () => { this.inside() } })
     }
     .onTouch((e: TouchEvent) => {
       if (e.touches.length > 0 && e.type !== TouchType.Cancel) {

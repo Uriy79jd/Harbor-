@@ -63,6 +63,19 @@
   {
    "name": "note_6",
    "value": "#FFE4D9FB"
-  }
- ]
+  },
+  {
+   "name": "ground_a_end",
+   "value": "#00FFE3B0"
+  },
+  {
+   "name": "ground_b_end",
+   "value": "#00CFE0FF"
+  },
+  {
+   "name": "ground_c_end",
+   "value": "#00F6D3E4"
+  },
+    { "name": "veil", "value": "#00FFFFFF" }
+  ]
 }

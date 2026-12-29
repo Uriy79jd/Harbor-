@@ -14,12 +14,14 @@ CALENDAR = ("com.ohos.calendar", "entry", "MainAbility")
 CLOCK = ("com.ohos.clock", "phone", "com.ohos.clock.phone")
 NOTES = ("app.harbor.notes", "entry", "MainAbility")
 WEATHER = ("com.ohos.weather", "entry", "EntryAbility")
-CALCULATOR = ("com.ohos.calculator", "phone", "MainAbility")
+CALCULATOR = ("app.harbor.calculator", "phone", "MainAbility")
 FILES = ("com.ohos.filemanager", "phone", "MainAbility")
 RECORDER = ("com.ohos.soundrecorder", "phone", "MainAbility")
 STORE = ("org.oniroproject.oniro_appstore", "entry", "EntryAbility")
 FLASHLIGHT = ("com.huawei.ohos.superbrightflashlight", "entry", "EntryAbility")
 VIDEOS = ("com.ohos.players", "phone", "MainAbility")
+CONTACTS = ("com.ohos.contacts", "entry", "com.ohos.contacts.MainAbility")
+KEYBOARD = ("dev.patrickgold.florisboard", "entry", "EntryAbility")
 TIPS = ("com.ohos.tips", "entry", "EntryAbility")
 
 DOCK, DESKTOP = -101, -100
@@ -50,6 +52,7 @@ ALL = [app(a, i) for i, a in enumerate((PHONE, MESSAGES, BROWSER, CAMERA))] + [
     app(NOTES, 2, 4, 0), app(CALCULATOR, 3, 4, 0),
     app(STORE, 0, 5, 0), app(WEATHER, 1, 5, 0), app(CALENDAR, 2, 5, 0), app(SETTINGS, 3, 5, 0),
     folder("harbor_tools", "Tools", (CLOCK, FILES, RECORDER, FLASHLIGHT, VIDEOS, TIPS), 0, 0, 1),
+    app(CONTACTS, 2, 0, 1), app(KEYBOARD, 3, 0, 1),
 ]
 
 

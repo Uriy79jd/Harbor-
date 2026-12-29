@@ -55,24 +55,31 @@ export function dress(name: string, kind: Object, own: Rules): void {
     console.error(`harbor: there is no ${name} to dress`);
     return;
   }
-  Object.keys(own).forEach(watch);
   const type = (kind as Function).prototype as Object;
   const old = type['observeComponentCreation2'] as Function;
+  let first = true;
   type['observeComponentCreation2'] = function (this: Object, draw: Function, part: Object): Object {
+    if (first) {                              // not earlier: Row and the others may not be there yet while an app is only loading
+      Object.keys(own).forEach(watch);
+      first = false;
+    }
     return old.call(this, under(own, this, draw), part);
   };
 }
 
 /* The same for a page whose file keeps it to itself: found by its name when it draws. */
 declare const ViewPU: Object;
-const named: Map<string, Rules> = new Map();
+const named: Map<string, Rules> = new Map(), ready: Set<Rules> = new Set();
 export function dressNamed(name: string, own: Rules): void {
-  Object.keys(own).forEach(watch);
   if (!named.size) {
     const type = (ViewPU as Function).prototype as Object;
     const old = type['observeComponentCreation2'] as Function;
     type['observeComponentCreation2'] = function (this: Object, draw: Function, part: Object): Object {
       const mine = named.get((this.constructor as Function).name);
+      if (mine && !ready.has(mine)) {
+        ready.add(mine);
+        Object.keys(mine).forEach(watch);
+      }
       return old.call(this, mine ? under(mine, this, draw) : draw, part);
     };
   }
