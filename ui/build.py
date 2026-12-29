@@ -53,7 +53,7 @@ def check(files):
             if not os.path.isfile(other):
                 continue            # Parts.ts is made here
             with open(other) as f:
-                there = set(re.findall(r"^export (?:function|const|let|class|enum) (\w+)", f.read(), re.M))
+                there = set(re.findall(r"^export (?:(?:async )?function|const|let|class|enum) (\w+)", f.read(), re.M))
             missing = {n.strip() for n in names.split(",")} - there
             if missing:
                 raise SystemExit(f"{path}: {os.path.basename(other)} has no {', '.join(missing)} (a type needs 'import type')")
@@ -146,8 +146,7 @@ def change(path, start, ours, files, package, level, more=lambda folder: {}):
 def main(system):
     sign.get_sdk()
     glass.main(system)
-    for script in sorted(glob.glob(f"{HERE}/*/install.sh")):
-        subprocess.run(["bash", script, system], check=True)
+    subprocess.run(["bash", f"{HERE}/wallpaper/install.sh", system], check=True)
     first_layout.write(f"{system}/system/etc/hw_launcher_default_workspace.json")
     change(f"{system}/{HOME}", "./ets/MainAbility/MainAbility.ets", "./ets/harbor/sceneboard/Main.ets", home_files, "sceneboard", 23, libraries)
     change(f"{system}/{BUTTONS}", "./ets/application/FloatingNavAbilityStage.ets", "./ets/harbor/Main.ets", button_files, "entry", 20)

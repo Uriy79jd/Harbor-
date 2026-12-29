@@ -16,14 +16,21 @@ function make(ui: Object, kind: string, start?: Object, options?: Object): Objec
 export class Picker extends NodeController {
   private shown = false;
   private more?: () => void;
+  private told: (open: boolean) => void;
+  constructor(told: (open: boolean) => void) {
+    super();
+    this.told = told;
+  }
   open(more?: () => void): void {
     this.shown = true;
     this.more = more;
     this.rebuild();
+    this.told(true);
   }
   close(): void {
     this.shown = false;
     this.rebuild();
+    this.told(false);
   }
   makeNode(ui: Object): Object | null {
     if (!this.shown) {
