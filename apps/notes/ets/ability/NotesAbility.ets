@@ -11,6 +11,7 @@ export default class NotesAbility extends UIAbility {
   onWindowStageCreate(stage: window.WindowStage): void {
     store.open(this.context.filesDir);
     Room.watch(stage);
+    AppStorage.setOrCreate<ResourceColor>('glassVeil', $r('app.color.veil'));
     stage.loadContent('pages/Notes', (e) => {
       if (e.code) {
         console.error(`Harbor notes: no page: ${JSON.stringify(e)}`);

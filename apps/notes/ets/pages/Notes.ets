@@ -120,7 +120,7 @@ struct Notes {
   private fade(): [ResourceColor, number][] {
     const at = (y: number): number => Math.min(1, Math.max(0, y / Math.max(1, this.tall)));
     const foot: number = this.tall - (this.keys > 0 ? 10 : this.bottom + 10) - 54;
-    return [['#00000000', 0], ['#00000000', at(this.top + 62)], ['#FF000000', at(this.top + 124)], ['#FF000000', at(foot - 26)], ['#2E000000', at(foot + 8)], ['#2E000000', 1]];
+    return [['#00000000', 0], ['#00000000', at(this.top + 98)], ['#FF000000', at(this.top + 127)], ['#FF000000', at(foot - 26)], ['#14000000', at(foot + 8)], ['#14000000', 1]];
   }
 
   private open(n: Note): void {

@@ -74,6 +74,7 @@ export struct GlassSurface {
   touch: boolean = true;
   side: Alignment = Alignment.Center;
   @BuilderParam content: () => void = nothing;
+  @StorageProp('glassVeil') veil: ResourceColor = Color.Transparent;     // an app whose ground is dark sets it, or the glass can hardly be seen there
   @State private down: boolean = false;
   @State private atX: number = 0;
   @State private atY: number = 0;
@@ -146,7 +147,7 @@ export struct GlassSurface {
     .clip(!SYSTEM_GLASS)
     .systemMaterial(glass(this.kind, this.tint, this.touch))
     .backgroundEffect(standIn(this.kind))
-    .backgroundColor(!SYSTEM_GLASS && this.tint ? this.tint : Color.Transparent)
+    .backgroundColor(!this.tint ? this.veil : SYSTEM_GLASS ? Color.Transparent : this.tint)
     .border({ width: SYSTEM_GLASS ? 0 : 0.8, radius: this.corner, color: '#4DFFFFFF' })     // undefined here would make the corners square again
     .shadow(SYSTEM_GLASS ? undefined : SHADE)
     .scale({ x: this.sx, y: this.sy })

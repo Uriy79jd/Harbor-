@@ -75,6 +75,7 @@
   {
    "name": "ground_c_end",
    "value": "#0040203A"
-  }
- ]
+  },
+    { "name": "veil", "value": "#1FFFFFFF" }
+  ]
 }
