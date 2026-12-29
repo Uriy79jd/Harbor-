@@ -1,10 +1,9 @@
 """With its three buttons on, OpenHarmony's home screen (SceneBoard) leaves the swipes for back and home on too. This turns them off while the buttons
 are on, and on again when a person chooses gestures in Settings. Four small functions of its program code are changed in place: what they wrote to
 the log makes room.
+The button for back goes on working, which the home screen counts among the swipes.
 Also a start of SceneBoard that takes long: when it learns only after the lock screen is drawn that there is no password, the lock screen opens itself for a
 swipe. The stock one stayed as it was, and a swipe then led to a page for the password that shows nothing.
-The back button itself goes the way of the swipe: it is a key that SceneBoard hears and hands to the swipe's code, but only while the swipe is on. That
-condition goes away, for the key alone.
 gestures.py SCENEBOARD.hap CHANGED"""
 import bisect
 import struct
@@ -99,18 +98,17 @@ def no_password(d):
 
 
 def back_button(d):
-    """SCBGestureBackViewModel.registerPcKeyCallback(key, enabled): enabled is taken for true."""
-    code = Code(d)
-    found = [at for cls, name, _, at in code.methods() if "/SCBGestureBackViewModel&" in cls and name == "#~@0>#registerPcKeyCallback"]
-    if len(found) != 1:
-        raise SystemExit(f"what hears the back button was found {len(found)} times")
-    registers, at = code.number(found[0])
-    for _ in range(3):
-        _, at = code.number(at)
-    test = d.find(bytes([0x60, registers + 4, 0xFB, 0x13]), at, at + 100)       # if (enabled)
-    if test < 0:
-        raise SystemExit("what hears the back button is not as expected")
-    d[test:test + 2] = b"\x02\xd5"                         # true, and nothing
+    """SCBGestureBackViewModel.registerPcKeyCallback, to which the button for back comes as a key: it did nothing while the swipe for back is off."""
+    code, spots = Code(d), []
+    for cls, name, _, at in code.methods():
+        if "/back/viewmodel/SCBGestureBackViewModel&" in cls and name == "#~@0>#registerPcKeyCallback":
+            for _ in range(4):
+                _, at = code.number(at)
+            spots.append(at)
+    # if (!enabled): the flag, its negation (true or false), and whether that is false
+    if len(spots) != 1 or d[spots[0] + 65] != 0x60 or bytes(d[spots[0] + 70:spots[0] + 77]) != bytes([0x51, 5, 0x02, 0x4D, 3, 0x03, 0xFB]):
+        raise SystemExit(f"the way of the back button is not as expected: {[bytes(d[at + 65:at + 80]).hex() for at in spots]}")
+    d[spots[0] + 72] = 0x03
 
 
 def change(d):
