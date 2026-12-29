@@ -8,7 +8,7 @@ enum {
     GPU_SURFACE_END,                        /* surface */
     GPU_CURRENT,                            /* context or 0, surface or 0 */
     GPU_SHOW,                               /* surface, buffer's fd, width, height, stride, swapped: copy it there */
-    GPU_IMAGE,                              /* fd, width, height, stride, swapped: a buffer to use as a texture */
+    GPU_IMAGE,                              /* fd, width, height, stride, swapped, the system's number for its format: a buffer to use as a texture */
     GPU_IMAGE_END,                          /* image */
     GPU_FENCE,                              /* everything so far on its way; an fd that says when, or -1 if there is nothing to wait for */
     GPU_LAST

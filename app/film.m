@@ -1,5 +1,6 @@
 /* The iPhone's cameras for OpenHarmony: on while one of its programs films, off otherwise. iOS asks the person the first time. */
 #import <AVFoundation/AVFoundation.h>
+#import <UIKit/UIKit.h>
 #include "../kernel/harbor.h"
 
 @interface Film : NSObject <AVCaptureVideoDataOutputSampleBufferDelegate>
@@ -79,17 +80,35 @@ static NSString *start(int which, int width, int height, int fps) {
     return s.isRunning ? nil : @"iOS did not turn it on";
 }
 
+/* Without iOS's leave the camera app would only show black, and not say why. */
+static void not_allowed(void) {
+    static bool told;
+    if (told) return;
+    told = true;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        UIViewController *over = UIApplication.sharedApplication.delegate.window.rootViewController;
+        UIAlertController *a = [UIAlertController alertControllerWithTitle:@"The camera is switched off for this app" message:@"iOS does not let Harbor use the camera, so its picture stays black. Switch Camera on in iOS's Settings (with LiveContainer, on LiveContainer's page), then open the camera again." preferredStyle:UIAlertControllerStyleAlert];
+        [a addAction:[UIAlertAction actionWithTitle:@"Later" style:UIAlertActionStyleCancel handler:nil]];
+        [a addAction:[UIAlertAction actionWithTitle:@"Open Settings" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) { [UIApplication.sharedApplication openURL:[NSURL URLWithString:UIApplicationOpenSettingsURLString] options:@{} completionHandler:nil]; }]];
+        [over presentViewController:a animated:YES completion:nil];
+    });
+}
+
 /* From a thread of a program, which does not wait. */
 static void turn(int which, int width, int height, int fps) {
     dispatch_async(work, ^{
         if (!width) { if (filming == which) { stop(); tell(@"harbor: camera off"); } return; }
         if ([AVCaptureDevice authorizationStatusForMediaType:AVMediaTypeVideo] == AVAuthorizationStatusNotDetermined) {
+            tell(@"harbor: asking iOS for the camera");
             dispatch_semaphore_t asked = dispatch_semaphore_create(0);
             [AVCaptureDevice requestAccessForMediaType:AVMediaTypeVideo completionHandler:^(BOOL yes) { dispatch_semaphore_signal(asked); }];
             dispatch_semaphore_wait(asked, DISPATCH_TIME_FOREVER);
         }
         stop();
-        NSString *why = [AVCaptureDevice authorizationStatusForMediaType:AVMediaTypeVideo] == AVAuthorizationStatusAuthorized ? start(which, width, height, fps) : @"not allowed in iOS's settings";
+        AVAuthorizationStatus may = [AVCaptureDevice authorizationStatusForMediaType:AVMediaTypeVideo];
+        NSString *why = nil;
+        if (may != AVAuthorizationStatusAuthorized) why = @"not allowed in iOS's settings", not_allowed();
+        else @try { why = start(which, width, height, fps); } @catch (NSException *x) { why = x.reason ?: x.name; stop(); }
         tell([NSString stringWithFormat:@"harbor: %s camera, %dx%d, %d a second: %@", which ? "front" : "back", width, height, fps, why ?: @"on"]);
     });
 }
@@ -97,7 +116,7 @@ static void turn(int which, int width, int height, int fps) {
 /* Before booting. */
 void film_ready(void (*say)(NSString *)) {
     tell = say;
-    if (![NSBundle.mainBundle objectForInfoDictionaryKey:@"NSCameraUsageDescription"]) return;       /* iOS ends an app that films without saying why */
+    if (![NSBundle.mainBundle objectForInfoDictionaryKey:@"NSCameraUsageDescription"]) { say(@"harbor: no camera: the app does not say what for"); return; }       /* iOS ends an app that films without saying why */
     work = dispatch_queue_create("harbor.camera", DISPATCH_QUEUE_SERIAL), pictures = dispatch_queue_create("harbor.pictures", DISPATCH_QUEUE_SERIAL);
     harbor_cameras(turn);
 }
