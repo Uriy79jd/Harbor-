@@ -1,5 +1,5 @@
 { "color": [
-  { "name": "start_background", "value": "#0B0D14" },
+  { "name": "start_background", "value": "#FF1C2B57" },
   { "name": "text", "value": "#FFF4F6FB" },
   { "name": "quiet", "value": "#A0F4F6FB" },
   { "name": "faint", "value": "#50F4F6FB" },
@@ -12,9 +12,9 @@
   { "name": "field", "value": "#24FFFFFF" },
   { "name": "edge", "value": "#26FFFFFF" },
   { "name": "sheet", "value": "#FF141824" },
-  { "name": "veil0", "value": "#000E1020" },
-  { "name": "veil1", "value": "#E60E1020" },
-  { "name": "back1", "value": "#FF101A33" },
-  { "name": "back2", "value": "#FF14122A" },
-  { "name": "back3", "value": "#FF0B0D14" }
+  { "name": "veil0", "value": "#00151731" },
+  { "name": "veil1", "value": "#E6151731" },
+  { "name": "back1", "value": "#FF1C2B57" },
+  { "name": "back2", "value": "#FF1E1B42" },
+  { "name": "back3", "value": "#FF12162C" }
 ] }
