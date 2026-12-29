@@ -5,39 +5,63 @@ import { clear, dressNamed, glass, nothing } from '../sceneboard/Glass';
 const TINT = '#2EFFFFFF';     // left without a color, the glass turns dark over bright parts of the wallpaper, and each widget looks another way
 const DATE = 46;              // the date stands this deep under the clock, but the row starts right at the digits
 
-/* Made while the screen is on, the lock screen's page is sometimes never laid out: everything is there and has no size, until the screen goes off and
- * on. What lies around it is then marked as waiting for a layout that the engine has dropped, and whatever asks from inside ends at that mark. So it is
- * measured from here. */
+/* A page made while the screen is on, as at a start, is sometimes never laid out: everything is there and has no size, is not drawn and feels no touch.
+ * The engine has then dropped what waited for a layout, and nothing asks again. OpenHarmony gets out of it when the screen goes off and on, because it
+ * makes the page anew: the page stands only while the screen is not "blank". So the same is done here, without the screen going off. */
+declare const ViewStackProcessor: Object;
 const seen: WeakSet<Object> = new WeakSet();
-function layOut(page: Object, tries: number = 0): void {
+let holder: { page: Object, id: number } | undefined, blank = false, remade = 0;
+function makeAnew(): void {
+  const state = holder?.page['slBindState'] as Object | undefined, kind = state && Object.getPrototypeOf(state) as Object;
+  if (!holder || !kind) {
+    return;
+  }
+  if (!seen.has(kind)) {
+    seen.add(kind);
+    const old = kind['getBlankScreen'] as Function;
+    kind['getBlankScreen'] = function (this: Object): boolean {
+      return blank || old.call(this) as boolean;
+    };
+  }
+  const { page, id } = holder;
+  blank = true;
+  try {
+    page['UpdateElement'](id);
+  } finally {
+    blank = false;
+  }
+  setTimeout(() => page['UpdateElement'](id), 50);
+}
+function look(page: Object): void {
   setTimeout(() => {
     try {
-      const home = page['getUIContext']()?.getFrameNodeById('MainPageView_Screen_Lock_Home') as Object | undefined;
-      const outer = home?.['getParent']() as Object | undefined, screen = outer?.['getParent']()?.['getMeasuredSize']() as Object | undefined;
-      if (home?.['getMeasuredSize']().width > 0) {
-        return;
-      }
-      if (outer && screen && screen['width'] as number > 0) {
-        outer['measure']({ maxSize: screen, minSize: { width: 0, height: 0 }, percentReference: screen });
-        outer['layout']({ x: 0, y: 0 });
-        console.warn('harbor: the lock screen had no size and was measured');
+      const size = page['getUIContext']()?.getFrameNodeById('MainPageView_Screen_Lock_Home')?.['getMeasuredSize']() as Object | undefined;
+      if (size && size['width'] === 0 && remade < 8) {
+        remade++;
+        console.warn(`harbor: the lock screen has no size and is made anew, ${remade}`);
+        makeAnew();
       }
     } catch (e) {
       console.error(`harbor: the lock screen's size: ${(e as Error)?.message}`);
     }
-    if (tries < 30) {
-      layOut(page, tries + 1);
-    }
-  }, tries ? 1000 : 400);
+  }, 1500 * (remade + 1));      // each time longer, so that a slow phone is not always interrupted
 }
 
 export function start(): void {
+  dressNamed('SCBScreenLock', {
+    'If.create': (old, args, page) => {
+      old(...args);
+      if (holder?.page !== page) {      // the first If is the one around the page
+        holder = { page: page, id: ViewStackProcessor['GetElmtIdToAccountFor']() as number };
+      }
+    },
+  });
   dressNamed('MainPageView', {
     'Stack.visibility': (old, args, page) => {
       old(...args);
       if (!seen.has(page)) {
         seen.add(page);
-        layOut(page);
+        look(page);
       }
     },
   });
