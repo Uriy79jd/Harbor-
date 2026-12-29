@@ -119,6 +119,8 @@ class Image:
         self.d1 = max((p[3] + p[6] for p in data), default=self.d0)
         self.d1_file = max((p[3] + p[5] for p in data), default=self.d0)
         need(self.d0 >= up(self.code_end, 4096), "data below code")
+        # What lay on a page of its own must do so afterwards: the web engine ends when a part of its data that it locks does not begin with a page.
+        self.lead = self.d0 % PAGE if self.d1 > self.d0 else 0
         self.old = bytearray(self.d1)                       # as it would be in memory, before anything moves
         for p in loads:
             self.old[p[3]:p[3] + p[5]] = raw[p[2]:p[2] + p[5]]
@@ -169,7 +171,7 @@ class Image:
         self.table_at = far
         self.sections_at = far + 24 * len(table)            # the linker looks for the names' table in the list of sections
         self.code_size = up(self.sections_at + 128)
-        self.shift = self.code_size - self.d0
+        self.shift = self.code_size + self.lead - self.d0
         mem = self.mem = bytearray(self.old)
         for at, make in self.patches.items():
             struct.pack_into("<I", mem, at, make() if callable(make) else make)
@@ -191,8 +193,8 @@ class Image:
             names = self.moved(self.dyn[5])
             struct.pack_into("<IIQQQQIIQQ", tail, self.sections_at + 64 - self.code_end, 0, 3, 2, names, names, self.dyn.get(10, 0), 0, 0, 1, 0)
         self.code_bytes = bytes(mem[:self.code_end]) + bytes(tail)
-        self.data_bytes = bytes(mem[self.d0:self.d1_file])
-        self.span = up(self.code_size + self.d1 - self.d0)
+        self.data_bytes = bytes(self.lead) + bytes(mem[self.d0:self.d1_file])
+        self.span = up(self.code_size + self.lead + self.d1 - self.d0)
         self.entry = struct.unpack_from("<Q", mem, 24)[0]
 
     def code(self):
@@ -224,6 +226,12 @@ class Image:
                 s = self.added_at + 4 * len(self.added)
                 self.add(0xA9BF7BF0, b(s + 4, self.entry_stub, True), 0xA8C17BF0, b(s + 12, at + 4))
                 self.patches[at] = b(at, s)
+            # musl's clone leaves the new thread's function and argument just below the new stack. That may be the caller's own (a program
+            # started without a stack of its own, as each web page's is), and there the jump above pushes its two registers. So 16 lower.
+            for i in np.nonzero(w[:-14] == 0xA9BF0C20)[0]:              # stp x0, x3, [x1, #-16]!
+                back = i + np.nonzero(w[i:i + 14] == 0xA8C103E1)[0]     # ldp x1, x0, [sp], #16
+                if len(back) and 0xD4000001 in w[i:back[0]]:
+                    self.patches[int(pc[i])], self.patches[int(pc[back[0]])] = 0xA9BE0C20, 0xA8C203E1
             for i in np.nonzero((w & 0xFFC00000) == 0xD5000000)[0]:     # system registers
                 at, word = int(pc[i]), int(w[i])
                 reg, which = word & 31, word & 0xFFFFFFE0
@@ -444,7 +452,7 @@ class Image:
                 if loads == 1:
                     p = [LOAD, 5, 0, 0, 0, self.code_size, self.code_size, PAGE]
                 elif loads == 2 and self.d1 > self.d0:
-                    p = [LOAD, 6, self.code_size, self.code_size, self.code_size, self.d1_file - self.d0, self.d1 - self.d0, PAGE]
+                    p = [LOAD, 6, self.code_size, self.code_size, self.code_size, self.lead + self.d1_file - self.d0, self.lead + self.d1 - self.d0, PAGE]
                 else:
                     p = None
             elif p[6] and self.in_data(p[3]) and p[0] != STACK:
