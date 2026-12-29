@@ -209,7 +209,7 @@ void harbor_list(char *text, size_t room) {
 #ifdef __APPLE__
 #include <mach/mach.h>
 #include <dlfcn.h>
-enum { TALLY = 1024 };
+enum { TALLY = 8192 };
 static struct { uint64_t key; uint32_t n; uint64_t in, at, program; char who[34]; } tally[TALLY];
 static k_lock tally_l = K_LOCK_INIT; static uint32_t samples, looks;
 static uint64_t start_of(uint64_t pc) { Dl_info i; return pc && dladdr((void *)pc, &i) && i.dli_saddr ? (uint64_t)i.dli_saddr : 0; }
@@ -239,13 +239,16 @@ void harbor_sample(void) {
             if ((r[0] & bare) <= fp) break;
             fp = r[0] & bare;
         }
-        uint64_t page = program >> 12, key = (at * 31 + in) * 31 + page;
+        uint64_t page = program >> 16, key = (at * 31 + in) * 31 + page;
         for (const char *w = found[i].who; *w; w++) key = key * 131 + (unsigned char)*w;
         key |= 1;
         k_lock_host(&tally_l);
         samples++;
-        for (uint32_t k = 0; k < 64; k++) {
-            uint32_t slot = (uint32_t)((key ^ key >> 29) + k) % TALLY;
+        uint32_t first = (uint32_t)(key ^ key >> 29) % TALLY, rare = first;
+        for (uint32_t k = 0; k <= 64; k++) {
+            uint32_t slot = (first + k) % TALLY;
+            if (k == 64) slot = rare, tally[slot].key = 0, tally[slot].n = 0;       /* no room: the rarest one goes */
+            else if (tally[slot].n < tally[rare].n) rare = slot;
             if (tally[slot].key == key || !tally[slot].key) {
                 if (!tally[slot].key) tally[slot].key = key, tally[slot].in = in, tally[slot].at = at, tally[slot].program = at ? 0 : program, memcpy(tally[slot].who, found[i].who, 34);
                 tally[slot].n++;
