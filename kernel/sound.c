@@ -326,14 +326,28 @@ static void pcm_close(k_file *f) {
 static void sound_stat(k_file *f, struct l_stat *s) { s->mode = 020666, s->dev = 5, s->rdev = 116 << 8 | (f->p ? 16 + (uint64_t)((stream *)f->p)->way * 8 : 0); }
 static const k_ops pcm_ops = { .name = "/dev/snd/pcm", .poll = pcm_poll, .ioctl = pcm_ioctl, .map = pcm_map, .stat = sound_stat, .close = pcm_close };
 
-/* ---- the card itself, and its two volumes ---- */
-static const char *const names[2] = { "Master Playback Volume", "Master Capture Volume" };
+/* ---- the card itself, and its controls: those that the system's driver asks for. It refuses to play without the switches. ---- */
+static const struct { char name[44]; int8_t way, onoff; } controls[] = {        /* way -1: kept, and without effect */
+    { "Master Playback Volume", PLAY, 0 }, { "Master Playback Switch", PLAY, 1 }, { "PCM Playback Switch", PLAY, 1 }, { "PCM Switch", PLAY, 1 }, { "PCM Volume", -1, 0 },
+    { "Mic Volume", RECORD, 0 }, { "Mic Capture Switch", RECORD, 1 }, { "Mic Switch", RECORD, 1 },
+};
+enum { CONTROLS = LEN(controls) };
+static _Atomic int values[CONTROLS] = { 100, 1, 1, 1, 100, 100, 1, 1 };
+static bool set_control(int i, int v) {
+    bool other = atomic_exchange(&values[i], v) != v;
+    for (int way = PLAY; way <= RECORD; way++) {
+        int all = 100;
+        for (int k = 0; k < CONTROLS; k++) if (controls[k].way == way) all = controls[k].onoff ? all * values[k] : all * values[k] / 100;
+        volume[way] = all;
+    }
+    return other;
+}
 typedef struct { uint32_t number; int32_t where; uint32_t device, sub; char name[44]; uint32_t index; } element;
 static int find(const element *e) {         /* by name if there is one: the system's driver says number 1 for both */
-    for (int i = 0; i < 2; i++) if (*e->name ? !strncmp(e->name, names[i], 44) : e->number == (uint32_t)i + 1) return i;
+    for (int i = 0; i < CONTROLS; i++) if (*e->name ? !strncmp(e->name, controls[i].name, 44) : e->number == (uint32_t)i + 1) return i;
     return -1;
 }
-static void name(element *e, int i) { memset(e, 0, sizeof *e), e->number = (uint32_t)i + 1, e->where = 2, strcpy(e->name, names[i]); }
+static void name(element *e, int i) { memset(e, 0, sizeof *e), e->number = (uint32_t)i + 1, e->where = 2, strcpy(e->name, controls[i].name); }
 static int64_t card_work(k_file *f, uint32_t nr, uint64_t *b) {
     uint32_t *w = (uint32_t *)b; char *c = (char *)b; int i;
     switch (nr) {
@@ -341,13 +355,13 @@ static int64_t card_work(k_file *f, uint32_t nr, uint64_t *b) {
     case 0x01: memset(b, 0, 376), strcpy(c + 8, "AudioPCI"), strcpy(c + 24, "Harbor"), strcpy(c + 40, "iPhone"), strcpy(c + 72, "iPhone"), strcpy(c + 168, "iPhone"); return 0;     /* the name is the one the image expects: vendor/etc/hdfconfig/alsa_adapter.json */
     case 0x10: {
         uint32_t from = w[0], room = w[1], n = 0;
-        for (; from + n < 2 && n < room; n++) { element e; name(&e, (int)(from + n)); if (!k_copy((void *)(b[2] + n * sizeof e), &e, sizeof e)) return -L_EFAULT; }
-        w[2] = n, w[3] = 2;
+        for (; from + n < CONTROLS && n < room; n++) { element e; name(&e, (int)(from + n)); if (!k_copy((void *)(b[2] + n * sizeof e), &e, sizeof e)) return -L_EFAULT; }
+        w[2] = n, w[3] = CONTROLS;
         return 0;
     }
-    case 0x11: if ((i = find((element *)b)) < 0) return -L_ENOENT; memset(b, 0, 272), name((element *)b, i), w[16] = 2, w[17] = 3, w[18] = 2, w[19] = 0, b[10] = 0, b[11] = 100, b[12] = 1; return 0;
-    case 0x12: if ((i = find((element *)b)) < 0) return -L_ENOENT; name((element *)b, i), b[9] = b[10] = (uint64_t)volume[i]; return 0;
-    case 0x13: if ((i = find((element *)b)) < 0) return -L_ENOENT; if (b[9] > 100) return -L_EINVAL; { int old = atomic_exchange(&volume[i], (int)b[9]); return old != (int)b[9]; }
+    case 0x11: if ((i = find((element *)b)) < 0) return -L_ENOENT; memset(b, 0, 272), name((element *)b, i), w[16] = controls[i].onoff ? 1 : 2, w[17] = 3, w[18] = 2, w[19] = 0, b[10] = 0, b[11] = controls[i].onoff ? 1 : 100, b[12] = 1; return 0;
+    case 0x12: if ((i = find((element *)b)) < 0) return -L_ENOENT; name((element *)b, i), b[9] = b[10] = (uint64_t)values[i]; return 0;
+    case 0x13: if ((i = find((element *)b)) < 0) return -L_ENOENT; if (b[9] > (controls[i].onoff ? 1 : 100)) return -L_EINVAL; return set_control(i, (int)b[9]);
     case 0x14: case 0x15: case 0x32: return 0;
     case 0x16: return 0;
     case 0x20: case 0x40: case 0x43: w[0] = UINT32_MAX; return 0;      /* neither synthesizers nor MIDI */
