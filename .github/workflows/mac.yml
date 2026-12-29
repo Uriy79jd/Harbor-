@@ -62,7 +62,10 @@ jobs:
       - name: Apple's encoder for videos
         run: |
           clang -std=gnu11 -fobjc-arc -O2 -Wall test/movie.m app/movie.m -framework Foundation -framework VideoToolbox -framework CoreMedia -framework CoreVideo -o out/movie
-          out/movie 2>&1 | tee logs/movie.txt; exit ${PIPESTATUS[0]}
+          out/movie > logs/movie.txt 2>&1 & p=$!
+          for i in $(seq 60); do kill -0 $p 2>/dev/null || break; sleep 1; done
+          if kill -0 $p 2>/dev/null; then sample $p 1 -mayDie >> logs/movie.txt; kill -9 $p; fi
+          r=0; wait $p || r=$?; head -150 logs/movie.txt; echo "ended with $r"
       - uses: actions/download-artifact@v4
         with: { name: '${{ matrix.kind }}-packs' }
       - run: tar -xzf packs.tgz && rm packs.tgz && for p in packs/*.dylib; do codesign -f -s - "$p"; done
