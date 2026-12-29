@@ -8,12 +8,12 @@ export struct TimePage {
   @Consume('stack') stack: NavPathStack
 
   build() {
-    Page({ title: 'Date & time' }) {
+    Page({ title: 'Date & time', back: () => { this.zone = sys.zone() } }) {
       Column() {
         Pane() {
-          Switch_({ title: '24-hour time', on: this.day, change: (v: boolean) => { sys.set24(v) } })
+          Switch_({ title: '24-hour time', on: this.day, change: (v: boolean) => { this.day = v; sys.set24(v) } })
           Rule()
-          Row_({ title: 'Time zone', value: this.zone.replace(/_/g, ' '), tap: () => { this.stack.pushPathByName('zone', null, () => { this.zone = sys.zone() }) } })
+          Row_({ title: 'Time zone', value: this.zone.replace(/_/g, ' '), tap: () => { this.stack.pushPathByName('zone', null) } })
         }
         Pane({ note: 'The time itself comes from your iPhone.' }) {
           TextClock({ timeZoneOffset: undefined }).format(this.day ? 'HH:mm:ss' : 'hh:mm:ss a').fontSize(34).fontWeight(FontWeight.Bold).fontColor($r('app.color.ink')).padding(16)
@@ -104,17 +104,17 @@ export struct LanguagePage {
   @Consume('stack') stack: NavPathStack
 
   build() {
-    Page({ title: 'Language & region' }) {
+    Page({ title: 'Language & region', back: () => { this.region = sys.region() } }) {
       Column() {
         Pane() {
-          Row_({ title: 'Region', value: this.region, tap: () => { this.stack.pushPathByName('region', null) } })
+          Row_({ title: 'Region', value: sys.regionName(this.region), tap: () => { this.stack.pushPathByName('region', null) } })
         }
         Pane({ title: 'Language', note: 'Harbor\'s new Settings itself is in English for now.' }) {
           ForEach(this.all, (c: sys.Choice, i: number) => {
             if (i > 0) {
               Rule()
             }
-            Row_({ title: c.name, note: c.note === c.name ? '' : c.note, picked: this.now === c.id, arrow: false, tap: () => { if (sys.setLanguage(c.id)) { this.now = c.id } } })
+            Row_({ title: c.name, note: c.note === c.name ? '' : c.note, picked: sys.sameLanguage(this.now, c.id), arrow: false, tap: () => { if (sys.setLanguage(c.id)) { this.now = c.id } } })
           }, (c: sys.Choice) => c.id)
         }
       }

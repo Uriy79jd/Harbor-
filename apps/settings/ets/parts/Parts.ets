@@ -239,6 +239,7 @@ export struct Round {
 @Component
 export struct Page {
   title: string = ''
+  back: Do = () => {}           // the page is seen, again too after one above it closed
   @BuilderParam content: () => void
   @Consume('stack') stack: NavPathStack
   @StorageProp('roomTop') top: number = 40
@@ -262,7 +263,7 @@ export struct Page {
         Column() { Foot() }.width('100%').height('100%').justifyContent(FlexAlign.End).hitTestBehavior(HitTestMode.None)
         Round({ name: 'Back', tap: () => { this.stack.pop() } }).margin({ left: 16, top: this.top + 8 })
       }.width('100%').height('100%')
-    }.hideTitleBar(true)
+    }.hideTitleBar(true).onShown(() => this.back())
   }
 }
 

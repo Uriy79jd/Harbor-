@@ -151,6 +151,12 @@ export function languages(): Choice[] {
 }
 export function setLanguage(id: string): boolean { return get('language', () => { i18n.System.setSystemLanguage(id); return true }, false) }
 export function region(): string { return get('region', () => i18n.System.getSystemRegion(), 'US') }
+export function regionName(id: string): string { return get('region', () => i18n.System.getDisplayCountry(id, language(), true), id) || id }
+/* 'en-GB' is the list's 'en-Latn-US': the script counts only where both name one, as Chinese does. */
+export function sameLanguage(a: string, b: string): boolean {
+  const script = (l: string): string => l.split('-').find((p, i) => i > 0 && p.length === 4) ?? ''
+  return a.split('-')[0] === b.split('-')[0] && (!script(a) || !script(b) || script(a) === script(b))
+}
 export function regions(): Choice[] {
   return get('regions', () => i18n.System.getSystemCountries(language()).map(c => ({ id: c, name: i18n.System.getDisplayCountry(c, language(), true), note: c })).sort((a, b) => a.name.localeCompare(b.name)), [])
 }
