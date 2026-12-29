@@ -264,6 +264,8 @@ export struct GlassChoices {
   @Prop each: number = 84;
   @Prop h: number = 44;
   @Prop textSize: number = 15;
+  @Prop chosen: string = '';                               // the colour of the chosen one's words, if not that of the others
+  @Prop tint: string = '';
   onPick: (index: number) => void = () => {};
 
   private pick(x: number): void {
@@ -286,7 +288,8 @@ export struct GlassChoices {
       Row() {
         ForEach(this.choices, (name: string, i: number) => {
           Text(name).width(this.each).textAlign(TextAlign.Center).fontSize(this.textSize).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
-            .fontWeight(i === this.index ? FontWeight.Bold : FontWeight.Regular).fontColor($r('sys.color.font_primary'))
+            .fontWeight(i === this.index ? FontWeight.Bold : FontWeight.Regular)
+            .fontColor(i === this.index && this.chosen ? this.chosen : $r('sys.color.font_primary'))
             .accessibilitySelected(i === this.index)
         }, (name: string, i: number) => `${i} ${name}`)
       }
@@ -295,7 +298,7 @@ export struct GlassChoices {
 
   build() {
     Row() {
-      GlassSurface({ w: this.each * this.choices.length + 8, h: this.h, corner: this.h / 2, inset: 4, content: () => { this.inside() } })
+      GlassSurface({ w: this.each * this.choices.length + 8, h: this.h, corner: this.h / 2, inset: 4, tint: this.tint, content: () => { this.inside() } })
     }
     .onTouch((e: TouchEvent) => {
       if (e.touches.length > 0 && e.type !== TouchType.Cancel) {
