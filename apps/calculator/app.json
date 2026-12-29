@@ -5,7 +5,7 @@
     "requestPermissions": [{ "name": "ohos.permission.VIBRATE" }],
     "abilities": [{
       "name": "MainAbility", "srcEntry": "./ets/entry/MainAbility.ets", "description": "$string:app_name", "label": "$string:app_name", "icon": "$media:icon",
-      "startWindowIcon": "$media:icon", "startWindowBackground": "$color:back", "exported": true, "orientation": "portrait",
+      "startWindowIcon": "$media:start", "startWindowBackground": "$color:back", "exported": true, "orientation": "portrait",
       "skills": [{ "entities": ["entity.system.home"], "actions": ["action.system.home"] }]
     }]
   }

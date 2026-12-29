@@ -5,7 +5,7 @@ import { Memory } from '../model/Memory';
 import { GlassButton } from '../common/Glass';
 
 const EDGE = 18, GAP = 11, BAR = 44;
-const OPERATOR = '#D9FF8A1F';
+const OPERATOR = '#A6FF8A1F';
 const MAIN: string[][] = [['C', '()', '%', '÷'], ['7', '8', '9', '×'], ['4', '5', '6', '−'], ['1', '2', '3', '+'], ['±', '0', '.', '=']];
 const MORE: string[][] = [['2nd', 'sin(', 'cos(', 'tan(', 'π'], ['√(', '²', '^', '⁻¹', 'e'], ['ln(', 'log(', '!', '(', ')']];
 const SECOND: string[][] = [['2nd', 'sin⁻¹(', 'cos⁻¹(', 'tan⁻¹(', 'π'], ['∛(', '³', '^', '⁻¹', 'e'], ['ln(', 'log(', '!', '(', ')']];
@@ -49,6 +49,7 @@ struct Index {
   @State degrees: boolean = true;
   @State list: boolean = false;
   @State history: Sum[] = [];
+  @StorageProp('dark') dark: boolean = false;
   @StorageProp('roomTop') top: number = 44;
   @StorageProp('roomBottom') bottom: number = 48;
   @State wide: number = 0;
@@ -115,6 +116,11 @@ struct Index {
     }).catch(() => {});
   }
 
+  /* On a dark ground, clear glass alone is hardly to be seen. */
+  private veil(): string {
+    return this.dark ? '#26FFFFFF' : '';
+  }
+
   /* The keys get what they need to be round, less where the screen is low; what is left is the display's. */
   private each(columns: number): number {
     return (this.wide - 2 * EDGE - (columns - 1) * GAP) / columns;
@@ -162,11 +168,12 @@ struct Index {
   @Builder
   bar() {
     Row({ space: GAP }) {
-      GlassButton({ symbol: $r('sys.symbol.arrow_counterclockwise_clock'), hint: 'History', w: 56, h: BAR, corner: BAR / 2, textSize: 22, ink: $r('app.color.text'), onPress: () => {
+      GlassButton({ symbol: $r('sys.symbol.arrow_counterclockwise_clock'), hint: 'History', w: 56, h: BAR, corner: BAR / 2, textSize: 22, ink: $r('app.color.text'), tint: this.veil(), onPress: () => {
         this.feel();
         this.list = true;
       } })
-      GlassButton({ label: 'ƒ(x)', hint: 'Scientific', w: 64, h: BAR, corner: BAR / 2, textSize: 18, ink: $r('app.color.text'), selected: this.more, onPress: () => {
+      GlassButton({ label: 'ƒ(x)', hint: 'Scientific', w: 64, h: BAR, corner: BAR / 2, textSize: 18, ink: $r('app.color.text'), tint: this.more ? '' : this.veil(),
+        selected: this.more, onPress: () => {
         this.feel();
         this.getUIContext().animateTo({ duration: 260, curve: Curve.EaseOut }, () => {
           this.more = !this.more;
@@ -174,10 +181,10 @@ struct Index {
       } })
       if (this.more) {
         GlassButton({ label: this.degrees ? 'Deg' : 'Rad', hint: this.degrees ? 'Degrees' : 'Radians', w: 64, h: BAR, corner: BAR / 2,
-          textSize: 17, ink: $r('app.color.text'), onPress: () => this.angle() })
+          textSize: 17, ink: $r('app.color.text'), tint: this.veil(), onPress: () => this.angle() })
       }
       Blank()
-      GlassButton({ symbol: $r('sys.symbol.delete_left'), hint: 'Delete', w: 64, h: BAR, corner: BAR / 2, textSize: 24, ink: $r('app.color.text'), quick: true, onPress: () => {
+      GlassButton({ symbol: $r('sys.symbol.delete_left'), hint: 'Delete', w: 64, h: BAR, corner: BAR / 2, textSize: 24, ink: $r('app.color.text'), tint: this.veil(), quick: true, onPress: () => {
         this.feel();
         this.keys.back();
         this.look();
@@ -193,7 +200,7 @@ struct Index {
         Text('History').fontSize(22).fontWeight(FontWeight.Bold).fontColor($r('app.color.text'))
         Blank()
         if (this.history.length > 0) {
-          GlassButton({ symbol: $r('sys.symbol.trash'), hint: 'Clear history', w: BAR, h: BAR, corner: BAR / 2, textSize: 20, ink: $r('app.color.text'), onPress: () => {
+          GlassButton({ symbol: $r('sys.symbol.trash'), hint: 'Clear history', w: BAR, h: BAR, corner: BAR / 2, textSize: 20, ink: $r('app.color.text'), tint: this.veil(), onPress: () => {
             this.feel();
             this.memory.clear();
             this.history = [];
@@ -251,7 +258,7 @@ struct Index {
               Row({ space: GAP }) {
                 ForEach(row, (key: string, at: number) => {
                   GlassButton({ label: label(key), hint: spoken(key), w: this.each(4), h: this.row(), corner: this.row() / 2, textSize: this.more ? 24 : 30,
-                    ink: at === 3 ? Color.White : $r('app.color.text'), tint: at === 3 ? OPERATOR : '', quick: true, onPress: () => this.hit(key) })
+                    ink: at === 3 ? Color.White : $r('app.color.text'), tint: at === 3 ? OPERATOR : this.veil(), quick: true, onPress: () => this.hit(key) })
                 }, (key: string) => key)
               }
             }, (row: string[]) => row.join(' '))
