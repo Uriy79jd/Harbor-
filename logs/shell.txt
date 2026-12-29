@@ -1,0 +1,67 @@
+[ 418.842] kernel: address space: 133816710 MB free, 100204544 MB in one piece: free 0+4133M free 0x104800000+1616M taken 0x180000000+1623M/5 taken 0x27c22c000+2109M/0 free 0x300000000+52224M taken 0xfc0000000+1024M/0 taken 0x1000000000+393216M/0 free 0x7000000000+100204544M free 0x600020000000+33553888M
+[ 418.842] kernel: room for the web engine: 0x400000000
+[ 418.842] kernel: room for the web engine: 0x600000000
+[ 418.842] kernel: room for the web engine: 0x800000000
+[ 418.842] kernel: room for the web engine: 0xa00000000
+[ 418.870] kernel: memory rules: 0 0 0(57) 0 0 0 0 0 0 0 0 0
+[ 418.876] kernel: sh[1] runs /system/bin/sh
+[ 418.878] kernel: sh[1]: 1024 MB of addresses at 0x300000000, asked for at 0
+[ 418.882] kernel: uname[2] runs /bin/uname
+[ 418.883] kernel: uname[2]: 1024 MB of addresses at 0x340000000, asked for at 0
+Linux localhost 6.6.101 #1 SMP PREEMPT aarch64 Toybox
+[ 418.885] kernel: uname[2] ended, status 0
+[ 418.885] kernel: id[3] runs /bin/id
+[ 418.888] kernel: id[3]: 1024 MB of addresses at 0x340000000, asked for at 0
+HiLogAdapter_init: Can't connect to server. Errno: 2
+HiLogAdapter_init: Can't connect to server. Errno: 2
+HiLogAdapter_init: Can't connect to server. Errno: 2
+HiLogAdapter_init: Can't connect to server. Errno: 2
+HiLogAdapter_init: Can't connect to server. Errno: 2
+HiLogAdapter_init: Can't connect to server. Errno: 2
+HiLogAdapter_init: Can't connect to server. Errno: 2
+HiLogAdapter_init: Can't connect to server. Errno: 2
+HiLogAdapter_init: Can't connect to server. Errno: 2
+HiLogAdapter_init: Can't connect to server. Errno: 2
+uid=0(root) gid=0(root) groups=0(root)
+[ 418.891] kernel: id[3] ended, status 0
+a
+b
+[ 419.095] kernel: sh[4] ended, status 0
+[ 419.096] kernel: ls[5] runs /bin/ls
+[ 419.098] kernel: ls[5]: 1024 MB of addresses at 0x340000000, asked for at 0
+[ 419.100] kernel: ls[5] ended, status 0
+bin
+chip_ckm
+chip_prod
+chipset
+config
+data
+dev
+eng_chipset
+eng_system
+etc
+init
+lib
+lib64
+mnt
+module_update
+opt
+proc
+run
+storage
+sys
+sys_prod
+system
+tmp
+updater
+usr
+var
+vendor
+[ 419.101] kernel: sh[6] ended, status 0
+[ 419.102] kernel: ps[7] runs /bin/ps
+[ 419.104] kernel: ps[7]: 1024 MB of addresses at 0x340000000, asked for at 0
+    PID TTY          TIME CMD            
+      7 ?        00:00:00 ps
+      1 ?        00:00:00 sh
+[ 419.104] kernel: ps[7] ended, status 0
+[ 419.104] kernel: sh[1] ended, status 0

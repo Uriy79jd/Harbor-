@@ -1,0 +1,10 @@
+[ 417.425] kernel: address space: 133816711 MB free, 100204544 MB in one piece: free 0+4165M free 0x106000000+1560M taken 0x180000000+1623M/5 taken 0x27c22c000+2109M/0 free 0x300000000+52224M taken 0xfc0000000+1024M/0 taken 0x1000000000+393216M/0 free 0x7000000000+100204544M free 0x600020000000+33553888M
+[ 417.425] kernel: room for the web engine: 0x400000000
+[ 417.425] kernel: room for the web engine: 0x600000000
+[ 417.425] kernel: room for the web engine: 0x800000000
+[ 417.425] kernel: room for the web engine: 0xa00000000
+[ 417.519] kernel: memory rules: 0 0 0(57) 0 0 0 0 0 0 0 0 0
+[ 417.892] kernel: toybox[1] runs /system/bin/toybox
+[ 417.909] kernel: toybox[1]: 1024 MB of addresses at 0x300000000, asked for at 0
+it works
+[ 417.911] kernel: toybox[1] ended, status 0

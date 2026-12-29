@@ -1,0 +1,673 @@
+Analysis of sampling run (pid 8846) every 1 millisecond
+Process:         run [8846]
+Path:            /Users/USER/*/run
+Load Address:    0x1044d4000
+Identifier:      run
+Version:         0
+Code Type:       ARM64
+Platform:        iOS Simulator
+Parent Process:  launchd_sim [2278]
+Target Type:     live task
+
+Date/Time:       2026-12-29 09:37:15.066 +0000
+Launch Time:     2026-12-29 09:34:54.246 +0000
+OS Version:      macOS 15.8.3 (24H241)
+Report Version:  7
+Analysis Tool:   /usr/bin/sample
+
+Physical footprint:         1.3G
+Physical footprint (peak):  1.6G
+Idle exit:                  untracked
+----
+
+Call graph:
+    1062 Thread_29281   DispatchQueue_1: com.apple.main-thread  (serial)
+    + 1062 start  (in dyld) + 6076  [0x104aaeb98]
+    +   1062 start_sim  (in dyld_sim) + 20  [0x1049893d0]
+    +     1058 main  (in run) + 896  [0x1044d5200]  run.c:172
+    +     ! 1058 usleep  (in libsystem_c.dylib) + 64  [0x1801b28a0]
+    +     !   1058 nanosleep  (in libsystem_c.dylib) + 216  [0x1801b29cc]
+    +     !     1058 __semwait_signal  (in libsystem_kernel.dylib) + 8  [0x1048cfe44]
+    +     3 main  (in run) + 1008  [0x1044d5270]  run.c:172
+    +     ! 3 fopen  (in libsystem_c.dylib) + 128  [0x18017b0a4]
+    +     !   3 open$NOCANCEL  (in libsystem_kernel.dylib) + 72  [0x1048e0174]
+    +     !     3 __open_nocancel  (in libsystem_kernel.dylib) + 8  [0x1048cd6dc]
+    +     1 main  (in run) + 1704  [0x1044d5528]  run.c:172
+    +       1 harbor_wait  (in run) + 80  [0x1044eab18]  harbor.c:101
+    +         1 _os_unfair_lock_lock_slow  (in libsystem_platform.dylib) + 172  [0x1048ad3dc]
+    +           1 __ulock_wait2  (in libsystem_kernel.dylib) + 8  [0x1048d9ae0]
+    1062 Thread_29419
+    + 1062 thread_start  (in libsystem_pthread.dylib) + 8  [0x10484d998]
+    +   1062 _pthread_start  (in libsystem_pthread.dylib) + 104  [0x1048525ac]
+    +     1061 timer_thread  (in run) + 136  [0x104501978]  sleep.c:148
+    +     ! 1061 _pthread_cond_wait  (in libsystem_pthread.dylib) + 1020  [0x104852aa0]
+    +     !   1061 __psynch_cvwait  (in libsystem_kernel.dylib) + 8  [0x1048d0014]
+    +     1 timer_thread  (in run) + 224  [0x1045019d0]  sleep.c:132
+    +       1 k_wake  (in run) + 60  [0x10450124c]  sleep.c:47
+    +         1 k_wake  (in run) + 60  [0x10450124c]  sleep.c:47
+    +           1 _pthread_mutex_firstfit_unlock_slow  (in libsystem_pthread.dylib) + 236  [0x10484d920]
+    +             1 _pthread_mutex_firstfit_wake  (in libsystem_pthread.dylib) + 24  [0x10484fb38]
+    +               1 __psynch_mutexdrop  (in libsystem_kernel.dylib) + 8  [0x1048cf71c]
+    1062 Thread_29420
+    + 1062 thread_start  (in libsystem_pthread.dylib) + 8  [0x10484d998]
+    +   1062 _pthread_start  (in libsystem_pthread.dylib) + 104  [0x1048525ac]
+    +     1026 sampler  (in run) + 16  [0x1044d7004]  run.c:148
+    +     ! 1026 usleep  (in libsystem_c.dylib) + 64  [0x1801b28a0]
+    +     !   1024 nanosleep  (in libsystem_c.dylib) + 216  [0x1801b29cc]
+    +     !   : 1024 __semwait_signal  (in libsystem_kernel.dylib) + 8  [0x1048cfe44]
+    +     !   1 nanosleep  (in libsystem_c.dylib) + 224  [0x1801b29d4]
+    +     !   : 1 __error  (in libsystem_kernel.dylib) + 0  [0x1048cd4fc]
+    +     !   1 nanosleep  (in libsystem_c.dylib) + 216  [0x1801b29cc]
+    +     36 sampler  (in run) + 20  [0x1044d7008]  run.c:148
+    +       30 harbor_sample  (in run) + 104,196,...  [0x1044eb8e8,0x1044eb944,...]  harbor.c:222
+    +       4 harbor_sample  (in run) + 288  [0x1044eb9a0]  harbor.c:226
+    +       : 3 dyld4::APIs::dladdr(void const*, dl_info*)  (in dyld_sim) + 228  [0x1049a70e8]
+    +       : | 1 dyld3::MachOLoaded::findClosestSymbol(unsigned long long, char const**, unsigned long long*) const  (in dyld_sim) + 72  [0x1049b4088]
+    +       : | + 1 dyld3::MachOLoaded::getLinkEditPointers(Diagnostics&, dyld3::MachOLoaded::LinkEditInfo&) const  (in dyld_sim) + 0  [0x1049b34d4]
+    +       : | 1 dyld3::MachOLoaded::findClosestSymbol(unsigned long long, char const**, unsigned long long*) const  (in dyld_sim) + 196  [0x1049b4104]
+    +       : | + 1 mach_o::Header::forEachSection(void (mach_o::Header::SectionInfo const&, bool&) block_pointer) const  (in dyld_sim) + 96  [0x1049c23c4]
+    +       : | +   1 mach_o::Header::forEachLoadCommand(void (load_command const*, bool&) block_pointer) const  (in dyld_sim) + 200  [0x1049c0d94]
+    +       : | +     1 invocation function for block in mach_o::Header::forEachSection(void (mach_o::Header::SectionInfo const&, bool&) block_pointer) const  (in dyld_sim) + 532  [0x1049c3bc8]
+    +       : | 1 dyld3::MachOLoaded::findClosestSymbol(unsigned long long, char const**, unsigned long long*) const  (in dyld_sim) + 328  [0x1049b4188]
+    +       : 1 dyld4::APIs::dladdr(void const*, dl_info*)  (in dyld_sim) + 0  [0x1049a7004]
+    +       1 harbor_sample  (in run) + 140  [0x1044eb90c]  harbor.c:223
+    +       1 harbor_sample  (in run) + 572  [0x1044ebabc]  harbor.c:233
+    +         1 dyld4::APIs::dladdr(void const*, dl_info*)  (in dyld_sim) + 184  [0x1049a70bc]
+    +           1 dyld4::APIs::findImageMappedAt(void const*, dyld3::MachOLoaded const**, bool*, char const**, void const**, unsigned long long*, unsigned char*, dyld4::Loader const**)  (in dyld_sim) + 528  [0x1049a6b14]
+    +             1 dyld4::RuntimeLocks::withLoadersReadLock(void () block_pointer)  (in dyld_sim) + 60  [0x10498f518]
+    +               1 invocation function for block in dyld4::APIs::findImageMappedAt(void const*, dyld3::MachOLoaded const**, bool*, char const**, void const**, unsigned long long*, unsigned char*, dyld4::Loader const**)  (in dyld_sim) + 52  [0x1049a6c20]
+    1062 Thread_29423
+    + 1062 thread_start  (in libsystem_pthread.dylib) + 8  [0x10484d998]
+    +   1062 _pthread_start  (in libsystem_pthread.dylib) + 104  [0x1048525ac]
+    +     1062 keep  (in run) + 104  [0x104500c50]  share.c:98
+    +       1062 _pthread_cond_wait  (in libsystem_pthread.dylib) + 976  [0x104852a74]
+    +         1062 __psynch_cvwait  (in libsystem_kernel.dylib) + 8  [0x1048d0014]
+    1062 Thread_29424
+    + 1062 k_entry  (in run) + 196  [0x10450c2c4]
+    +   1062 k_syscall  (in run) + 300  [0x1044df4b0]  call.c:306
+    +     1062 wait_at  (in run) + 360  [0x1044ea25c]  futex.c:66
+    +       1062 k_sleep  (in run) + 372  [0x10450145c]  sleep.c:101
+    +         1062 _pthread_cond_wait  (in libsystem_pthread.dylib) + 1020  [0x104852aa0]
+    +           1062 __psynch_cvwait  (in libsystem_kernel.dylib) + 8  [0x1048d0014]
+    1062 Thread_29485
+    + 1062 thread_start  (in libsystem_pthread.dylib) + 8  [0x10484d998]
+    +   1062 _pthread_start  (in libsystem_pthread.dylib) + 104  [0x1048525ac]
+    +     1062 news_thread  (in run) + 64  [0x1044f4a58]  net.c:33
+    +       1062 kevent  (in libsystem_kernel.dylib) + 8  [0x1048d2670]
+    1062 Thread_29488
+    + 1062 k_entry  (in run) + 196  [0x10450c2c4]
+    +   1062 k_syscall  (in run) + 300  [0x1044df4b0]  call.c:306
+    +     1062 wait_at  (in run) + 360  [0x1044ea25c]  futex.c:66
+    +       1062 k_sleep  (in run) + 372  [0x10450145c]  sleep.c:101
+    +         1062 _pthread_cond_wait  (in libsystem_pthread.dylib) + 1020  [0x104852aa0]
+    +           1062 __psynch_cvwait  (in libsystem_kernel.dylib) + 8  [0x1048d0014]
+    1062 Thread_29495
+    + 1062 k_entry  (in run) + 196  [0x10450c2c4]
+    +   1062 k_syscall  (in run) + 300  [0x1044df4b0]  call.c:306
+    +     1062 wait_at  (in run) + 360  [0x1044ea25c]  futex.c:66
+    +       1062 k_sleep  (in run) + 372  [0x10450145c]  sleep.c:101
+    +         1062 _pthread_cond_wait  (in libsystem_pthread.dylib) + 1020  [0x104852aa0]
+    +           1062 __psynch_cvwait  (in libsystem_kernel.dylib) + 8  [0x1048d0014]
+    1062 Thread_29498
+    + 1062 k_entry  (in run) + 196  [0x10450c2c4]
+    +   1062 k_syscall  (in run) + 300  [0x1044df4b0]  call.c:306
+    +     1062 wait_at  (in run) + 360  [0x1044ea25c]  futex.c:66
+    +       1062 k_sleep  (in run) + 372  [0x10450145c]  sleep.c:101
+    +         1062 _pthread_cond_wait  (in libsystem_pthread.dylib) + 1020  [0x104852aa0]
+    +           1062 __psynch_cvwait  (in libsystem_kernel.dylib) + 8  [0x1048d0014]
+    1062 Thread_29647
+    + 1062 k_entry  (in run) + 196  [0x10450c2c4]
+    +   1062 k_syscall  (in run) + 300  [0x1044df4b0]  call.c:306
+    +     1062 wait_at  (in run) + 360  [0x1044ea25c]  futex.c:66
+    +       1062 k_sleep  (in run) + 372  [0x10450145c]  sleep.c:101
+    +         1062 _pthread_cond_wait  (in libsystem_pthread.dylib) + 1020  [0x104852aa0]
+    +           1062 __psynch_cvwait  (in libsystem_kernel.dylib) + 8  [0x1048d0014]
+    1062 Thread_29686
+    + 1062 k_entry  (in run) + 196  [0x10450c2c4]
+    +   1062 k_syscall  (in run) + 300  [0x1044df4b0]  call.c:306
+    +     1062 wait_at  (in run) + 360  [0x1044ea25c]  futex.c:66
+    +       1062 k_sleep  (in run) + 372  [0x10450145c]  sleep.c:101
+    +         1062 _pthread_cond_wait  (in libsystem_pthread.dylib) + 1020  [0x104852aa0]
+    +           1062 __psynch_cvwait  (in libsystem_kernel.dylib) + 8  [0x1048d0014]
+    1062 Thread_37787
+    + 1062 start_wqthread  (in libsystem_pthread.dylib) + 8  [0x10484d98c]
+    +   1062 _pthread_wqthread  (in libsystem_pthread.dylib) + 364  [0x10484ebd4]
+    +     1062 __workq_kernreturn  (in libsystem_kernel.dylib) + 8  [0x1048ce680]
+    1062 Thread_37864
+    + 1062 thread_start  (in libsystem_pthread.dylib) + 8  [0x10484d998]
+    +   1062 _pthread_start  (in libsystem_pthread.dylib) + 104  [0x1048525ac]
+    +     1062 host_main  (in run) + 572  [0x1044ec930]  host.c:89
+    +       1062 _pthread_cond_wait  (in libsystem_pthread.dylib) + 976  [0x104852a74]
+    +         1062 __psynch_cvwait  (in libsystem_kernel.dylib) + 8  [0x1048d0014]
+    1062 Thread_38150
+    + 1024 thread_start  (in libsystem_pthread.dylib) + 8  [0x10484d998]
+    + ! 1024 _pthread_start  (in libsystem_pthread.dylib) + 104  [0x1048525ac]
+    + !   1024 host_main  (in run) + 572  [0x1044ec930]  host.c:89
+    + !     1024 _pthread_cond_wait  (in libsystem_pthread.dylib) + 976  [0x104852a74]
+    + !       1024 __psynch_cvwait  (in libsystem_kernel.dylib) + 8  [0x1048d0014]
+    + 38 k_entry  (in run) + 196  [0x10450c2c4]
+    +   38 k_syscall  (in run) + 300  [0x1044df4b0]  call.c:306
+    +     31 wait_at  (in run) + 360  [0x1044ea25c]  futex.c:66
+    +     : 31 k_sleep  (in run) + 372  [0x10450145c]  sleep.c:101
+    +     :   31 _pthread_cond_wait  (in libsystem_pthread.dylib) + 1020  [0x104852aa0]
+    +     :     31 __psynch_cvwait  (in libsystem_kernel.dylib) + 8  [0x1048d0014]
+    +     7 epoll_wait  (in run) + 236  [0x1044e6e44]  event.c:183
+    +       6 k_sleep  (in run) + 372  [0x10450145c]  sleep.c:101
+    +       | 6 _pthread_cond_wait  (in libsystem_pthread.dylib) + 1020  [0x104852aa0]
+    +       |   6 __psynch_cvwait  (in libsystem_kernel.dylib) + 8  [0x1048d0014]
+    +       1 k_sleep  (in run) + 156  [0x104501384]  sleep.c:101
+    +         1 k_doze  (in run) + 192  [0x1044ec544]  host.c:164
+    +           1 k_timer_drop  (in run) + 268  [0x1045018d4]  sleep.c:186
+    +             1 nanosleep  (in libsystem_c.dylib) + 216  [0x1801b29cc]
+    +               1 __semwait_signal  (in libsystem_kernel.dylib) + 8  [0x1048cfe44]
+    1062 Thread_39398
+    + 958 thread_start  (in libsystem_pthread.dylib) + 8  [0x10484d998]
+    + ! 958 _pthread_start  (in libsystem_pthread.dylib) + 104  [0x1048525ac]
+    + !   958 host_main  (in run) + 572  [0x1044ec930]  host.c:89
+    + !     958 _pthread_cond_wait  (in libsystem_pthread.dylib) + 976  [0x104852a74]
+    + !       958 __psynch_cvwait  (in libsystem_kernel.dylib) + 8  [0x1048d0014]
+    + 104 k_entry  (in run) + 196  [0x10450c2c4]
+    +   104 k_syscall  (in run) + 300  [0x1044df4b0]  call.c:306
+    +     88 wait_at  (in run) + 360  [0x1044ea25c]  futex.c:66
+    +     : 88 k_sleep  (in run) + 372  [0x10450145c]  sleep.c:101
+    +     :   88 _pthread_cond_wait  (in libsystem_pthread.dylib) + 1020  [0x104852aa0]
+    +     :     88 __psynch_cvwait  (in libsystem_kernel.dylib) + 8  [0x1048d0014]
+    +     16 epoll_wait  (in run) + 236  [0x1044e6e44]  event.c:183
+    +       16 k_sleep  (in run) + 372  [0x10450145c]  sleep.c:101
+    +         16 _pthread_cond_wait  (in libsystem_pthread.dylib) + 1020  [0x104852aa0]
+    +           16 __psynch_cvwait  (in libsystem_kernel.dylib) + 8  [0x1048d0014]
+    1062 Thread_40633
+    + 1028 thread_start  (in libsystem_pthread.dylib) + 8  [0x10484d998]
+    + ! 1028 _pthread_start  (in libsystem_pthread.dylib) + 104  [0x1048525ac]
+    + !   1028 host_main  (in run) + 572  [0x1044ec930]  host.c:89
+    + !     1028 _pthread_cond_wait  (in libsystem_pthread.dylib) + 976  [0x104852a74]
+    + !       1028 __psynch_cvwait  (in libsystem_kernel.dylib) + 8  [0x1048d0014]
+    + 33 k_entry  (in run) + 196  [0x10450c2c4]
+    + ! 33 k_syscall  (in run) + 300  [0x1044df4b0]  call.c:306
+    + !   33 epoll_wait  (in run) + 236  [0x1044e6e44]  event.c:183
+    + !     33 k_sleep  (in run) + 372  [0x10450145c]  sleep.c:101
+    + !       33 _pthread_cond_wait  (in libsystem_pthread.dylib) + 1020  [0x104852aa0]
+    + !         33 __psynch_cvwait  (in libsystem_kernel.dylib) + 8  [0x1048d0014]
+    + 1 ???  (in <unknown binary>)  [0xe082eae5c]
+    +   1 ???  (in <unknown binary>)  [0xe0838ff68]
+    +     1 ???  (in <unknown binary>)  [0xe06de4010]
+    +       1 ???  (in <unknown binary>)  [0xe06de2638]
+    +         1 ???  (in <unknown binary>)  [0xe06de709c]
+    +           1 ???  (in <unknown binary>)  [0xe06d999dc]
+    +             1 ???  (in <unknown binary>)  [0xe06d7d4ec]
+    +               1 ???  (in <unknown binary>)  [0xe088f1d64]
+    +                 1 ???  (in <unknown binary>)  [0xe08334850]
+    +                   1 ???  (in <unknown binary>)  [0xe08334cc8]
+    1062 Thread_40638
+    + 991 thread_start  (in libsystem_pthread.dylib) + 8  [0x10484d998]
+    + ! 991 _pthread_start  (in libsystem_pthread.dylib) + 104  [0x1048525ac]
+    + !   991 host_main  (in run) + 572  [0x1044ec930]  host.c:89
+    + !     991 _pthread_cond_wait  (in libsystem_pthread.dylib) + 976  [0x104852a74]
+    + !       991 __psynch_cvwait  (in libsystem_kernel.dylib) + 8  [0x1048d0014]
+    + 71 k_entry  (in run) + 196  [0x10450c2c4]
+    +   71 k_syscall  (in run) + 300  [0x1044df4b0]  call.c:306
+    +     47 wait_at  (in run) + 360  [0x1044ea25c]  futex.c:66
+    +     : 47 k_sleep  (in run) + 372  [0x10450145c]  sleep.c:101
+    +     :   47 _pthread_cond_wait  (in libsystem_pthread.dylib) + 1020  [0x104852aa0]
+    +     :     47 __psynch_cvwait  (in libsystem_kernel.dylib) + 8  [0x1048d0014]
+    +     24 epoll_wait  (in run) + 236  [0x1044e6e44]  event.c:183
+    +       23 k_sleep  (in run) + 372  [0x10450145c]  sleep.c:101
+    +       | 23 _pthread_cond_wait  (in libsystem_pthread.dylib) + 1020  [0x104852aa0]
+    +       |   23 __psynch_cvwait  (in libsystem_kernel.dylib) + 8  [0x1048d0014]
+    +       1 k_sleep  (in run) + 156  [0x104501384]  sleep.c:101
+    +         1 k_doze  (in run) + 192  [0x1044ec544]  host.c:164
+    +           1 k_timer_drop  (in run) + 268  [0x1045018d4]  sleep.c:186
+    +             1 nanosleep  (in libsystem_c.dylib) + 216  [0x1801b29cc]
+    +               1 __semwait_signal  (in libsystem_kernel.dylib) + 8  [0x1048cfe44]
+    1062 Thread_40640
+    + 871 thread_start  (in libsystem_pthread.dylib) + 8  [0x10484d998]
+    + ! 871 _pthread_start  (in libsystem_pthread.dylib) + 104  [0x1048525ac]
+    + !   871 host_main  (in run) + 572  [0x1044ec930]  host.c:89
+    + !     871 _pthread_cond_wait  (in libsystem_pthread.dylib) + 976  [0x104852a74]
+    + !       871 __psynch_cvwait  (in libsystem_kernel.dylib) + 8  [0x1048d0014]
+    + 191 k_entry  (in run) + 196  [0x10450c2c4]
+    +   191 k_syscall  (in run) + 300  [0x1044df4b0]  call.c:306
+    +     98 epoll_wait  (in run) + 236  [0x1044e6e44]  event.c:183
+    +     : 95 k_sleep  (in run) + 372  [0x10450145c]  sleep.c:101
+    +     : | 95 _pthread_cond_wait  (in libsystem_pthread.dylib) + 1020  [0x104852aa0]
+    +     : |   95 __psynch_cvwait  (in libsystem_kernel.dylib) + 8  [0x1048d0014]
+    +     : 3 k_sleep  (in run) + 156  [0x104501384]  sleep.c:101
+    +     :   2 k_doze  (in run) + 60  [0x1044ec4c0]  host.c:158
+    +     :   + 1 k_timer_set  (in run) + 168  [0x1045016c0]  sleep.c:0
+    +     :   + 1 k_timer_set  (in run) + 172  [0x1045016c4]  sleep.c:172
+    +     :   1 k_doze  (in run) + 192  [0x1044ec544]  host.c:164
+    +     :     1 k_timer_drop  (in run) + 104  [0x104501830]  sleep.c:180
+    +     92 wait_at  (in run) + 360  [0x1044ea25c]  futex.c:66
+    +     : 89 k_sleep  (in run) + 372  [0x10450145c]  sleep.c:101
+    +     : | 89 _pthread_cond_wait  (in libsystem_pthread.dylib) + 1020  [0x104852aa0]
+    +     : |   89 __psynch_cvwait  (in libsystem_kernel.dylib) + 8  [0x1048d0014]
+    +     : 3 k_sleep  (in run) + 156  [0x104501384]  sleep.c:101
+    +     :   2 k_doze  (in run) + 192  [0x1044ec544]  host.c:164
+    +     :   + 2 k_timer_drop  (in run) + 268  [0x1045018d4]  sleep.c:186
+    +     :   +   2 nanosleep  (in libsystem_c.dylib) + 216  [0x1801b29cc]
+    +     :   +     2 __semwait_signal  (in libsystem_kernel.dylib) + 8  [0x1048cfe44]
+    +     :   1 k_doze  (in run) + 60  [0x1044ec4c0]  host.c:158
+    +     :     1 k_timer_set  (in run) + 52  [0x10450164c]  sleep.c:167
+    +     :       1 _os_unfair_lock_lock_slow  (in libsystem_platform.dylib) + 172  [0x1048ad3dc]
+    +     :         1 __ulock_wait2  (in libsystem_kernel.dylib) + 8  [0x1048d9ae0]
+    +     1 k_futex  (in run) + 1308  [0x1044e9ddc]  futex.c:0
+    +       1 wake  (in run) + 268  [0x1044e97dc]  futex.c:31
+    1062 Thread_43795
+    + 802 thread_start  (in libsystem_pthread.dylib) + 8  [0x10484d998]
+    + ! 802 _pthread_start  (in libsystem_pthread.dylib) + 104  [0x1048525ac]
+    + !   802 host_main  (in run) + 572  [0x1044ec930]  host.c:89
+    + !     802 _pthread_cond_wait  (in libsystem_pthread.dylib) + 976  [0x104852a74]
+    + !       802 __psynch_cvwait  (in libsystem_kernel.dylib) + 8  [0x1048d0014]
+    + 260 k_entry  (in run) + 196  [0x10450c2c4]
+    +   260 k_syscall  (in run) + 300  [0x1044df4b0]  call.c:306
+    +     177 wait_at  (in run) + 360  [0x1044ea25c]  futex.c:66
+    +     : 176 k_sleep  (in run) + 372  [0x10450145c]  sleep.c:101
+    +     : | 176 _pthread_cond_wait  (in libsystem_pthread.dylib) + 1020  [0x104852aa0]
+    +     : |   176 __psynch_cvwait  (in libsystem_kernel.dylib) + 8  [0x1048d0014]
+    +     : 1 k_sleep  (in run) + 156  [0x104501384]  sleep.c:101
+    +     :   1 k_doze  (in run) + 192  [0x1044ec544]  host.c:164
+    +     :     1 k_timer_drop  (in run) + 268  [0x1045018d4]  sleep.c:186
+    +     :       1 nanosleep  (in libsystem_c.dylib) + 216  [0x1801b29cc]
+    +     :         1 __semwait_signal  (in libsystem_kernel.dylib) + 8  [0x1048cfe44]
+    +     80 epoll_wait  (in run) + 236  [0x1044e6e44]  event.c:183
+    +     : 80 k_sleep  (in run) + 372  [0x10450145c]  sleep.c:101
+    +     :   80 _pthread_cond_wait  (in libsystem_pthread.dylib) + 1020  [0x104852aa0]
+    +     :     80 __psynch_cvwait  (in libsystem_kernel.dylib) + 8  [0x1048d0014]
+    +     2 k_event_call  (in run) + 2908  [0x1044e69a4]  event.c:394
+    +     : 2 poll_files  (in run) + 324  [0x1044e7038]  event.c:38
+    +     :   2 k_sleep  (in run) + 372  [0x10450145c]  sleep.c:101
+    +     :     2 _pthread_cond_wait  (in libsystem_pthread.dylib) + 1020  [0x104852aa0]
+    +     :       2 __psynch_cvwait  (in libsystem_kernel.dylib) + 8  [0x1048d0014]
+    +     1 epoll_wait  (in run) + 336  [0x1044e6ea8]  event.c:187
+    +       1 k_copy  (in run) + 108  [0x1044f9cd8]  port.c:118
+    +         1 _platform_memmove  (in libsystem_platform.dylib) + 552  [0x1048af428]
+    1062 Thread_43796
+    + 957 thread_start  (in libsystem_pthread.dylib) + 8  [0x10484d998]
+    + ! 957 _pthread_start  (in libsystem_pthread.dylib) + 104  [0x1048525ac]
+    + !   957 host_main  (in run) + 572  [0x1044ec930]  host.c:89
+    + !     957 _pthread_cond_wait  (in libsystem_pthread.dylib) + 976  [0x104852a74]
+    + !       957 __psynch_cvwait  (in libsystem_kernel.dylib) + 8  [0x1048d0014]
+    + 105 k_entry  (in run) + 196  [0x10450c2c4]
+    +   105 k_syscall  (in run) + 300  [0x1044df4b0]  call.c:306
+    +     73 wait_at  (in run) + 360  [0x1044ea25c]  futex.c:66
+    +     : 72 k_sleep  (in run) + 372  [0x10450145c]  sleep.c:101
+    +     : | 72 _pthread_cond_wait  (in libsystem_pthread.dylib) + 1020  [0x104852aa0]
+    +     : |   72 __psynch_cvwait  (in libsystem_kernel.dylib) + 8  [0x1048d0014]
+    +     : 1 k_sleep  (in run) + 156  [0x104501384]  sleep.c:101
+    +     :   1 k_doze  (in run) + 192  [0x1044ec544]  host.c:164
+    +     :     1 k_timer_drop  (in run) + 268  [0x1045018d4]  sleep.c:186
+    +     :       1 nanosleep  (in libsystem_c.dylib) + 216  [0x1801b29cc]
+    +     :         1 __semwait_signal  (in libsystem_kernel.dylib) + 8  [0x1048cfe44]
+    +     32 epoll_wait  (in run) + 236  [0x1044e6e44]  event.c:183
+    +       31 k_sleep  (in run) + 372  [0x10450145c]  sleep.c:101
+    +       | 31 _pthread_cond_wait  (in libsystem_pthread.dylib) + 1020  [0x104852aa0]
+    +       |   31 __psynch_cvwait  (in libsystem_kernel.dylib) + 8  [0x1048d0014]
+    +       1 k_sleep  (in run) + 156  [0x104501384]  sleep.c:101
+    +         1 k_doze  (in run) + 192  [0x1044ec544]  host.c:164
+    +           1 k_timer_drop  (in run) + 268  [0x1045018d4]  sleep.c:186
+    +             1 nanosleep  (in libsystem_c.dylib) + 216  [0x1801b29cc]
+    +               1 __semwait_signal  (in libsystem_kernel.dylib) + 8  [0x1048cfe44]
+    1062 Thread_43797
+    + 850 thread_start  (in libsystem_pthread.dylib) + 8  [0x10484d998]
+    + ! 850 _pthread_start  (in libsystem_pthread.dylib) + 104  [0x1048525ac]
+    + !   848 host_main  (in run) + 572  [0x1044ec930]  host.c:89
+    + !   : 848 _pthread_cond_wait  (in libsystem_pthread.dylib) + 976  [0x104852a74]
+    + !   :   848 __psynch_cvwait  (in libsystem_kernel.dylib) + 8  [0x1048d0014]
+    + !   2 host_main  (in run) + 268  [0x1044ec800]  host.c:80
+    + !     2 _pthread_set_properties_self  (in libsystem_pthread.dylib) + 116  [0x10484f508]
+    + !       2 __bsdthread_ctl  (in libsystem_kernel.dylib) + 8  [0x1048ce720]
+    + 211 k_entry  (in run) + 196  [0x10450c2c4]
+    + ! 211 k_syscall  (in run) + 300  [0x1044df4b0]  call.c:306
+    + !   96 epoll_wait  (in run) + 236  [0x1044e6e44]  event.c:183
+    + !   : 94 k_sleep  (in run) + 372  [0x10450145c]  sleep.c:101
+    + !   : | 94 _pthread_cond_wait  (in libsystem_pthread.dylib) + 1020  [0x104852aa0]
+    + !   : |   94 __psynch_cvwait  (in libsystem_kernel.dylib) + 8  [0x1048d0014]
+    + !   : 2 k_sleep  (in run) + 156  [0x104501384]  sleep.c:101
+    + !   :   2 k_doze  (in run) + 60  [0x1044ec4c0]  host.c:158
+    + !   :     2 k_timer_set  (in run) + 260  [0x10450171c]  sleep.c:176
+    + !   :       2 _os_unfair_lock_unlock_slow  (in libsystem_platform.dylib) + 52  [0x1048ad4d4]
+    + !   :         2 __ulock_wake  (in libsystem_kernel.dylib) + 8  [0x1048ce82c]
+    + !   87 k_event_call  (in run) + 3620  [0x1044e6c6c]  event.c:378
+    + !   : 87 poll_files  (in run) + 324  [0x1044e7038]  event.c:38
+    + !   :   87 k_sleep  (in run) + 372  [0x10450145c]  sleep.c:101
+    + !   :     87 _pthread_cond_wait  (in libsystem_pthread.dylib) + 1020  [0x104852aa0]
+    + !   :       87 __psynch_cvwait  (in libsystem_kernel.dylib) + 8  [0x1048d0014]
+    + !   20 wait_at  (in run) + 360  [0x1044ea25c]  futex.c:66
+    + !   : 20 k_sleep  (in run) + 372  [0x10450145c]  sleep.c:101
+    + !   :   20 _pthread_cond_wait  (in libsystem_pthread.dylib) + 1020  [0x104852aa0]
+    + !   :     20 __psynch_cvwait  (in libsystem_kernel.dylib) + 8  [0x1048d0014]
+    + !   8 misc_call  (in run) + 5616  [0x1044e0e64]  call.c:270
+    + !     7 k_sleep  (in run) + 372  [0x10450145c]  sleep.c:101
+    + !     | 7 _pthread_cond_wait  (in libsystem_pthread.dylib) + 1020  [0x104852aa0]
+    + !     |   7 __psynch_cvwait  (in libsystem_kernel.dylib) + 8  [0x1048d0014]
+    + !     1 k_sleep  (in run) + 156  [0x104501384]  sleep.c:101
+    + !       1 k_doze  (in run) + 192  [0x1044ec544]  host.c:164
+    + !         1 k_timer_drop  (in run) + 268  [0x1045018d4]  sleep.c:186
+    + !           1 nanosleep  (in libsystem_c.dylib) + 216  [0x1801b29cc]
+    + !             1 __semwait_signal  (in libsystem_kernel.dylib) + 8  [0x1048cfe44]
+    + 1 ???  (in <unknown binary>)  [0xe8ed62e5c]
+    +   1 ???  (in <unknown binary>)  [0xe8ee07f68]
+    +     1 ???  (in <unknown binary>)  [0xe9929aad8]
+    +       1 ???  (in <unknown binary>)  [0xe9929c454]
+    1062 Thread_43805
+    + 832 thread_start  (in libsystem_pthread.dylib) + 8  [0x10484d998]
+    + ! 832 _pthread_start  (in libsystem_pthread.dylib) + 104  [0x1048525ac]
+    + !   832 host_main  (in run) + 572  [0x1044ec930]  host.c:89
+    + !     832 _pthread_cond_wait  (in libsystem_pthread.dylib) + 976  [0x104852a74]
+    + !       832 __psynch_cvwait  (in libsystem_kernel.dylib) + 8  [0x1048d0014]
+    + 229 k_entry  (in run) + 196  [0x10450c2c4]
+    + ! 229 k_syscall  (in run) + 300  [0x1044df4b0]  call.c:306
+    + !   124 epoll_wait  (in run) + 236  [0x1044e6e44]  event.c:183
+    + !   : 121 k_sleep  (in run) + 372  [0x10450145c]  sleep.c:101
+    + !   : | 121 _pthread_cond_wait  (in libsystem_pthread.dylib) + 1020  [0x104852aa0]
+    + !   : |   121 __psynch_cvwait  (in libsystem_kernel.dylib) + 8  [0x1048d0014]
+    + !   : 3 k_sleep  (in run) + 156  [0x104501384]  sleep.c:101
+    + !   :   1 k_doze  (in run) + 60  [0x1044ec4c0]  host.c:158
+    + !   :   + 1 k_timer_set  (in run) + 52  [0x10450164c]  sleep.c:167
+    + !   :   +   1 _os_unfair_lock_lock_slow  (in libsystem_platform.dylib) + 172  [0x1048ad3dc]
+    + !   :   +     1 __ulock_wait2  (in libsystem_kernel.dylib) + 8  [0x1048d9ae0]
+    + !   :   1 k_doze  (in run) + 192  [0x1044ec544]  host.c:164
+    + !   :   + 1 k_timer_drop  (in run) + 268  [0x1045018d4]  sleep.c:186
+    + !   :   +   1 nanosleep  (in libsystem_c.dylib) + 216  [0x1801b29cc]
+    + !   :   +     1 __semwait_signal  (in libsystem_kernel.dylib) + 8  [0x1048cfe44]
+    + !   :   1 k_doze  (in run) + 200  [0x1044ec54c]  host.c:165
+    + !   :     1 _pthread_mutex_firstfit_lock_slow  (in libsystem_pthread.dylib) + 216  [0x10484d6b4]
+    + !   :       1 _pthread_mutex_firstfit_lock_wait  (in libsystem_pthread.dylib) + 80  [0x10484facc]
+    + !   :         1 __psynch_mutexwait  (in libsystem_kernel.dylib) + 8  [0x1048cf564]
+    + !   95 wait_at  (in run) + 360  [0x1044ea25c]  futex.c:66
+    + !   : 94 k_sleep  (in run) + 372  [0x10450145c]  sleep.c:101
+    + !   : | 94 _pthread_cond_wait  (in libsystem_pthread.dylib) + 1020  [0x104852aa0]
+    + !   : |   94 __psynch_cvwait  (in libsystem_kernel.dylib) + 8  [0x1048d0014]
+    + !   : 1 k_sleep  (in run) + 156  [0x104501384]  sleep.c:101
+    + !   :   1 k_doze  (in run) + 192  [0x1044ec544]  host.c:164
+    + !   :     1 k_timer_drop  (in run) + 268  [0x1045018d4]  sleep.c:186
+    + !   :       1 nanosleep  (in libsystem_c.dylib) + 216  [0x1801b29cc]
+    + !   :         1 __semwait_signal  (in libsystem_kernel.dylib) + 8  [0x1048cfe44]
+    + !   10 misc_call  (in run) + 5616  [0x1044e0e64]  call.c:270
+    + !     10 k_sleep  (in run) + 372  [0x10450145c]  sleep.c:101
+    + !       10 _pthread_cond_wait  (in libsystem_pthread.dylib) + 1020  [0x104852aa0]
+    + !         10 __psynch_cvwait  (in libsystem_kernel.dylib) + 8  [0x1048d0014]
+    + 1 ???  (in <unknown binary>)  [0x74bb972e5c]
+    +   1 ???  (in <unknown binary>)  [0x74bba17f68]
+    +     1 ???  (in <unknown binary>)  [0x7a55784ba0]
+    +       1 ???  (in <unknown binary>)  [0x74bba15ec0]
+    1062 Thread_43809
+    + 880 thread_start  (in libsystem_pthread.dylib) + 8  [0x10484d998]
+    + ! 880 _pthread_start  (in libsystem_pthread.dylib) + 104  [0x1048525ac]
+    + !   880 host_main  (in run) + 572  [0x1044ec930]  host.c:89
+    + !     880 _pthread_cond_wait  (in libsystem_pthread.dylib) + 976  [0x104852a74]
+    + !       880 __psynch_cvwait  (in libsystem_kernel.dylib) + 8  [0x1048d0014]
+    + 182 k_entry  (in run) + 196  [0x10450c2c4]
+    +   182 k_syscall  (in run) + 300  [0x1044df4b0]  call.c:306
+    +     100 wait_at  (in run) + 360  [0x1044ea25c]  futex.c:66
+    +     : 100 k_sleep  (in run) + 372  [0x10450145c]  sleep.c:101
+    +     :   100 _pthread_cond_wait  (in libsystem_pthread.dylib) + 1020  [0x104852aa0]
+    +     :     100 __psynch_cvwait  (in libsystem_kernel.dylib) + 8  [0x1048d0014]
+    +     81 epoll_wait  (in run) + 236  [0x1044e6e44]  event.c:183
+    +     : 81 k_sleep  (in run) + 372  [0x10450145c]  sleep.c:101
+    +     :   81 _pthread_cond_wait  (in libsystem_pthread.dylib) + 1020  [0x104852aa0]
+    +     :     81 __psynch_cvwait  (in libsystem_kernel.dylib) + 8  [0x1048d0014]
+    +     1 k_event_call  (in run) + 2328  [0x1044e6760]  event.c:421
+    +       1 k_timer_set  (in run) + 168  [0x1045016c0]  sleep.c:0
+    1062 Thread_43988
+    + 767 thread_start  (in libsystem_pthread.dylib) + 8  [0x10484d998]
+    + ! 767 _pthread_start  (in libsystem_pthread.dylib) + 104  [0x1048525ac]
+    + !   767 host_main  (in run) + 572  [0x1044ec930]  host.c:89
+    + !     767 _pthread_cond_wait  (in libsystem_pthread.dylib) + 976  [0x104852a74]
+    + !       767 __psynch_cvwait  (in libsystem_kernel.dylib) + 8  [0x1048d0014]
+    + 295 k_entry  (in run) + 196  [0x10450c2c4]
+    +   295 k_syscall  (in run) + 300  [0x1044df4b0]  call.c:306
+    +     202 wait_at  (in run) + 360  [0x1044ea25c]  futex.c:66
+    +     : 200 k_sleep  (in run) + 372  [0x10450145c]  sleep.c:101
+    +     : | 200 _pthread_cond_wait  (in libsystem_pthread.dylib) + 1020  [0x104852aa0]
+    +     : |   200 __psynch_cvwait  (in libsystem_kernel.dylib) + 8  [0x1048d0014]
+    +     : 2 k_sleep  (in run) + 156  [0x104501384]  sleep.c:101
+    +     :   2 k_doze  (in run) + 192  [0x1044ec544]  host.c:164
+    +     :     1 k_timer_drop  (in run) + 60  [0x104501804]  sleep.c:180
+    +     :     + 1 _os_unfair_lock_lock_slow  (in libsystem_platform.dylib) + 172  [0x1048ad3dc]
+    +     :     +   1 __ulock_wait2  (in libsystem_kernel.dylib) + 8  [0x1048d9ae0]
+    +     :     1 k_timer_drop  (in run) + 100  [0x10450182c]  sleep.c:180
+    +     79 epoll_wait  (in run) + 236  [0x1044e6e44]  event.c:183
+    +     : 77 k_sleep  (in run) + 372  [0x10450145c]  sleep.c:101
+    +     : | 77 _pthread_cond_wait  (in libsystem_pthread.dylib) + 1020  [0x104852aa0]
+    +     : |   77 __psynch_cvwait  (in libsystem_kernel.dylib) + 8  [0x1048d0014]
+    +     : 2 k_sleep  (in run) + 156  [0x104501384]  sleep.c:101
+    +     :   2 k_doze  (in run) + 60  [0x1044ec4c0]  host.c:158
+    +     :     1 k_timer_set  (in run) + 52  [0x10450164c]  sleep.c:167
+    +     :     + 1 _os_unfair_lock_lock_slow  (in libsystem_platform.dylib) + 172  [0x1048ad3dc]
+    +     :     +   1 __ulock_wait2  (in libsystem_kernel.dylib) + 8  [0x1048d9ae0]
+    +     :     1 k_timer_set  (in run) + 172  [0x1045016c4]  sleep.c:172
+    +     14 misc_call  (in run) + 4920  [0x1044e0bac]  call.c:270
+    +       13 k_sleep  (in run) + 372  [0x10450145c]  sleep.c:101
+    +       | 13 _pthread_cond_wait  (in libsystem_pthread.dylib) + 1020  [0x104852aa0]
+    +       |   13 __psynch_cvwait  (in libsystem_kernel.dylib) + 8  [0x1048d0014]
+    +       1 k_sleep  (in run) + 156  [0x104501384]  sleep.c:101
+    +         1 k_doze  (in run) + 192  [0x1044ec544]  host.c:164
+    +           1 k_timer_drop  (in run) + 268  [0x1045018d4]  sleep.c:186
+    +             1 nanosleep  (in libsystem_c.dylib) + 216  [0x1801b29cc]
+    +               1 __semwait_signal  (in libsystem_kernel.dylib) + 8  [0x1048cfe44]
+    1062 Thread_45290
+    + 1010 thread_start  (in libsystem_pthread.dylib) + 8  [0x10484d998]
+    + ! 1010 _pthread_start  (in libsystem_pthread.dylib) + 104  [0x1048525ac]
+    + !   1010 host_main  (in run) + 572  [0x1044ec930]  host.c:89
+    + !     1010 _pthread_cond_wait  (in libsystem_pthread.dylib) + 976  [0x104852a74]
+    + !       1010 __psynch_cvwait  (in libsystem_kernel.dylib) + 8  [0x1048d0014]
+    + 52 k_entry  (in run) + 196  [0x10450c2c4]
+    +   52 k_syscall  (in run) + 300  [0x1044df4b0]  call.c:306
+    +     37 wait_at  (in run) + 360  [0x1044ea25c]  futex.c:66
+    +     : 36 k_sleep  (in run) + 372  [0x10450145c]  sleep.c:101
+    +     : | 36 _pthread_cond_wait  (in libsystem_pthread.dylib) + 1020  [0x104852aa0]
+    +     : |   36 __psynch_cvwait  (in libsystem_kernel.dylib) + 8  [0x1048d0014]
+    +     : 1 k_sleep  (in run) + 156  [0x104501384]  sleep.c:101
+    +     :   1 k_doze  (in run) + 192  [0x1044ec544]  host.c:164
+    +     :     1 k_timer_drop  (in run) + 268  [0x1045018d4]  sleep.c:186
+    +     :       1 nanosleep  (in libsystem_c.dylib) + 216  [0x1801b29cc]
+    +     :         1 __semwait_signal  (in libsystem_kernel.dylib) + 8  [0x1048cfe44]
+    +     15 k_event_call  (in run) + 3620  [0x1044e6c6c]  event.c:378
+    +       15 poll_files  (in run) + 324  [0x1044e7038]  event.c:38
+    +         15 k_sleep  (in run) + 372  [0x10450145c]  sleep.c:101
+    +           15 _pthread_cond_wait  (in libsystem_pthread.dylib) + 1020  [0x104852aa0]
+    +             15 __psynch_cvwait  (in libsystem_kernel.dylib) + 8  [0x1048d0014]
+    1062 Thread_45477
+      880 thread_start  (in libsystem_pthread.dylib) + 8  [0x10484d998]
+      ! 880 _pthread_start  (in libsystem_pthread.dylib) + 104  [0x1048525ac]
+      !   880 host_main  (in run) + 572  [0x1044ec930]  host.c:89
+      !     880 _pthread_cond_wait  (in libsystem_pthread.dylib) + 976  [0x104852a74]
+      !       880 __psynch_cvwait  (in libsystem_kernel.dylib) + 8  [0x1048d0014]
+      182 k_entry  (in run) + 196  [0x10450c2c4]
+        182 k_syscall  (in run) + 300  [0x1044df4b0]  call.c:306
+          81 epoll_wait  (in run) + 236  [0x1044e6e44]  event.c:183
+          : 80 k_sleep  (in run) + 372  [0x10450145c]  sleep.c:101
+          : | 80 _pthread_cond_wait  (in libsystem_pthread.dylib) + 1020  [0x104852aa0]
+          : |   80 __psynch_cvwait  (in libsystem_kernel.dylib) + 8  [0x1048d0014]
+          : 1 k_sleep  (in run) + 156  [0x104501384]  sleep.c:101
+          :   1 k_doze  (in run) + 192  [0x1044ec544]  host.c:164
+          :     1 k_timer_drop  (in run) + 100  [0x10450182c]  sleep.c:180
+          47 wait_at  (in run) + 360  [0x1044ea25c]  futex.c:66
+          : 47 k_sleep  (in run) + 372  [0x10450145c]  sleep.c:101
+          :   47 _pthread_cond_wait  (in libsystem_pthread.dylib) + 1020  [0x104852aa0]
+          :     47 __psynch_cvwait  (in libsystem_kernel.dylib) + 8  [0x1048d0014]
+          22 misc_call  (in run) + 4920  [0x1044e0bac]  call.c:270
+          : 22 k_sleep  (in run) + 372  [0x10450145c]  sleep.c:101
+          :   22 _pthread_cond_wait  (in libsystem_pthread.dylib) + 1020  [0x104852aa0]
+          :     22 __psynch_cvwait  (in libsystem_kernel.dylib) + 8  [0x1048d0014]
+          18 misc_call  (in run) + 5616  [0x1044e0e64]  call.c:270
+          : 18 k_sleep  (in run) + 372  [0x10450145c]  sleep.c:101
+          :   18 _pthread_cond_wait  (in libsystem_pthread.dylib) + 1020  [0x104852aa0]
+          :     18 __psynch_cvwait  (in libsystem_kernel.dylib) + 8  [0x1048d0014]
+          14 k_event_call  (in run) + 3620  [0x1044e6c6c]  event.c:378
+            14 poll_files  (in run) + 324  [0x1044e7038]  event.c:38
+              13 k_sleep  (in run) + 372  [0x10450145c]  sleep.c:101
+              | 13 _pthread_cond_wait  (in libsystem_pthread.dylib) + 1020  [0x104852aa0]
+              |   13 __psynch_cvwait  (in libsystem_kernel.dylib) + 8  [0x1048d0014]
+              1 k_sleep  (in run) + 156  [0x104501384]  sleep.c:101
+                1 k_doze  (in run) + 60  [0x1044ec4c0]  host.c:158
+                  1 k_timer_set  (in run) + 52  [0x10450164c]  sleep.c:167
+                    1 _os_unfair_lock_lock_slow  (in libsystem_platform.dylib) + 172  [0x1048ad3dc]
+                      1 __ulock_wait2  (in libsystem_kernel.dylib) + 8  [0x1048d9ae0]
+
+Total number in stack (recursive counted multiple, when >=5):
+        55       __psynch_cvwait  (in libsystem_kernel.dylib) + 0  [0x1048d000c]
+        40       _pthread_cond_wait  (in libsystem_pthread.dylib) + 1020  [0x104852aa0]
+        39       k_sleep  (in run) + 372  [0x10450145c]  sleep.c:101
+        19       k_entry  (in run) + 196  [0x10450c2c4]
+        19       k_syscall  (in run) + 300  [0x1044df4b0]  call.c:306
+        18       _pthread_start  (in libsystem_pthread.dylib) + 104  [0x1048525ac]
+        18       thread_start  (in libsystem_pthread.dylib) + 8  [0x10484d998]
+        18       wait_at  (in run) + 360  [0x1044ea25c]  futex.c:66
+        17       k_sleep  (in run) + 156  [0x104501384]  sleep.c:101
+        15       _pthread_cond_wait  (in libsystem_pthread.dylib) + 976  [0x104852a74]
+        14       host_main  (in run) + 572  [0x1044ec930]  host.c:89
+        14       k_doze  (in run) + 192  [0x1044ec544]  host.c:164
+        13       __semwait_signal  (in libsystem_kernel.dylib) + 0  [0x1048cfe3c]
+        13       nanosleep  (in libsystem_c.dylib) + 216  [0x1801b29cc]
+        12       epoll_wait  (in run) + 236  [0x1044e6e44]  event.c:183
+        11       k_timer_drop  (in run) + 268  [0x1045018d4]  sleep.c:186
+        6       __ulock_wait2  (in libsystem_kernel.dylib) + 0  [0x1048d9ad8]
+        6       _os_unfair_lock_lock_slow  (in libsystem_platform.dylib) + 172  [0x1048ad3dc]
+        6       k_doze  (in run) + 60  [0x1044ec4c0]  host.c:158
+
+Sort by top of stack, same collapsed (when >= 5):
+        __psynch_cvwait  (in libsystem_kernel.dylib)        23329
+        __semwait_signal  (in libsystem_kernel.dylib)        2094
+        __workq_kernreturn  (in libsystem_kernel.dylib)        1062
+        kevent  (in libsystem_kernel.dylib)        1062
+        harbor_sample  (in run)        31
+        __ulock_wait2  (in libsystem_kernel.dylib)        6
+
+Binary Images:
+       0x1044d4000 -        0x10451b2bf +run (0) <43D18D3C-3D0B-3602-BD8E-B60F7ACB731F> /Users/*/run
+       0x10484c000 -        0x104858047  libsystem_pthread.dylib (536.0.0.702.1) <C3713758-1713-35A7-A366-CFDCD4386655> /usr/lib/system/libsystem_pthread.dylib
+       0x1048ac000 -        0x1048b37fb  libsystem_platform.dylib (349.140.6) <647C154D-6B03-3B36-AA2E-61D0866E258E> /usr/lib/system/libsystem_platform.dylib
+       0x1048cc000 -        0x10490510b  libsystem_kernel.dylib (11417.140.69.713.47) <1276426E-54DB-3005-ACC0-EF8649C1FABB> /usr/lib/system/libsystem_kernel.dylib
+       0x104988000 -        0x1049d556f +dyld_sim (1335) <FDF77ECC-13AB-3A08-BEE2-9A65EDEDC16E> /Volumes/*/dyld_sim
+       0x104aa8000 -        0x104b43597  dyld (1.0.0 - 1286.12) <A1EE9680-226E-3DBA-A14C-8C93EEA2E129> /usr/lib/dyld
+       0x1150ac000 -        0x123f73fff +pack0.dylib (1) <991CBC6A-B1B9-CB49-D49C-013644C63075> /Users/*/pack0.dylib
+       0x124158000 -        0x12e7d3fff +pack4.dylib (1) <686F3077-3581-C4E1-393B-BA9126C76988> /Users/*/pack4.dylib
+       0x1332ec000 -        0x14229bfff +pack1.dylib (1) <CE941B9D-336C-C15E-53B5-7850383B8D41> /Users/*/pack1.dylib
+       0x142480000 -        0x151427fff +pack2.dylib (1) <8B146184-7A56-AAE9-9406-B0EFF4AAD318> /Users/*/pack2.dylib
+       0x16b92c000 -        0x17a92ffff +pack3.dylib (1) <36668531-5453-02D9-E0DD-7B8CB128DB6E> /Users/*/pack3.dylib
+       0x180070000 -        0x1800ad297 +libobjc.A.dylib (951.1) <880F8664-CD53-3912-BDD5-5E3159295F7D> /Volumes/*/libobjc.A.dylib
+       0x1800ae000 -        0x1800d9ac9 +libdyld.dylib (1335) <7BB80DDF-B0CB-365B-8FD3-6A83F426C422> /Volumes/*/libdyld.dylib
+       0x1800da000 -        0x1800f7fff +libsystem_trace.dylib (1815.62.1) <11A939B5-2E77-3A64-84A4-5DC0A1C74BBD> /Volumes/*/libsystem_trace.dylib
+       0x1800f8000 -        0x18013d4ff +libxpc.dylib (3089.60.7) <5D3B42DD-89E9-36F1-8E20-F4BBF2B7644E> /Volumes/*/libxpc.dylib
+       0x18013e000 -        0x180140da8 +libsystem_blocks.dylib (96) <4403835F-DC7F-3167-A142-2776968CE101> /Volumes/*/libsystem_blocks.dylib
+       0x180141000 -        0x1801be2c3 +libsystem_c.dylib (1725.40.4) <E0197E7B-9D61-356A-90B7-4BE1270B82D5> /Volumes/*/libsystem_c.dylib
+       0x1801bf000 -        0x1802041bf +libdispatch.dylib (1542.0.4) <EC9ECF10-959D-3DA1-A055-6DE970159B9D> /Volumes/*/libdispatch.dylib
+       0x180205000 -        0x18024814f +libsystem_malloc.dylib (792.60.6) <51240706-2B57-3586-87BB-42893ACAABD0> /Volumes/*/libsystem_malloc.dylib
+       0x180249000 -        0x1802f19b7 +libcorecrypto.dylib (1922.60.11) <96E2C7FB-499E-3294-AEE9-BF6AAB5F0B7E> /Volumes/*/libcorecrypto.dylib
+       0x1802f2000 -        0x18030a56f +libc++abi.dylib (2000.67) <0FC14BD2-2110-348C-8278-7A6FB63A7000> /Volumes/*/libc++abi.dylib
+       0x18030b000 -        0x180313683 +libsystem_darwin.dylib (1725.40.4) <7245FE31-8401-3B05-A7C8-1AEBBC1D924C> /Volumes/*/libsystem_darwin.dylib
+       0x180314000 -        0x18039d52f +libc++.1.dylib (2000.67) <21743E1C-A39B-3649-AFD2-D1613CE81D75> /Volumes/*/libc++.1.dylib
+       0x18039e000 -        0x1803c2e63 +libsystem_info.dylib (600) <96067617-D907-387C-9792-9C2A240C514D> /Volumes/*/libsystem_info.dylib
+       0x1803c3000 -        0x1807df37f  com.apple.CoreFoundation (6.9 - 4201) <4F6D050D-95EE-3A95-969C-3A98B29DF6FF> /Volumes/*/CoreFoundation.framework/CoreFoundation
+       0x1807e0000 -        0x18085ecb7  com.apple.SystemConfiguration (1.21 - 1.21) <37ECD814-DA60-3FA7-8C8C-6A48EB41C8B2> /Volumes/*/SystemConfiguration.framework/SystemConfiguration
+       0x18085f000 -        0x1815d18df  com.apple.Foundation (6.9 - 4201) <C153116F-DD31-3FA9-89BB-04B47C1FA83D> /Volumes/*/Foundation.framework/Foundation
+       0x181600000 -        0x18183427f  com.apple.CoreServices (839 - 839) <53A4B1A3-1242-373F-97BC-77F428FAD37A> /Volumes/*/CoreServices.framework/CoreServices
+       0x181fc3000 -        0x18218785f  com.apple.Security (10.0 - 61901.60.40) <408C1A3B-CA01-329F-A07E-3693289EF200> /Volumes/*/Security.framework/Security
+       0x182188000 -        0x18222c4bf  com.apple.framework.IOKit (2.0.2 - 100222.60.2) <79E72B83-2384-3A91-8EE7-4315E85E9A91> /Volumes/*/IOKit.framework/Versions/A/IOKit
+       0x18222d000 -        0x1822718ff +libMobileGestalt.dylib (1462.62.1) <1B656A6C-54BA-3030-85EF-FE1B65039BFA> /Volumes/*/libMobileGestalt.dylib
+       0x1822df000 -        0x182583a01 +libicucore.A.dylib (76142.3.1) <749660A6-7C34-3BA9-9150-1374F4369EB4> /Volumes/*/libicucore.A.dylib
+       0x182584000 -        0x1825b43bf  com.apple.CoreServicesInternal (505 - 505) <49B0DC75-A663-3920-B792-C9B3CA17F907> /Volumes/*/CoreServicesInternal.framework/CoreServicesInternal
+       0x183192000 -        0x1833393af +libsqlite3.dylib (380) <632730D1-E7F3-36FA-8FC1-9E5C13352529> /Volumes/*/libsqlite3.dylib
+       0x18333a000 -        0x183346526 +libsystem_notify.dylib (344.0.1) <1E3D1E52-EE64-38C4-912C-BE779E9125B3> /Volumes/*/libsystem_notify.dylib
+       0x18395c000 -        0x183993b1f  com.apple.CSStore (1141.1 - 1141.1) <61B932E5-359D-3666-A3D7-336A55BBB3F6> /Volumes/*/CoreServicesStore.framework/CoreServicesStore
+       0x183ebe000 -        0x183ed7b7f  com.apple.ProtocolBuffer (1 - 310.32.10.2.2) <CBF80BF3-B201-332F-8B76-6E2E178D2609> /Volumes/*/ProtocolBuffer.framework/ProtocolBuffer
+       0x184ccc000 -        0x18503e15f  com.apple.CFNetwork (1.0 - 3860.300.31) <1BB7D015-7687-34A6-93C8-7CC24655033A> /Volumes/*/CFNetwork.framework/CFNetwork
+       0x1875f8000 -        0x18760ec2b +libsystem_asl.dylib (406) <382C3F83-4B67-322F-9888-153C9A51D5A1> /Volumes/*/libsystem_asl.dylib
+       0x1876d6000 -        0x187a4efdf  com.apple.CoreData (120 - 1523) <E92584C2-CA02-37F3-8D03-44305308E3D4> /Volumes/*/CoreData.framework/CoreData
+       0x1880cc000 -        0x1881963df +libboringssl.dylib (532.60.5) <30521EC6-F32E-3D8E-AB44-1E53BC9904B5> /Volumes/*/libboringssl.dylib
+       0x188197000 -        0x1881c469f  com.apple.analyticsd (1.0 - 1) <B73197E5-4820-35C4-96BF-D27B1E017F22> /Volumes/*/CoreAnalytics.framework/CoreAnalytics
+       0x1886c0000 -        0x1898f8f3f  com.apple.Network (1.0 - 5569.60.39.0.3) <856B83D8-5963-3278-A45A-334A9232DEDA> /Volumes/*/Network.framework/Network
+       0x1898f9000 -        0x189963ee7 +libusrtcp.dylib (5569.60.39.0.3) <9335AE23-A532-3340-9DF1-5C8E8EE065C4> /Volumes/*/libusrtcp.dylib
+       0x18bb3f000 -        0x18bb7285b +libsystem_containermanager.dylib (725.60.4) <35313A96-2CC8-3EA8-B4E9-C95D4509460F> /Volumes/*/libsystem_containermanager.dylib
+       0x192312000 -        0x192325dbf  com.apple.IOSurface (393.3.2 - 393.3.2) <C01EE686-6329-317A-97C1-27AC453FABAD> /Volumes/*/IOSurface.framework/IOSurface
+       0x197628000 -        0x197acd4df +libswiftCore.dylib (6.2.0 - 6.2.3.3.2) <C62F8D53-88B1-335B-991E-5BC56D71D347> /Volumes/*/libswiftCore.dylib
+       0x199a83000 -        0x199a8655b +libsystem_configuration.dylib (1385.60.3) <7F587682-FD4F-3BFC-A544-AEFB019CCB82> /Volumes/*/libsystem_configuration.dylib
+       0x199ec0000 -        0x199ec1303 +liblangid.dylib (140) <CB3052C7-C175-3F2E-9DAE-D78178E0E71C> /Volumes/*/liblangid.dylib
+       0x19c942000 -        0x19ca21f27 +libxml2.2.dylib (39.8) <5F4A5909-62B6-3AE6-B1C9-7E7F660E0061> /Volumes/*/libxml2.2.dylib
+       0x1a1bff000 -        0x1a1c0346b +libsystem_sandbox.dylib (2680.60.11) <F9EBB845-CF4A-3E30-BF2C-06AEABF19B90> /Volumes/*/libsystem_sandbox.dylib
+       0x1a236c000 -        0x1a237478b +libsystem_dnssd.dylib (2881.60.4) <02D125EB-33DE-3A4B-BDBC-B2AC0BB87BFA> /Volumes/*/libsystem_dnssd.dylib
+       0x1a326f000 -        0x1a32848cb +libcoretls.dylib (186) <FA60622D-0FFA-3980-B385-7A26D42A792A> /Volumes/*/libcoretls.dylib
+       0x1ae5fe000 -        0x1ae6be7c7 +GLEngine (23.0.2) <31B3C3D4-6D5C-3DCA-8A6E-BC3899B4E69F> /Volumes/*/OpenGLES.framework/GLEngine.bundle/GLEngine
+       0x1ae6bf000 -        0x1ae6cdb7f  com.apple.opengles (23.0.2 - 23.0.2) <E45F593C-5345-3051-AECC-F401CDF2D455> /Volumes/*/OpenGLES.framework/OpenGLES
+       0x1ae6ce000 -        0x1ae80ef8f +libGLProgrammability.dylib (23.0.2) <AC587847-E3BE-3B03-B226-E11C3EEA81E0> /Volumes/*/OpenGLES.framework/libGLProgrammability.dylib
+       0x1ae80f000 -        0x1ae81783f +libGFXShared.dylib (23.0.2) <FEBC769A-980E-3C61-9F1B-4094244F29E3> /Volumes/*/OpenGLES.framework/libGFXShared.dylib
+       0x1b59ef000 -        0x1b5ae341f +libarchive.2.dylib (160.60.3) <A62C8D3A-1EEF-3477-875F-07CDC93F81F1> /Volumes/*/libarchive.2.dylib
+       0x1b5bfe000 -        0x1b5c00677 +libsystem_coreservices.dylib (191.2.4) <A916B35A-B81A-3721-9CAB-FFECCC4ACD98> /Volumes/*/libsystem_coreservices.dylib
+       0x1b5f94000 -        0x1b5f9de33 +libcopyfile.dylib (230.0.1.0.1) <14B8681C-7687-3C35-86FA-42F93CF336B0> /Volumes/*/libcopyfile.dylib
+       0x1b9d91000 -        0x1b9daeeff  com.apple.SecurityFoundation (1.0 - 1) <2E5B2027-A848-31FF-9F5E-D1BD86601AB1> /Volumes/*/SecurityFoundation.framework/SecurityFoundation
+       0x1baaa0000 -        0x1baaa370f  com.apple.MobileSystemServices (1.0 - 1) <E70F2548-B695-38E9-A4D0-71FE9D1A307B> /Volumes/*/MobileSystemServices.framework/MobileSystemServices
+       0x1bbf01000 -        0x1bbf39787 +libGLImage.dylib (23.0.2) <E8DA1BB0-B31B-3B3F-A5C6-803B8737CAE2> /Volumes/*/OpenGLES.framework/libGLImage.dylib
+       0x1c2ec4000 -        0x1c2f79807  com.apple.combine (1.0 - 3023) <7408A73B-0D86-3B2C-A67E-482BC8DE2C6E> /Volumes/*/Combine.framework/Combine
+       0x1c311f000 -        0x1c31af19b  com.apple.security.CryptoKit (1.0 - 1) <1523B1B6-A93D-321D-84C8-6DDDD2A59723> /Volumes/*/CryptoKit.framework/CryptoKit
+       0x1c381e000 -        0x1c381e3c7  com.apple.MobileCoreServices (1226 - 1226) <CA3F21B4-D76C-3A54-A48B-46910857417B> /Volumes/*/MobileCoreServices.framework/MobileCoreServices
+       0x1c381f000 -        0x1c38216a7 +libCVMSPluginSupport.dylib (23.0.2) <33A90ACB-9529-3044-8AF1-1F9A3055A240> /Volumes/*/OpenGLES.framework/libCVMSPluginSupport.dylib
+       0x1c3822000 -        0x1c3828c87 +libCoreFSCache.dylib (351) <DB9902E5-133A-3111-A2DC-2E720D161F2E> /Volumes/*/OpenGLES.framework/libCoreFSCache.dylib
+       0x1c3829000 -        0x1c38317e7 +libCoreVMClient.dylib (351) <9E9659A3-F561-347F-8C3F-8C1A0BDD6789> /Volumes/*/OpenGLES.framework/libCoreVMClient.dylib
+       0x1c3832000 -        0x1c389566f +libGLVMPlugin.dylib (23.0.2) <4B3464AE-DCCC-35FA-A5E1-9C86A3A69916> /Volumes/*/OpenGLES.framework/libGLVMPlugin.dylib
+       0x1c460b000 -        0x1c462c427  com.apple.applesauce (1.0 - 17.1) <32592073-EC41-3C86-8A57-2ECC6AB2D3F4> /Volumes/*/AppleSauce.framework/AppleSauce
+       0x1c5f9f000 -        0x1c5fa27bf  com.apple.security.CryptoKit-C-Bridging (1.0 - 1) <5B60F89A-AAED-36E2-8857-C175BA9F2BFD> /Volumes/*/CryptoKitCBridging.framework/CryptoKitCBridging
+       0x1cc20b000 -        0x1cc2594ff  com.apple.MessageSecurity (1.0 - 195.60.12) <E93A3E8D-008C-3FE9-91FA-3552D5C7E2F2> /Volumes/*/MessageSecurity.framework/MessageSecurity
+       0x1d1a9b000 -        0x1d1a9c8ef +libSystem.B.dylib (1356) <5F29C67F-597B-34A3-BC98-664E31207962> /Volumes/*/libSystem.B.dylib
+       0x1d1aa4000 -        0x1d1abb957 +libapple_nghttp2.dylib (35) <0415B232-2B0E-3A8D-8A17-484004749037> /Volumes/*/libapple_nghttp2.dylib
+       0x1d1abc000 -        0x1d1acc71b +libbsm.0.dylib (90) <7149C0B0-871C-3BFC-B70D-A647222BD7DC> /Volumes/*/libbsm.0.dylib
+       0x1d1acd000 -        0x1d1ad97ab +libbz2.1.0.dylib (47) <E132115D-FEE8-3DEB-862C-237C3B21C645> /Volumes/*/libbz2.1.0.dylib
+       0x1d1ada000 -        0x1d1adab57 +libcharset.1.dylib (113) <66902BA4-4712-3803-88B7-44A579C4EEAA> /Volumes/*/libcharset.1.dylib
+       0x1d1aed000 -        0x1d1bbba6f +libcompression.dylib (190.40.2) <0BB7E540-70A4-3196-92EF-5BE4D8F22F78> /Volumes/*/libcompression.dylib
+       0x1d1bbc000 -        0x1d1bbd5ef +libcoretls_cfhelpers.dylib (186) <D7D3830C-1612-3186-97AB-E321C6F0D6DB> /Volumes/*/libcoretls_cfhelpers.dylib
+       0x1d1c0b000 -        0x1d1c100a3 +libheimdal-asn1.dylib (710.0.1) <41A77EA2-956B-34CD-A3BA-68F3E3516603> /Volumes/*/libheimdal-asn1.dylib
+       0x1d1c11000 -        0x1d1c17d7b +libiconv.2.dylib (113) <D303742A-27E0-3AC5-8780-F76755A143DF> /Volumes/*/libiconv.2.dylib
+       0x1d1c18000 -        0x1d1c35cbf +liblzma.5.dylib (21) <62C09830-9013-3C1B-A2BF-9D8BB30F7B1E> /Volumes/*/liblzma.5.dylib
+       0x1d1f5a000 -        0x1d1f74ee3 +libresolv.9.dylib (93) <37B7613A-9A12-3A26-88DD-4810E327C09D> /Volumes/*/libresolv.9.dylib
+       0x1d1fd8000 -        0x1d1fe6d97 +libz.1.dylib (100) <7CB84044-8AC2-3FA3-8001-0BA9BD4DDFE0> /Volumes/*/libz.1.dylib
+       0x1d20f8000 -        0x1d20fd35f +libswiftCoreFoundation.dylib (2401) <D01E0370-77B1-3AF2-B7D5-D642134C5016> /Volumes/*/libswiftCoreFoundation.dylib
+       0x1d217d000 -        0x1d217f71f +libswiftDarwin.dylib (347.40.2) <D810FF45-35C5-3100-A92C-0D24B9CBE075> /Volumes/*/libswiftDarwin.dylib
+       0x1d2180000 -        0x1d2194538 +libswiftDispatch.dylib (56) <C37FC7E7-2B99-38E3-B4C7-89095404CE83> /Volumes/*/libswiftDispatch.dylib
+       0x1d21bd000 -        0x1d21c0095 +libswiftObjectiveC.dylib (951.1) <0BE94FC2-811C-392E-98AF-34BD969C1A44> /Volumes/*/libswiftObjectiveC.dylib
+       0x1d21f3000 -        0x1d220de1f +libswiftos.dylib (1076.40.2) <42809A96-1508-3CB4-96E2-62DC378D73A4> /Volumes/*/libswiftos.dylib
+       0x1d2225000 -        0x1d2229d4b +libcache.dylib (95) <4F1226EF-020C-3817-B543-55906143063E> /Volumes/*/libcache.dylib
+       0x1d222a000 -        0x1d223689f +libcommonCrypto.dylib (600035) <9255748E-971D-3C23-B581-DCD8E9B597CF> /Volumes/*/libcommonCrypto.dylib
+       0x1d2237000 -        0x1d223a51f +libcompiler_rt.dylib (103.3) <4B67E77C-866B-320E-B568-5B04436CB4F1> /Volumes/*/libcompiler_rt.dylib
+       0x1d2385000 -        0x1d23883ff +libmacho.dylib (1030.6.3) <9579C3AE-BCF3-3286-B07C-79284B3D7522> /Volumes/*/libmacho.dylib
+       0x1d2389000 -        0x1d238b89f +libremovefile.dylib (84) <9B958F57-7999-35CD-9193-3DA3FD6F940E> /Volumes/*/libremovefile.dylib
+       0x1d238c000 -        0x1d238ee83 +libsystem_featureflags.dylib (101) <3A1C6164-ABEF-3DD3-8B5C-D9E793C04FB7> /Volumes/*/libsystem_featureflags.dylib
+       0x1d238f000 -        0x1d23cc5df +libsystem_m.dylib (3309) <91673286-9702-31CA-AFC6-8E03051542FB> /Volumes/*/libsystem_m.dylib
+       0x1d23cd000 -        0x1d23d4d67 +libunwind.dylib (1900.125) <18098CA9-3DC0-3137-8F1D-2625C3C2AFC1> /Volumes/*/libunwind.dylib
+       0x1d4877000 -        0x1d48cd59f  com.apple.CryptoTokenKit (1.0 - 1) <B87FB0E3-91CB-35FE-AEFE-78D1306B1E73> /Volumes/*/CryptoTokenKit.framework/CryptoTokenKit
+       0x1d7c97000 -        0x1d7cb81f3 +GLRendererFloat (23.0.2) <33ECB413-D6E5-33E2-86A5-D16CDB4069C8> /Volumes/*/OpenGLES.framework/GLRendererFloat.bundle/GLRendererFloat
+       0x1d7cb9000 -        0x1d89bdd47 +libLLVMContainer.dylib (602.2.48.12) <8E94FC0A-9DDD-34FF-96C2-17E1B6F2A6B1> /Volumes/*/OpenGLES.framework/libLLVMContainer.dylib
+       0x1d9c94000 -        0x1d9dd3693  com.apple.SwiftData (1.0 - 130) <F06FC8C7-1CCC-36D8-AB26-B053D806AB13> /Volumes/*/SwiftData.framework/SwiftData
+       0x1e1092000 -        0x1e10a1d9f  com.apple.AtomicsInternal (1.1.0 - 112) <D19617F7-B9A6-35DB-8296-7226931F0F6D> /Volumes/*/AtomicsInternal.framework/AtomicsInternal
+       0x1e42d2000 -        0x1e43d8ea7  com.apple.CollectionsInternal (1.2.0 - 112) <7805C5A8-2F76-3518-88B3-40230948C04D> /Volumes/*/CollectionsInternal.framework/CollectionsInternal
+       0x1e538e000 -        0x1e53d0e5f  com.apple.CoreAutoLayout (1.0 - 33) <633EDB1A-2642-3E02-813F-D6BD6D28D5F7> /Volumes/*/CoreAutoLayout.framework/CoreAutoLayout
+       0x23419d000 -        0x234232e3f  com.apple.InstalledContentLibrary (1.0 - 1.0) <19BFD0DC-13D0-3300-A4BB-5C66AFF6B038> /Volumes/*/InstalledContentLibrary.framework/InstalledContentLibrary
+       0x236ae9000 -        0x236bc464c  com.apple.InternalSwiftProtobuf (1.0 - 1.26.0) <7C5FA26E-F5C7-3E5F-AC41-83143303F8DA> /Volumes/*/InternalSwiftProtobuf.framework/InternalSwiftProtobuf
+       0x242f2e000 -        0x242f359f3  com.apple.ReflectionInternal (1.0.0 - 112) <D5724DB3-F264-36AE-9A6E-105C68696648> /Volumes/*/ReflectionInternal.framework/ReflectionInternal
+       0x244643000 -        0x244655107  com.apple.RuntimeInternal (1.0.0 - 112) <AE4E01C0-D2FD-3C97-80B2-B6CC96E54BEA> /Volumes/*/RuntimeInternal.framework/RuntimeInternal
+       0x24c317000 -        0x24c317943  com.apple.SoftLinking (1.0 - 66) <9CC709A9-218F-3505-8799-FA1DB51F446C> /Volumes/*/SoftLinking.framework/SoftLinking
+       0x25709f000 -        0x2570a8bbf +libCoreEntitlements.dylib (80.0.1) <746E3B4F-03BD-3300-B721-47EE0B3F1064> /Volumes/*/libCoreEntitlements.dylib
+       0x25721e000 -        0x25730151f +libquic.dylib (5569.60.39.0.3) <C2FFD753-B639-3640-9813-5BBF0E6AD489> /Volumes/*/libquic.dylib
+       0x2573d5000 -        0x2573e45f7 +libswiftDistributed.dylib (6.2 - 6.2.3.3.2) <06554C55-293A-3E3E-80E2-B44108727076> /Volumes/*/libswiftDistributed.dylib
+       0x2573ec000 -        0x2573faeff +libswiftObservation.dylib (6.2 - 6.2.3.3.2) <078F31CA-5126-3FA2-BBA4-88F2EB0935BF> /Volumes/*/libswiftObservation.dylib
+       0x25753f000 -        0x2575459f7 +libswiftSynchronization.dylib (6.2 - 6.2.3.3.2) <F174DFD0-043B-3229-AC16-A6C6E6EBA325> /Volumes/*/libswiftSynchronization.dylib
+       0x257546000 -        0x25755cd3f +libswiftSystem.dylib (72.2) <1376B7B8-8866-3FEF-9751-F9A46C40A331> /Volumes/*/libswiftSystem.dylib
+       0x257571000 -        0x2575ab72a +libswiftXPC.dylib (105.0.14) <7670CF8A-1E26-3A5D-8B09-809B7D73A34A> /Volumes/*/libswiftXPC.dylib
+       0x2575ac000 -        0x2575ae4c4 +libswift_Builtin_float.dylib (6.2 - 6.2.3.3.2) <0C4F1716-E4FC-33D4-927E-4EF1FBC59C44> /Volumes/*/libswift_Builtin_float.dylib
+       0x2575af000 -        0x25761436f +libswift_Concurrency.dylib (6.2 - 6.2.3.3.2) <29D1DAD6-AA0D-39EE-8F29-A21194AD778B> /Volumes/*/libswift_Concurrency.dylib
+       0x257615000 -        0x257617d1b +libswift_DarwinFoundation1.dylib (347.40.2) <0220BED5-2471-325D-9628-FE34D427BFAB> /Volumes/*/libswift_DarwinFoundation1.dylib
+       0x257618000 -        0x257618c9b +libswift_DarwinFoundation2.dylib (347.40.2) <B595D790-4A37-3268-8171-25DA895E449E> /Volumes/*/libswift_DarwinFoundation2.dylib
+       0x257619000 -        0x257619717 +libswift_DarwinFoundation3.dylib (347.40.2) <BA0C16C8-4C9F-3E75-A7DB-6444073FDA2F> /Volumes/*/libswift_DarwinFoundation3.dylib
+       0x257649000 -        0x2576ddf0f +libswift_RegexParser.dylib (6.2 - 6.2.3.3.2) <ADF52037-415E-3FBA-BD43-720DA95E361B> /Volumes/*/libswift_RegexParser.dylib
+       0x2576de000 -        0x2577553af +libswift_StringProcessing.dylib (6.2 - 6.2.3.3.2) <99EB0F13-2540-3D39-9297-F7F9CF0F5FFB> /Volumes/*/libswift_StringProcessing.dylib
+       0x257760000 -        0x25776449b +libsystem_collections.dylib (1725.40.4) <3420D6DE-2515-3699-BAC1-F870387B26E3> /Volumes/*/libsystem_collections.dylib
+       0x257765000 -        0x25776ec2f +libsystem_eligibility.dylib (286.62.11) <006CE735-C82B-398C-AECE-03F5C82373E5> /Volumes/*/libsystem_eligibility.dylib
+       0x2577a9000 -        0x2577c423f +libsystem_networkextension.dylib (2205.62.1) <EA3B1B17-2090-3332-99C0-43FC104D4AF7> /Volumes/*/libsystem_networkextension.dylib
+       0x2577da000 -        0x2577e1033 +libsystem_sanitizers.dylib (25) <10DF94A7-B982-3BFB-A2B3-A344A6583BD4> /Volumes/*/libsystem_sanitizers.dylib
+       0x2577e2000 -        0x2577e30ab +libsystem_sim_kernel.dylib (258.0.1) <D03CE25E-69CA-3D2B-86C7-FA74863A4394> /Volumes/*/libsystem_sim_kernel.dylib
+       0x2577e4000 -        0x2577e449f +libsystem_sim_kernel_host.dylib (258.0.1) <5448EEB5-6A39-3BC0-9F55-1E2271BD0C14> /Volumes/*/libsystem_sim_kernel_host.dylib
+       0x2577e5000 -        0x2577e8cdf +libsystem_sim_platform.dylib (258.0.1) <C8CAF36D-2EF2-33BA-BF37-4A68BB0587A4> /Volumes/*/libsystem_sim_platform.dylib
+       0x2577e9000 -        0x2577e94a7 +libsystem_sim_platform_host.dylib (258.0.1) <1674FA8D-BF16-36F0-B6F4-01A42E53AC00> /Volumes/*/libsystem_sim_platform_host.dylib
+       0x2577ea000 -        0x2577ea8b7 +libsystem_sim_pthread.dylib (258.0.1) <752C4F86-AA47-33C3-B203-65AF3AF379BD> /Volumes/*/libsystem_sim_pthread.dylib
+       0x2577eb000 -        0x2577eb4a7 +libsystem_sim_pthread_host.dylib (258.0.1) <1D3B9766-9F65-3569-AB0A-01F466D7E466> /Volumes/*/libsystem_sim_pthread_host.dylib
+       0x2577ec000 -        0x2577ecb9f +libsystem_trial.dylib (474.2.0.5) <70F7AE59-8FA7-3388-ACED-559AEF9F40A4> /Volumes/*/libsystem_trial.dylib
