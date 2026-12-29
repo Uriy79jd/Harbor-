@@ -9,7 +9,9 @@
 
 enum { PLAY, RECORD };
 enum { OPEN, SETUP, PREPARED, RUNNING, XRUN, DRAINING, PAUSED };
-enum { STEP = 256, BUFFER = 20480, PERIOD_LEAST = 256, EBADFD = 77 };      /* bytes: at most 116 ms of sound wait to be heard, at 44100 Hz in stereo */
+/* Bytes: at most 116 ms of sound wait to be heard, at 44100 Hz in stereo. The system takes what the microphone hears in pieces of HEARD bytes (vendor/etc/audio/
+ * audio_policy_config.xml), and its driver asks for a tenth of a second and refuses all if that comes to more. */
+enum { STEP = 256, BUFFER = 20480, PERIOD_LEAST = 256, HEARD = 8192, EBADFD = 77 };
 
 typedef struct {
     int way, rate, channels, frame;                             /* frame: bytes of one moment */
@@ -128,9 +130,9 @@ static range ratio(range a, range b, range c) {
 }
 static uint32_t least(range r) { return r.min + r.openmin; }
 static range one(uint32_t v) { return (range){ .min = v, .max = v, .integer = 1 }; }
-static int64_t refine(hw_params *p) {
-    static const range limits[RANGES] = { [SAMPLE_BITS] = { 16, 16, .integer = 1 }, [FRAME_BITS] = { 16, 32, .integer = 1 }, [CHANNELS] = { 1, 2, .integer = 1 }, [RATE] = { 8000, 48000 },
-        [PERIOD_TIME] = { 0, UINT32_MAX }, [PERIOD_SIZE] = { 0, UINT32_MAX }, [PERIOD_BYTES] = { PERIOD_LEAST, BUFFER / 2 }, [PERIODS] = { 2, BUFFER / PERIOD_LEAST, .integer = 1 },
+static int64_t refine(hw_params *p, int way) {
+    const range limits[RANGES] = { [SAMPLE_BITS] = { 16, 16, .integer = 1 }, [FRAME_BITS] = { 16, 32, .integer = 1 }, [CHANNELS] = { 1, 2, .integer = 1 }, [RATE] = { 8000, 48000 },
+        [PERIOD_TIME] = { 0, UINT32_MAX }, [PERIOD_SIZE] = { 0, UINT32_MAX }, [PERIOD_BYTES] = { PERIOD_LEAST, way == RECORD ? HEARD : BUFFER / 2 }, [PERIODS] = { 2, BUFFER / PERIOD_LEAST, .integer = 1 },
         [BUFFER_TIME] = { 0, UINT32_MAX }, [BUFFER_SIZE] = { 0, UINT32_MAX, .integer = 1 }, [BUFFER_BYTES] = { 2 * PERIOD_LEAST, BUFFER, .integer = 1 }, [TICK_TIME] = { 0, UINT32_MAX } };
     static const uint32_t masks[3] = { 1 << 0 | 1 << 3, 1 << 2, 1 << 0 };      /* interleaved, by memory or by calls; 16 bits; nothing special */
     enum { NO = RANGES, MILLION, EIGHT };
@@ -170,7 +172,7 @@ static int64_t refine(hw_params *p) {
 static void drop_memory(stream *s) { if (s->memory) k_put(s->memory); s->memory = NULL, s->ring = NULL; }
 static int64_t set_up(stream *s, hw_params *p) {
     if (s->state == RUNNING || s->state == DRAINING || s->state == PAUSED) return -EBADFD;
-    int64_t e = refine(p);
+    int64_t e = refine(p, s->way);
     if (e) return e;
     halt(s, OPEN);
     drop_memory(s);
@@ -238,7 +240,7 @@ static int64_t pcm_work(k_file *f, uint32_t nr, uint64_t *b) {
     case 0x00: w[0] = 2 << 16 | 0 << 8 | 15; return 0;
     case 0x01: describe(b, s->way); return 0;
     case 0x02: case 0x03: case 0x04: return 0;
-    case 0x10: return refine((hw_params *)b);
+    case 0x10: return refine((hw_params *)b, s->way);
     case 0x11: return set_up(s, (hw_params *)b);
     case 0x12: if (s->state == RUNNING || s->state == DRAINING) return -EBADFD; halt(s, OPEN); drop_memory(s); return 0;
     case 0x13:

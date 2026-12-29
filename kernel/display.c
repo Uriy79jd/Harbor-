@@ -162,8 +162,15 @@ static int64_t show(uint32_t id) {
     return f ? 0 : -L_ENOENT;
 }
 
-/* A picture every 1/60 s: when the next one is due. */
-static uint64_t next_picture(uint64_t *n) { uint64_t each = 1000000000 / (uint64_t)MAX(screen.refresh, 1); *n = k_now() / each + 1; return *n * each; }
+/* A picture every 1/60 s: when the next one is due. The beat is the real screen's, so that a picture has all the time between two of them, and none
+ * waits twice while the next one is lost. */
+static _Atomic int64_t phase;
+static uint64_t next_picture(uint64_t *n) { uint64_t each = 1000000000 / (uint64_t)MAX(screen.refresh, 1), from = (uint64_t)phase; *n = (k_now() - from) / each + 1; return *n * each + from; }
+void harbor_beat(uint64_t ago) {
+    int64_t each = 1000000000 / MAX(screen.refresh, 1), off = ((int64_t)(k_now() - ago) - phase) % each;
+    if (off > each / 2) off -= each;
+    if (off > 300000 || off < -300000) phase += off / 2;
+}
 static k_queue pictures = { K_LOCK_INIT, NULL };
 
 /* An event for who asked: the picture is on the screen. */
@@ -250,7 +257,7 @@ static int64_t card_ioctl(k_file *f, uint64_t cmd, uint64_t arg) {
             if (!(w[0] & 1)) when += each * (want - (uint32_t)n);
             if (K_WAIT(&pictures, when, false) == -L_EINTR) return -RESTART_AGAIN;
         } else when -= each;
-        n = when / each;
+        n = (when - (uint64_t)phase + each / 2) / each;
         w[0] = 0, w[1] = (uint32_t)n, q[1] = when / 1000000000, q[2] = when % 1000000000 / 1000;
         return 0;
     }

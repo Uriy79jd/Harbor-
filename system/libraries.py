@@ -7,6 +7,9 @@ Its other library turns a photo as the phone was held only if both sides are mul
 The script engine: when an app's main thread is busy for some seconds, OpenHarmony writes down where it stands. For each frame it may then ask the
 second engine, that of ArkTS's static kind, which is found but has not begun in most programs, and the app ends by signal 11. It goes the way that
 is meant for a system without that engine.
+
+Widgets: the service for them makes its list of the apps that have widgets once, as soon as it can ask for the apps. At Harbor's very first start only a few of them
+are installed by then, and the widgets of the others stayed unknown until the next start. It looks again now when all are installed and when a user starts.
 libraries.py LIBRARY OUT"""
 import os
 import struct
@@ -35,6 +38,9 @@ CHANGES = {"libusb_camera_device_manager.z.so": {
 }, "libark_jsruntime.so": {
     # ark_parse_js_frame_info_local: cbz x8 becomes b, to the same place.
     0x4bddc0: ((0xb4000168,), (0x1400000b,)),
+}, "libfms.z.so": {
+    # FormInfoMgr::ReloadFormInfos: cbz x0 (not loaded for this user yet) becomes b, to the same place. What is in the list already stays.
+    0x146934: ((0xb40001e0,), (0x1400000f,)),
 }}
 
 

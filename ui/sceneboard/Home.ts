@@ -1,0 +1,95 @@
+/* The home screen in HarmonyOS's manner. */
+import lazy { RadiusUtil } from '@normalized:N&&&@ohos/launchercommon/src/main/ets/utils/RadiusUtil&1.0.0';
+import lazy { AppIconCommonView } from '@normalized:N&&&@ohos/launchercommon/src/main/ets/launchericon/view/AppIconCommonView&1.0.0';
+import lazy { GetLayoutInfoFromConfig } from '@normalized:N&&&@ohos/launchercommon/src/main/ets/layoutconfig/GetLayoutInfoFromConfig&1.0.0';
+import lazy { FormCommonUtil } from '@normalized:N&&&@ohos/launchercommon/src/main/ets/utils/FormCommonUtil&1.0.0';
+import PhonePresetConstants from '@normalized:N&&&@ohos/phonebase/src/main/ets/common/constants/PhonePresetConstants&1.0.0';
+import settings from '@ohos:settings';
+import lazy { NaviBarSettingsDataMgr } from '@normalized:N&&&@ohos/phonebase/src/main/ets/SceneBoard/naviBar/settings/preference/NaviBarSettingsDataMgr&1.0.0';
+import lazy { GlobalContext } from '@normalized:N&&&@ohos/frameworkwrapper/src/main/ets/TsIndex&1.0.0';
+import lazy { PageDesktopLayoutConfig } from '@normalized:N&&&@ohos/launchercommon/src/main/ets/layoutconfig/PageDesktopLayoutConfig&1.0.0';
+import lazy { LaunchLayoutCacheManager } from '@normalized:N&&&@ohos/launchercommon/src/main/ets/cache/layout/LaunchLayoutCacheManager&1.0.0';
+import { dressNamed, glazed, nothing } from './Glass';
+
+const CORNER = 0.27;                        // of an icon's width: a rounded square, as the system's own mask for icons has it
+
+const ABOVE_BUTTONS = 38;                   // what the dock with the three buttons takes more than the space that was below the four apps
+const WIDGET = 1;
+
+export function room(): void {              // before anything reads these
+  const sizes = PhonePresetConstants as Object;
+  for (const name of ['DEFAULT_DOCK_MARGIN_BOTTOM', 'DEFAULT_DOCK_MARGIN_BOTTOM_HIDE_BAR']) {
+    sizes[name] = sizes[name] as number + ABOVE_BUTTONS;
+  }
+}
+
+/** What fills in an item of the layout from its app also gives a widget the app's own ability, which has no widgets. The layout's stays. */
+function keepWidgets(of: Object, name: string): void {
+  const fill = of[name] as Function;
+  of[name] = function (this: Object, item: Object, ...more: Object[]) {
+    const widget = item?.['typeId'] === WIDGET, ability = item?.['abilityName'], module = item?.['moduleName'];
+    const r = fill.call(this, item, ...more);
+    if (widget && ability) {
+      item['abilityName'] = ability;
+      item['moduleName'] = module;
+    }
+    return r;
+  };
+}
+
+export function home(): void {
+  keepWidgets(PageDesktopLayoutConfig.prototype as Object, 'complementAppInfo');
+  keepWidgets(PageDesktopLayoutConfig.prototype as Object, 'filterLayoutItem');
+  keepWidgets(LaunchLayoutCacheManager.prototype as Object, 'updateLayoutInfoByAppInfo');
+  // Widgets of the first layout have no number yet. Without this they are thrown out as broken before they are asked for.
+  const first = GetLayoutInfoFromConfig.prototype as Object, complete = first['complementaryLayoutInfo'] as Function;
+  first['complementaryLayoutInfo'] = function (this: Object, layout: Object): void {
+    complete.call(this, layout);
+    (layout?.['layoutInfo'] as Object[])?.forEach((item: Object) => {
+      if (item['typeId'] === WIDGET) {
+        item['cardId'] = FormCommonUtil.getCardUUID();
+      }
+    });
+  };
+  const util = RadiusUtil as Object, icon = AppIconCommonView.prototype as Object;
+  const radius = util['calculateRadius'] as Function, circle = icon['getCircleIconRadius'] as Function;
+  util['calculateRadius'] = (size: number, ...more: Object[]) => size > 0 ? size * CORNER : radius.call(util, size, ...more);
+  icon['getCircleIconRadius'] = function (this: Object) {
+    const size = this['iconSize'] as number;
+    return size > 0 ? size * CORNER : circle.call(this);
+  };
+  // edit mode's round buttons: wallpaper, widgets, icons
+  dressNamed('EditModeButtonList', { 'Row.backgroundColor': glazed, 'Row.opacity': nothing });
+  dressNamed('ContractedFolder', {
+    'Column.backgroundColor': (old, args, page, part) =>
+      args[0] === page['layoutOsr']?.['folderBgOsr']?.['backgroundColor'] ? glazed(old, args, page, part) : old(...args),
+  });
+}
+
+/* The three buttons, chosen once and by OpenHarmony's own means: what harbor_settle writes into the settings from outside is sometimes not seen, when it
+ * comes just as the settings are first opened. What is chosen later in Settings stays. */
+export function buttons(): void {
+  const type = NaviBarSettingsDataMgr.prototype as Object, old = type['initData'] as Function, read = type['getValueSync'] as Function;
+  let chosen = false;         // just written: the settings service may answer the next question from before that
+  type['getValueSync'] = function (this: Object, key: string, ...rest: Object[]): string {
+    const value = read.call(this, key, ...rest) as string;
+    if (chosen && key === 'floatingNavigation') {
+      chosen = false;
+      return '0';
+    }
+    return value;
+  };
+  type['initData'] = function (this: Object, ...args: Object[]): Object {
+    try {
+      const at = GlobalContext.getContext(), where = settings.domainName.USER_PROPERTY;
+      if (settings.getValueSync(at, 'harbor_buttons', '', where) !== '1') {
+        settings.setValueSync(at, 'floatingNavigation', '0', where);
+        settings.setValueSync(at, 'harbor_buttons', '1', where);
+        chosen = true;
+      }
+    } catch (e) {
+      console.error(`harbor: the three buttons: ${(e as Error)?.message}`);
+    }
+    return old.apply(this, args);
+  };
+}

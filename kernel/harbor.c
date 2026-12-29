@@ -77,18 +77,20 @@ int harbor_boot(char *why, size_t room) {
 }
 
 /* Done by OpenHarmony's own tools beside its start. The time zone: it asks early, and its own is Shanghai; what is set while it starts may be replaced by what it kept, so for the first minute it is looked at again and again. Its three buttons for back, home and
- * recent apps (0; its gestures are 1), since swiping up belongs to iOS: chosen once, as soon as there is a place to keep it. What is chosen later in Settings stays. */
+ * recent apps (0; its gestures are 1), since swiping up belongs to iOS: chosen once, as soon as there is a place to keep it. What is chosen later in Settings stays. The same
+ * way its glass material is set to its clearest kind, with lit edges (0; 1 and 2 are milkier). */
 /* Language, region and 12 or 24 hours are the iPhone's too, until something was chosen in Settings; the stock ones are Chinese. */
 int harbor_settle(const char *zone, const char *locale, bool hours24, char *why, size_t room) {
     static const char script[] =
         "(for n in 1 1 1 1 2 2 4 8 10 15 15; do sleep $n; z=$(param get persist.time.timezone); [ \"${z%% *}\" = \"$0\" ] || param set persist.time.timezone \"$0\"; "
         "l=$(param get persist.global.locale); [ \"${l%-*}\" = \"$l\" ] && param set persist.global.language \"$1\" && param set persist.global.is24Hour $2 && param set persist.global.locale \"$1\"; done; "
         "echo \"harbor: the time zone was to be $0 and is $(param get persist.time.timezone); $(date); the region is $(param get persist.global.locale)\") & "
-        "db=/data/app/el1/0/database/com.ohos.settingsdata/entry/rdb/settingsdata.db; t=USER_SETTINGSDATA_100; k=floatingNavigation; done=/data/harbor-buttons; n=0; "
+        "db=/data/app/el1/0/database/com.ohos.settingsdata/entry/rdb/settingsdata.db; t=USER_SETTINGSDATA_100; "
+        "for one in buttons:floatingNavigation glass:immersive_transparency_level; do (k=${one#*:}; done=/data/harbor-${one%%:*}; n=0; "
         "while [ ! -f $done ] && [ $n -lt 1200 ]; do n=$((n+1)); [ -f $db ] && "
         "sqlite3 $db \".timeout 2000\" \"update $t set VALUE = '0' where KEYWORD = '$k'\" "
         "\"insert into $t(KEYWORD, VALUE) select '$k', '0' where not exists (select 1 from $t where KEYWORD = '$k')\" 2>/dev/null && : > $done; "
-        "sleep 0.1; done; wait";
+        "sleep 0.1; done) & done; wait";
     const char *argv[] = { "/system/bin/sh", "-c", script, zone, locale, hours24 ? "true" : "false", NULL };
     return harbor_start(argv[0], argv, why, room);
 }
@@ -202,3 +204,94 @@ void harbor_list(char *text, size_t room) {
     }
     k_unlock_host(&k_tasks);
 }
+
+/* ---- where the time goes ---- */
+/* The app asks often while something moves: what is every host thread doing right now? Counted by thread, by the call of iOS's that it is in, and by
+ * the innermost function. Nothing is stopped for it. */
+#ifdef __APPLE__
+#include <mach/mach.h>
+#include <dlfcn.h>
+enum { TALLY = 8192 };
+static struct { uint64_t key; uint32_t n; uint64_t in, at, program; char who[34]; } tally[TALLY];
+static k_lock tally_l = K_LOCK_INIT; static uint32_t samples, looks;
+static uint64_t start_of(uint64_t pc) { Dl_info i; return pc && dladdr((void *)pc, &i) && i.dli_saddr ? (uint64_t)i.dli_saddr : 0; }
+void harbor_sample(void) {
+    enum { MOST = 48, DEEP = 24 };
+    struct { mach_port_t port; char who[34]; } found[MOST]; int n = 0;
+    k_lock_host(&k_tasks);
+    for (k_process *p = k_processes; p; p = p->next) for (k_thread *t = p->threads; t && n < MOST; t = t->next)
+        if (!t->dozing && t->host && !t->asleep) { found[n].port = pthread_mach_thread_np(t->host); snprintf(found[n++].who, 34, "%s/%s", p->comm, t->name); }
+    k_unlock_host(&k_tasks);
+    k_lock_host(&tally_l); looks++; k_unlock_host(&tally_l);
+    Dl_info me; if (!dladdr((void *)harbor_sample, &me)) return;
+    for (int i = 0; i < n; i++) {
+        thread_basic_info_data_t b; mach_msg_type_number_t c = THREAD_BASIC_INFO_COUNT;
+        if (thread_info(found[i].port, THREAD_BASIC_INFO, (thread_info_t)&b, &c) || b.run_state != TH_STATE_RUNNING) continue;
+        arm_thread_state64_t s; c = ARM_THREAD_STATE64_COUNT;
+        if (thread_get_state(found[i].port, ARM_THREAD_STATE64, (thread_state_t)&s, &c)) continue;
+        const uint64_t bare = 0x7FFFFFFFFFull;      /* addresses without what the processor signs them with */
+        uint64_t pc = arm_thread_state64_get_pc(s) & bare, fp = arm_thread_state64_get_fp(s) & bare, at = start_of(pc), in = at, program = at ? 0 : pc;
+        Dl_info it;
+        if (at && dladdr((void *)at, &it) && it.dli_fbase != me.dli_fbase) for (int d = 0; d < DEEP && fp && fp % 8 == 0; d++) {      /* outwards, to the one that we called */
+            uint64_t r[2]; vm_size_t got = 0;
+            if (vm_read_overwrite(mach_task_self(), (vm_address_t)fp, 16, (vm_address_t)r, &got) || got != 16) break;
+            uint64_t f = start_of(r[1] & bare);
+            if (!f || (dladdr((void *)f, &it) && it.dli_fbase == me.dli_fbase)) break;
+            in = f;
+            if ((r[0] & bare) <= fp) break;
+            fp = r[0] & bare;
+        }
+        uint64_t page = program >> 16, key = (at * 31 + in) * 31 + page;
+        for (const char *w = found[i].who; *w; w++) key = key * 131 + (unsigned char)*w;
+        key |= 1;
+        k_lock_host(&tally_l);
+        samples++;
+        uint32_t first = (uint32_t)(key ^ key >> 29) % TALLY, rare = first;
+        for (uint32_t k = 0; k <= 64; k++) {
+            uint32_t slot = (first + k) % TALLY;
+            if (k == 64) slot = rare, tally[slot].key = 0, tally[slot].n = 0;       /* no room: the rarest one goes */
+            else if (tally[slot].n < tally[rare].n) rare = slot;
+            if (tally[slot].key == key || !tally[slot].key) {
+                if (!tally[slot].key) tally[slot].key = key, tally[slot].in = in, tally[slot].at = at, tally[slot].program = at ? 0 : program, memcpy(tally[slot].who, found[i].who, 34);
+                tally[slot].n++;
+                break;
+            }
+        }
+        k_unlock_host(&tally_l);
+    }
+}
+static void call_it(uint64_t at, char *to, size_t room) {
+    Dl_info i; if (!at || !dladdr((void *)at, &i)) { snprintf(to, room, "?"); return; }
+    const char *lib = i.dli_fname ? strrchr(i.dli_fname, '/') : NULL;
+    snprintf(to, room, "%s(%s+%#llx)", i.dli_sname ? i.dli_sname : "?", lib ? lib + 1 : "?", (unsigned long long)(at - (uint64_t)i.dli_fbase));
+}
+void harbor_sampled(char *text, size_t room) {
+    k_lock_host(&tally_l);
+    size_t at = (size_t)snprintf(text, room, "%u times looked, %u threads found busy\n", looks, samples);
+    static bool done[TALLY]; memset(done, 0, sizeof done);
+    for (int line = 0; line < 60 && at < room; line++) {
+        int best = -1;
+        for (int i = 0; i < TALLY; i++) if (tally[i].key && !done[i] && (best < 0 || tally[i].n > tally[best].n)) best = i;
+        if (best < 0) break;
+        done[best] = true;
+        char a[200], b[200] = "", *c = b; call_it(tally[best].at, a, sizeof a);
+        if (tally[best].in && tally[best].in != tally[best].at) call_it(tally[best].in, b, sizeof b);
+        if (tally[best].program) {
+            /* in the program's own code: which library */
+            snprintf(a, sizeof a, "%#llx", (unsigned long long)tally[best].program);
+            k_lock_host(&k_tasks);
+            for (k_process *p = k_processes; p; p = p->next) if (p->mem) {
+                k_lock_host(&p->mem->l);
+                for (int i = 0; i < p->mem->n; i++) { uint64_t from = p->mem->r[i].at; if (tally[best].program >= from && tally[best].program < from + p->mem->r[i].len) { const char *x = p->mem->r[i].name, *l = x ? strrchr(x, '/') : NULL; snprintf(a, sizeof a, "%s+%#llx", l ? l + 1 : x ? x : "memory", (unsigned long long)(tally[best].program - from + p->mem->r[i].off)); } }
+                k_unlock_host(&p->mem->l);
+            }
+            k_unlock_host(&k_tasks);
+        }
+        at += (size_t)snprintf(text + at, room - at, "%5.1f%% %s: %s%s%s\n", 100.0 * tally[best].n / MAX(looks, 1u), tally[best].who, a, *c ? " for " : "", c);
+    }
+    k_unlock_host(&tally_l);
+}
+#else
+void harbor_sample(void) { }
+void harbor_sampled(char *text, size_t room) { *text = 0; }
+#endif

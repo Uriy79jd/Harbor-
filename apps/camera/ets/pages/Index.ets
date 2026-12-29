@@ -5,10 +5,13 @@ import { engine, Mode, Frame } from '../model/Engine';
 import { GlassButton, GlassChoices, GlassKind, GlassPanel, GlassRow, GlassSwitch } from '../common/Glass';
 
 const DELAYS: number[] = [0, 3, 10];
-const ROW: number = 84;                                   // the shutter and what stands beside it
+const ROW: number = 84;                                   // the shutter
+const SIDE: number = 50;                                  // photos, the modes and the other camera, in a row below it
 const BAR: number = 44;
 const GAP: number = 12;
 const CHOSEN: string = '#FFD84A';
+const SHADE: string = '#4D000000';                        // in the glass over the picture, so that white words stay readable on a bright one
+const MODES: Mode[] = [Mode.VIDEO, Mode.PHOTO];           // from left to right, as on an iPhone
 
 @Entry
 @Component
@@ -28,7 +31,7 @@ struct Index {
   @State ring: boolean = false;
   @State turns: number = 0;
   @State pressed: boolean = false;
-  @State modeAt: number = 0;
+  @State modeAt: number = 1;
   @State shapeAt: number = 0;
   @State zoomAt: number = 0;
   private view: XComponentController = new XComponentController();
@@ -138,7 +141,7 @@ struct Index {
     this.stopCounting();
     engine.setMode(m);
     this.zoomAt = 0;
-    this.getUIContext().animateTo({ curve: curves.springMotion(0.38, 0.75) }, () => { this.modeAt = engine.mode; });
+    this.getUIContext().animateTo({ curve: curves.springMotion(0.38, 0.75) }, () => { this.modeAt = MODES.indexOf(engine.mode); });
   }
 
   private focus(x: number, y: number): void {
@@ -234,11 +237,11 @@ struct Index {
   @Builder top() {
     Row({ space: GAP }) {
       if (engine.recording) {
-        GlassPanel({ w: undefined, h: BAR, corner: BAR / 2, inset: 0, side: Alignment.Center }) {
+        GlassPanel({ w: 108, h: BAR, corner: BAR / 2, inset: 0, side: Alignment.Center }) {
           Row({ space: 8 }) {
             Circle().width(10).height(10).fill('#FF453A')
             Text(this.time()).fontSize(17).fontWeight(FontWeight.Medium).fontColor(Color.White)
-          }.padding({ left: 18, right: 18 })
+          }
         }
       } else {
         if (engine.flashes) {
@@ -270,7 +273,7 @@ struct Index {
 
   @Builder panel() {
     Column() {
-      GlassPanel({ inset: 8, kind: GlassKind.THICK }) {
+      GlassPanel({ inset: 8, kind: GlassKind.THICK, tint: SHADE }) {
         Column() {
           if (engine.mode === Mode.PHOTO) {
             GlassRow({ title: 'Shape', symbol: $r('sys.symbol.aspectratio') }) {
@@ -322,36 +325,32 @@ struct Index {
   @Builder bottom() {
     Column({ space: GAP }) {
       if (engine.canZoom()) {
-        GlassChoices({ choices: this.zoomNames(), index: $zoomAt, each: 48, h: 38, textSize: 14, onPick: (i: number) => {
+        GlassChoices({ choices: this.zoomNames(), index: $zoomAt, each: 44, h: 38, textSize: 14, chosen: CHOSEN, tint: SHADE, onPick: (i: number) => {
           this.getUIContext().animateTo({ curve: curves.springMotion(0.4, 0.9) }, () => { engine.setZoom(i + 1); });
         } })
       }
+      this.shutter()
       Row() {
-        Stack() {
-          GlassButton({ w: 56, h: 56, corner: 28, hint: 'Photos', onPress: () => engine.openPhotos(),
-            symbol: engine.last ? undefined : $r('sys.symbol.picture'), textSize: 24, ink: '#FFFFFF' }) {
-            Image(engine.last).width(48).height(48).borderRadius(24).objectFit(ImageFit.Cover)
+        GlassButton({ w: SIDE, h: SIDE, corner: SIDE / 2, hint: 'Photos', onPress: () => engine.openPhotos(),
+          symbol: engine.last ? undefined : $r('sys.symbol.picture'), textSize: 22, ink: '#FFFFFF' }) {
+          Image(engine.last).width(SIDE - 6).height(SIDE - 6).borderRadius(SIDE / 2 - 3).objectFit(ImageFit.Cover)
+        }
+        GlassChoices({ choices: ['Video', 'Photo'], index: $modeAt, each: 86, h: SIDE, chosen: CHOSEN, tint: SHADE, onPick: (i: number) => this.setMode(MODES[i]) })
+        GlassButton({ w: SIDE, h: SIDE, corner: SIDE / 2, hint: 'Other camera', onPress: () => {
+          this.stopCounting();
+          this.turns++;
+          this.zoomAt = 0;
+          engine.turn();
+        } }) {
+          Stack() {
+            SymbolGlyph($r('sys.symbol.switch_camera')).fontSize(24).fontColor([Color.White])
           }
-        }.visibility(engine.recording ? Visibility.Hidden : Visibility.Visible)
-        this.shutter()
-        Stack() {
-          GlassButton({ w: 56, h: 56, corner: 28, hint: 'Other camera', onPress: () => {
-            this.stopCounting();
-            this.turns++;
-            this.zoomAt = 0;
-            engine.turn();
-          } }) {
-            Stack() {
-              SymbolGlyph($r('sys.symbol.switch_camera')).fontSize(26).fontColor([Color.White])
-            }
-            .rotate({ angle: this.turns * 180 })
-            .animation({ curve: curves.springMotion(0.5, 0.8) })
-          }
-        }.visibility(engine.recording ? Visibility.Hidden : Visibility.Visible)
-      }.width('100%').height(ROW).justifyContent(FlexAlign.SpaceAround)
-      Stack() {
-        GlassChoices({ choices: ['Photo', 'Video'], index: $modeAt, h: 42, onPick: (i: number) => this.setMode(i) })
-      }.visibility(engine.recording ? Visibility.Hidden : Visibility.Visible)
+          .rotate({ angle: this.turns * 180 })
+          .animation({ curve: curves.springMotion(0.5, 0.8) })
+        }
+      }
+      .width('100%').padding({ left: 22, right: 22 }).justifyContent(FlexAlign.SpaceBetween)
+      .visibility(engine.recording ? Visibility.Hidden : Visibility.Visible)
     }
     .width('100%').height('100%').justifyContent(FlexAlign.End)
     .padding({ bottom: this.under + GAP })

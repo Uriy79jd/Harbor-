@@ -277,11 +277,11 @@ EGLAPI EGLBoolean EGLAPIENTRY eglReleaseThread(void) { return eglMakeCurrent(DIS
 
 /* ---- images: a buffer of the system as a texture ---- */
 EGLAPI EGLImageKHR EGLAPIENTRY eglCreateImageKHR(EGLDisplay d, EGLContext c, EGLenum target, EGLClientBuffer b, const EGLint *a) {
-    int fd = -1, w = 0, h = 0, stride = 0, swapped = 1;
+    int fd = -1, w = 0, h = 0, stride = 0, swapped = 1, format = 0;
     if (target == 0x34E1) {                                 /* EGL_NATIVE_BUFFER_OHOS */
         buffer_handle *x = GetBufferHandleFromNative((void *)b);
         if (!x) return (EGLImageKHR)fail(EGL_BAD_PARAMETER);
-        fd = x->fd, w = x->width, h = x->height, stride = x->stride, swapped = x->format == 11 || x->format == 12;
+        fd = x->fd, w = x->width, h = x->height, stride = x->stride, format = x->format, swapped = x->format == 11 || x->format == 12;
     } else if (target == EGL_LINUX_DMA_BUF_EXT) {
         for (; a && *a != EGL_NONE; a += 2) switch (a[0]) {
         case EGL_WIDTH: w = a[1]; break;
@@ -291,7 +291,7 @@ EGLAPI EGLImageKHR EGLAPIENTRY eglCreateImageKHR(EGLDisplay d, EGLContext c, EGL
         case EGL_LINUX_DRM_FOURCC_EXT: swapped = (a[1] & 0xFF) != 'A' && (a[1] & 0xFF) != 'X'; break;
         }
     } else return (EGLImageKHR)fail(EGL_BAD_PARAMETER);
-    int64_t id = GPU(GPU_IMAGE, fd, w, h, stride, swapped, 0);
+    int64_t id = GPU(GPU_IMAGE, fd, w, h, stride, swapped, format);
     return id > 0 ? (EGLImageKHR)(intptr_t)id : (EGLImageKHR)fail(EGL_BAD_ALLOC);
 }
 EGLAPI EGLBoolean EGLAPIENTRY eglDestroyImageKHR(EGLDisplay d, EGLImageKHR i) { GPU(GPU_IMAGE_END, i, 0, 0, 0, 0, 0); return EGL_TRUE; }

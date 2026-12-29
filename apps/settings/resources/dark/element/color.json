@@ -1,0 +1,84 @@
+{
+ "color": [
+  {
+   "name": "back_top",
+   "value": "#FF10182B"
+  },
+  {
+   "name": "back_low",
+   "value": "#FF07080D"
+  },
+  {
+   "name": "blob_a",
+   "value": "#5C2F6BFF"
+  },
+  {
+   "name": "blob_b",
+   "value": "#40FF7A3D"
+  },
+  {
+   "name": "blob_c",
+   "value": "#401FC79A"
+  },
+  {
+   "name": "line",
+   "value": "#1FFFFFFF"
+  },
+  {
+   "name": "ink",
+   "value": "#F2FFFFFF"
+  },
+  {
+   "name": "soft",
+   "value": "#99FFFFFF"
+  },
+  {
+   "name": "faint",
+   "value": "#59FFFFFF"
+  },
+  {
+   "name": "accent",
+   "value": "#FF5C9DFF"
+  },
+  {
+   "name": "alarm",
+   "value": "#FFFF6259"
+  },
+  {
+   "name": "field",
+   "value": "#29FFFFFF"
+  },
+  {
+   "name": "blob_a0",
+   "value": "#002F6BFF"
+  },
+  {
+   "name": "blob_b0",
+   "value": "#00FF7A3D"
+  },
+  {
+   "name": "blob_c0",
+   "value": "#001FC79A"
+  },
+  {
+   "name": "back_top0",
+   "value": "#0010182B"
+  },
+  {
+   "name": "back_low0",
+   "value": "#0007080D"
+  },
+  {
+   "name": "pane",
+   "value": "#17FFFFFF"
+  },
+  {
+   "name": "rim",
+   "value": "#26FFFFFF"
+  },
+  {
+   "name": "track",
+   "value": "#29FFFFFF"
+  }
+ ]
+}
