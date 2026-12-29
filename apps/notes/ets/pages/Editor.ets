@@ -93,7 +93,7 @@ export struct Editor {
 
   private style(b: boolean, i: boolean, u: boolean, s: boolean, h: boolean): RichEditorTextStyle {
     return {
-      fontSize: h ? HEAD : BODY, fontColor: $r('app.color.ink'), fontWeight: b ? 700 : 400,
+      fontSize: h ? HEAD : BODY, lineHeight: h ? 34 : 26, fontColor: $r('app.color.ink'), fontWeight: b ? 700 : 400,
       fontStyle: i ? FontStyle.Italic : FontStyle.Normal,
       decoration: { type: u ? TextDecorationType.Underline : s ? TextDecorationType.LineThrough : TextDecorationType.None, color: $r('app.color.ink') }
     };
@@ -165,7 +165,7 @@ export struct Editor {
       to = end < 0 ? text.length : end;
     }
     if (to > from) {                    // only what was asked for changes; the rest of the text keeps its looks
-      const only: RichEditorTextStyle = what === 'h' ? { fontSize: s.fontSize } : what === 'b' ? { fontWeight: s.fontWeight } :
+      const only: RichEditorTextStyle = what === 'h' ? { fontSize: s.fontSize, lineHeight: s.lineHeight } : what === 'b' ? { fontWeight: s.fontWeight } :
         what === 'i' ? { fontStyle: s.fontStyle } : { decoration: s.decoration };
       this.editor.updateSpanStyle({ start: from, end: to, textStyle: only });
       this.keep();
@@ -347,7 +347,7 @@ export struct Editor {
           Text(`${this.folder ? this.folder + '  ·  ' : ''}${this.count} characters`).fontSize(13).fontColor($r('app.color.quiet'))
             .width('100%').margin({ top: 2, bottom: 10 })
           RichEditor({ controller: this.editor })
-            .width('100%').constraintSize({ minHeight: this.listed ? 48 : 320 }).padding(0).backgroundColor(Color.Transparent)
+            .width('100%').constraintSize({ minHeight: this.listed ? 48 : 320 }).padding(0).margin({ bottom: this.listed ? 8 : 0 }).backgroundColor(Color.Transparent)
             .placeholder('Write something', { fontColor: $r('app.color.faint'), font: { size: BODY } }).caretColor($r('app.color.accent'))
             .onReady(() => this.fill())
             .onSelectionChange((r: RichEditorRange) => this.look(r.start ?? 0, r.end ?? 0))
