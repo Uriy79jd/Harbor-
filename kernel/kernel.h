@@ -163,6 +163,7 @@ struct k_file {
     void *p;                                /* what the kind of file keeps */
     k_lock l;
     struct k_item *items;                   /* epolls that watch it */
+    _Atomic bool locks;                     /* it may have some (lock.c) */
 };
 k_file *k_file_new(const k_ops *ops, void *p, uint32_t flags);
 k_file *k_hold(k_file *f);
@@ -172,6 +173,9 @@ int64_t k_fd_new(k_file *f, bool cloexec, int from);         /* takes the refere
 int64_t k_fd_in(k_process *p, k_file *f, bool cloexec, int from);
 void k_text_file(char *text, size_t n, k_file **out);        /* a read-only file with this content, which it owns */
 bool k_blocking(const k_file *f);
+int64_t k_lock_part(k_file *f, int cmd, uint64_t arg);       /* lock.c */
+int64_t k_lock_whole(k_file *f, uint64_t how);
+void k_locks_drop(const void *owner, k_file *f);
 
 /* ---- memory ---- */
 typedef struct { uint64_t at, len, off; uint32_t prot; bool shared; const void *obj; char *name; } k_region;       /* obj, off: the same memory for others too */
@@ -238,7 +242,7 @@ struct k_process {
     int pid, ppid, pgid, sid;
     _Atomic int refs;
     k_memory *mem;
-    k_lock files_l; k_file **fd; uint8_t *cloexec; int nfd;
+    k_lock files_l; k_file **fd; uint8_t *cloexec; int nfd; _Atomic bool locks;
     k_names *names; char cwd[1024]; uint32_t umask;
     uint32_t uid, euid, suid, gid, egid, sgid, groups[32]; int ngroups;
     uint64_t caps;
@@ -309,6 +313,8 @@ bool k_sound_there(void);                                                /* soun
 int64_t k_sound_open(int which, k_file **out);
 bool k_vibrator_there(void);                                             /* vibrator.c */
 int64_t k_vibrator_open(k_file **out);
+bool k_movie_there(void);                                                /* movie.c */
+int64_t k_movie_open(k_file **out);
 void k_input_size(int width, int height);
 int64_t k_drm_open(int minor, k_file **out);                                        /* display.c */
 void k_drawn(uint64_t from, uint64_t to);            /* how long the GPU took for a picture */
