@@ -404,6 +404,7 @@ static void share_from(UIViewController *c, UIView *at, NSString *text) {
     [t start];
 }
 - (void)frame {
+    harbor_beat((uint64_t)(MAX(CACurrentMediaTime() - link.timestamp, 0) * 1e9));
     [screen look];
     if (!splash || !splash.over || !screen.alive) return;
     UIView *over = splash; splash = nil;
