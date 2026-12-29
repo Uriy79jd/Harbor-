@@ -9,4 +9,6 @@ mkdir -p "$s/etc/harbor"
 cp "${CONFIG:-$here/config.json}" "$s/etc/harbor/lockscreen.json"
 cp "$here/manifest.json" "$s/etc/harbor/lockscreen_manifest.json"
 cp "$here/lockscreen.sh" "$s/etc/harbor/lockscreen.sh"
+mode=$(stat -c %a "$s/etc/init"); chmod u+w "$s/etc/init"           # the image has it without the right to write
 cp "$here/harbor_lockscreen.cfg" "$s/etc/init/harbor_lockscreen.cfg"
+chmod "$mode" "$s/etc/init"
