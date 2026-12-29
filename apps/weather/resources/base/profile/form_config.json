@@ -61,8 +61,7 @@
       "defaultDimension": "1*1",
       "supportDimensions": [
         "1*1"
-      ],
-      "transparencyEnabled": true
+      ]
     },
     {
       "name": "LockWeatherWide",
@@ -83,8 +82,7 @@
       "defaultDimension": "1*2",
       "supportDimensions": [
         "1*2"
-      ],
-      "transparencyEnabled": true
+      ]
     },
     {
       "name": "ClockWeather",
