@@ -247,7 +247,7 @@ struct Index {
                 Row({ space: GAP }) {
                   ForEach(row, (key: string) => {
                     GlassButton({ label: label(key), hint: spoken(key), w: this.each(5), h: 38, corner: 19, textSize: 17, ink: $r('app.color.text'),
-                      selected: key === '2nd' && this.second, quick: true, onPress: () => this.hit(key) })
+                      tint: key === '2nd' && this.second ? '' : this.veil(), selected: key === '2nd' && this.second, quick: true, onPress: () => this.hit(key) })
                   }, (key: string) => key)
                 }
               }, (row: string[]) => row.join(' '))

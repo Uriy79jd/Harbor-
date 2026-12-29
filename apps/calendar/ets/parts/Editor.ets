@@ -1,8 +1,10 @@
 // A sheet to write a new event or change one.
+import { GlassButton } from '../common/Glass';
 import { Group, Item, store } from '../model/Store';
 import { clock, DAY, dayOf, HOUR, mediumDay, startOf } from '../model/Days';
 
-const REPEATS: string[] = ['Never', 'Every year', 'Every month', 'Every week', 'Every day'];       // minus 1: calendarManager.RecurrenceFrequency
+const REPEATS: string[] = ['Never', 'Every day', 'Every week', 'Every month', 'Every year'];
+const REPEAT_KINDS: number[] = [-1, 3, 2, 1, 0];      // the same as calendarManager.RecurrenceFrequency
 const REMINDERS: number[] = [-1, 0, 5, 15, 30, 60, 1440];
 const REMINDER_NAMES: string[] = ['None', 'At the start', '5 minutes before', '15 minutes before', '30 minutes before', '1 hour before', '1 day before'];
 
@@ -160,15 +162,11 @@ export struct Editor {
   build() {
     Column() {
       Row() {
-        Button({ type: ButtonType.Circle }) {
-          SymbolGlyph($r('sys.symbol.xmark')).fontSize(20).fontColor([$r('app.color.text')])
-        }.width(44).height(44).backgroundColor($r('app.color.field')).accessibilityText('Close').onClick(() => this.onDone())
+        GlassButton({ w: 44, h: 44, corner: 22, symbol: $r('sys.symbol.xmark'), ink: $r('app.color.text'), hint: 'Close', onPress: () => this.onDone() })
         Text(this.item.id > 0 ? 'Event' : 'New event').layoutWeight(1).textAlign(TextAlign.Center).fontSize(18).fontWeight(FontWeight.Bold).fontColor($r('app.color.text'))
-        Button({ type: ButtonType.Circle }) {
-          SymbolGlyph($r('sys.symbol.checkmark')).fontSize(20).fontColor([Color.White])
-        }.width(44).height(44).backgroundColor($r('app.color.accent')).enabled(!this.busy).accessibilityText('Save').onClick(() => {
+        GlassButton({ w: 44, h: 44, corner: 22, symbol: $r('sys.symbol.checkmark'), ink: '#FFFFFF', tint: '#E60A84FF', dim: this.busy, hint: 'Save', onPress: () => {
           this.save();
-        })
+        } })
       }.width('100%').padding({ left: 16, right: 16, top: 14, bottom: 12 })
 
       Scroll() {
@@ -217,8 +215,8 @@ export struct Editor {
           }.width('100%')
 
           Column() {
-            this.Choice('Repeats', REPEATS[this.draft.repeat + 1], REPEATS, this.draft.repeat + 1, (n: number) => {
-              this.draft.repeat = n - 1;
+            this.Choice('Repeats', REPEATS[REPEAT_KINDS.indexOf(this.draft.repeat)], REPEATS, REPEAT_KINDS.indexOf(this.draft.repeat), (n: number) => {
+              this.draft.repeat = REPEAT_KINDS[n];
             })
             Divider().color($r('app.color.line')).margin({ left: 16 })
             this.Choice('Reminder', REMINDERS.includes(this.draft.reminder) ? REMINDER_NAMES[REMINDERS.indexOf(this.draft.reminder)] : `${this.draft.reminder} minutes before`,
