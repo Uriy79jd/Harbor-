@@ -206,7 +206,7 @@ def main():
         shutil.copyfile(os.path.join(here, mine), f"{out}/files/{name}")
         index[:] = [line for line in index if not line.startswith(f"F /{name} ")]
         index.append(f"F /{name} {os.path.getsize(f'{out}/files/{name}')} {mode}")
-    for library in ("/vendor/lib64/libusb_camera_device_manager.z.so", "/vendor/lib64/libusb_camera_pipeline_core.z.so", "/system/lib64/platformsdk/libark_jsruntime.so", "/system/lib64/libfms.z.so"):
+    for library in ("/vendor/lib64/libusb_camera_device_manager.z.so", "/vendor/lib64/libusb_camera_pipeline_core.z.so", "/system/lib64/platformsdk/libark_jsruntime.so", "/system/lib64/libfms.z.so", "/system/lib64/libbms.z.so"):
         if any(name == library for name, _ in programs):
             fixed = os.path.join(tmp.name, os.path.basename(library))
             subprocess.run([sys.executable, os.path.join(here, "../system/libraries.py"), source + library, fixed], check=True)
