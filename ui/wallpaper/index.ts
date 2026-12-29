@@ -11,8 +11,13 @@ import lazy { DesktopWallpaper } from '@normalized:N&&&@ohos/wallpapercomponent/
 import lazy { TsSceneBoardStateListenerManager } from '@normalized:N&&&@ohos/wallpapercomponent/src/main/ets/themeassistant/TsSceneBoardStateListenerManager&1.0.0';
 import lazy { StateType } from '@normalized:N&&&@ohos/frameworkwrapper/src/main/ets/manager/fsm/SceneBoardStateConfig&1.0.0';
 import lazy { SCBWallpaper } from '@normalized:N&&&@ohos/phonebase/src/main/ets/SceneBoard/systemscene/SCBWallpaper&1.0.0';
+import lazy { SCBDesktop } from '@normalized:N&&&@ohos/phonebase/src/main/ets/SceneBoard/systemscene/SCBDesktop&1.0.0';
 import lazy { EditModeDockViewModel } from '@normalized:N&&&@ohos/desktopedit/src/main/ets/default/viewmodel/EditModeDockViewModel&1.0.0';
-import { showPicker } from './Picker';
+import lazy { editModeGuideManager } from '@normalized:N&&&@ohos/pagedesktop/src/main/ets/default/common/EditModeGuideManager&1.0.0';
+import lazy { editModeManager } from '@normalized:N&&&@ohos/launchercommon/src/main/ets/editmode/model/EditModeManager&1.0.0';
+import lazy { DesktopMode } from '@normalized:N&&&@ohos/launchercommon/src/main/ets/constants/CommonConstants&1.0.0';
+import lazy { HiEditModeDataEnterType, HiEditModeDataExitType } from '@normalized:N&&&@ohos/launchercommon/src/main/ets/editmode/hisysevent/HiEditModeData&1.0.0';
+import { Picker } from './Picker';
 
 export const FOLDER = '/system/etc/harbor/wallpapers';
 export const NAMES = ['tide', 'ember', 'lagoon', 'drift', 'nebula', 'monsoon'];
@@ -23,8 +28,9 @@ const complain = (what: string) => (e: Object): void => console.error(`harbor: w
 
 let choice: Choice = { name: '', live: false };
 let context: Object | undefined, screen: Object | undefined;  // of the page that draws the wallpaper
+const picker = new Picker();
 let layer: Object | undefined, stage: Object | undefined;     // the XComponent's node, and the one that holds it
-let surface = false, watching = false, homeShows = true, turn = 0;
+let surface = false, watching = false, homeShows = true, locked = false, turn = 0;
 
 /* ---- what is chosen ---- */
 const note = (): string => `${context?.['filesDir']}/harbor_wallpaper.json`;
@@ -129,7 +135,7 @@ const fingers = (e: Object): boolean => {
   return false;
 };
 function attend(): void {
-  const yes = homeShows && choice.live && surface;
+  const yes = homeShows && !locked && choice.live && surface;
   wall.run(yes);
   if (yes !== watching) {
     watching = yes;
@@ -188,9 +194,12 @@ export async function choose(name: string, live: boolean): Promise<void> {
   }
 }
 
-/* Opens the picker over the home screen. more: what OpenHarmony itself would have opened. */
+/* Opens the picker over the home screen, which leaves edit mode for it. more: what OpenHarmony itself would have opened. */
 export function openPicker(more?: () => void): void {
-  showPicker(screen as Object, more);
+  if (editModeManager.isInEditMode()) {       // edit mode blurs what is behind it, and that is what one wants to see now
+    editModeManager.changeDesktopMode(DesktopMode.NORMAL_MODE, HiEditModeDataExitType.EXIT_PINCH);
+  }
+  picker.open(more);
 }
 
 function after(type: Object, name: string, then: (me: Object) => void): void {
@@ -206,15 +215,15 @@ function after(type: Object, name: string, then: (me: Object) => void): void {
   };
 }
 
-export function start(): void {
-  const page = DesktopWallpaper.prototype as Object, draw = page['initialRender'] as Function;
+/* Puts a node over (or, for the wallpaper, into) what a page of the home screen draws. Fingers go through it, except where it has something of its own. */
+function cover(type: Object, node: () => Object | undefined): void {
+  const page = type['prototype'] as Object, draw = page['initialRender'] as Function;
   page['initialRender'] = function (this: Object): void {
-    if (screen) {                             // another display: it has its own wallpaper
+    const ours = node.call(this) as Object | undefined;
+    if (!ours) {
       draw.call(this);
       return;
     }
-    context = this['context'] ?? getContext(this);
-    recall();
     this['observeComponentCreation2'](() => {
       Stack.create();
       Stack.width('100%');
@@ -222,14 +231,44 @@ export function start(): void {
     }, Stack);
     draw.call(this);
     this['observeComponentCreation2'](() => {
-      NodeContainer.create(new Behind());
+      NodeContainer.create(ours);
       NodeContainer.width('100%');
       NodeContainer.height('100%');
       NodeContainer.hitTestBehavior(HitTestMode.None);
     }, NodeContainer);
     Stack.pop();
   };
-  after(SCBWallpaper.prototype as Object, 'onUnLockReceived', () => choice.live && wall.wake(1));
+}
+
+export function start(): void {
+  let behind = false, over = false;           // only on the first display; another one has its own wallpaper
+  cover(DesktopWallpaper, function (this: Object): Object | undefined {
+    if (behind) {
+      return undefined;
+    }
+    behind = true;
+    context = this['context'] ?? getContext(this);
+    recall();
+    return new Behind();
+  });
+  cover(SCBDesktop, () => {
+    const first = !over;
+    over = true;
+    return first ? picker : undefined;
+  });
+  const window = SCBWallpaper.prototype as Object;    // the lock screen has a picture of its own, which lies above
+  after(window, 'aboutToAppear', (me) => {
+    locked = me['isInScreenLockState'] === true;
+  });
+  after(window, 'onLockReceived', () => {
+    locked = true;
+    attend();
+  });
+  after(window, 'onUnLockReceived', () => {
+    locked = false;
+    attend();
+    wall.wake(1);
+  });
   TsSceneBoardStateListenerManager.getInstance().registerDesktopFsmListener((_from: number, to: number) => {
     const shows = to !== StateType.APP_OPEN;
     if (shows !== homeShows) {
@@ -242,10 +281,17 @@ export function start(): void {
   }, 'HarborWallpaper');
   const dock = EditModeDockViewModel.prototype as Object, open = dock['openEditModeExtensionUI'] as Function;
   dock['openEditModeExtensionUI'] = function (this: Object, want: Object): Object | undefined {
-    if (want?.['parameters']?.['nav'] === 'wallpaperPicker' && screen) {
+    if (want?.['parameters']?.['nav'] === 'wallpaperPicker') {
       openPicker(() => open.call(this, want));
       return undefined;
     }
     return open.call(this, want);
   };
+  // OpenHarmony opens edit mode only when two fingers pinch, and at first explains that when one finger is held on an empty place. Here that opens it too.
+  after(Object.getPrototypeOf(editModeGuideManager) as Object, 'openEditModeGuideByLongClick', () => {
+    if (!editModeManager.isInEditMode()) {
+      AppStorage.setOrCreate('isShowEditModeGuidePage', false);
+      editModeManager.changeDesktopMode(DesktopMode.EDIT_MODE, HiEditModeDataEnterType.ENTER_PINCH);
+    }
+  });
 }
