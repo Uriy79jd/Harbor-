@@ -24,6 +24,7 @@ import glass
 
 sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "system"))
 import sign
+from signers import signer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SDK = os.path.abspath(os.environ.get("HARBOR_SDK", os.path.expanduser("~/.cache/harbor-sdk")))
@@ -143,9 +144,30 @@ def change(path, start, ours, files, package, level, more=lambda folder: {}):
     print(f"{os.path.basename(path)} with Harbor's look, {os.path.getsize(path) >> 10} KB")
 
 
+def tools(system):
+    """The apps in the first layout's folder that the stock image carries but does not install: a clock, a voice recorder, videos, tips."""
+    lists = f"{system}/system/etc/app"
+    with open(f"{lists}/install_list.json") as f:
+        installed = json.load(f)
+    with open(f"{lists}/install_list_capability.json") as f:
+        rights = json.load(f)
+    there = {e["app_dir"] for e in installed["install_list"]}
+    for name in ("ohos.samples.clock", "com.ohos.soundrecorder", "com.ohos.players", "com.ohos.tips"):
+        if os.path.isdir(f"{system}/system/app/{name}") and f"/system/app/{name}" not in there:
+            installed["install_list"].append({"app_dir": f"/system/app/{name}", "removable": True})
+    for hap in glob.glob(f"{system}/system/app/ohos.samples.clock/*.hap"):          # it is refused without this one
+        rights["install_list"] = [e for e in rights["install_list"] if e["bundleName"] != "com.ohos.clock"]
+        rights["install_list"].append({"bundleName": "com.ohos.clock", "app_signature": [signer(hap)], "allowAppUsePrivilegeExtension": True})
+    for name, what in (("install_list.json", installed), ("install_list_capability.json", rights)):
+        os.remove(f"{lists}/{name}")                                                # not through a link to another copy of the system
+        with open(f"{lists}/{name}", "w") as f:
+            json.dump(what, f, indent=4)
+
+
 def main(system):
     sign.get_sdk()
     glass.main(system)
+    tools(system)
     for script in sorted(glob.glob(f"{HERE}/*/install.sh")):
         subprocess.run(["bash", script, system], check=True)
     first_layout.write(f"{system}/system/etc/hw_launcher_default_workspace.json")
