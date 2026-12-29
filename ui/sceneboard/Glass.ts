@@ -38,6 +38,18 @@ function watch(call: string): void {
   }
 }
 
+function under(own: Rules, me: Object, draw: Function): Function {
+  return (id: number, first: boolean) => {
+    const was = rules, wasPage = page;
+    rules = own, page = me;
+    try {
+      draw(id, first);
+    } finally {
+      rules = was, page = wasPage;
+    }
+  };
+}
+
 export function dress(name: string, kind: Object, own: Rules): void {
   if (!kind || !(kind as Function).prototype) {
     console.error(`harbor: there is no ${name} to dress`);
@@ -47,17 +59,23 @@ export function dress(name: string, kind: Object, own: Rules): void {
   const type = (kind as Function).prototype as Object;
   const old = type['observeComponentCreation2'] as Function;
   type['observeComponentCreation2'] = function (this: Object, draw: Function, part: Object): Object {
-    const me = this;
-    return old.call(me, (id: number, first: boolean) => {
-      const was = rules, wasPage = page;
-      rules = own, page = me;
-      try {
-        draw(id, first);
-      } finally {
-        rules = was, page = wasPage;
-      }
-    }, part);
+    return old.call(this, under(own, this, draw), part);
   };
+}
+
+/* The same for a page whose file keeps it to itself: found by its name when it draws. */
+const named: Map<string, Rules> = new Map();
+export function dressNamed(name: string, own: Rules): void {
+  Object.keys(own).forEach(watch);
+  if (!named.size) {
+    const type = ((globalThis as Object)['ViewPU'] as Function).prototype as Object;
+    const old = type['observeComponentCreation2'] as Function;
+    type['observeComponentCreation2'] = function (this: Object, draw: Function, part: Object): Object {
+      const mine = named.get((this.constructor as Function).name);
+      return old.call(this, mine ? under(mine, this, draw) : draw, part);
+    };
+  }
+  named.set(name, own);
 }
 
 const made: Map<string, Object> = new Map();
@@ -72,5 +90,7 @@ export function glass(color?: string, style: number = uiMaterial.ImmersiveStyle.
   return m as Object;
 }
 
+/* As a rule: glass in place of what was to be drawn. */
+export const glazed: Rule = (_old, _args, _page, part) => (part['systemMaterial'] as Function)(glass());
 export const nothing: Rule = () => {};
 export const clear: Rule = (old) => old('#00000000');
