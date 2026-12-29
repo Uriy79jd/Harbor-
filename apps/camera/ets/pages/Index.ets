@@ -335,7 +335,7 @@ struct Index {
           symbol: engine.last ? undefined : $r('sys.symbol.picture'), textSize: 22, ink: '#FFFFFF' }) {
           Image(engine.last).width(SIDE - 6).height(SIDE - 6).borderRadius(SIDE / 2 - 3).objectFit(ImageFit.Cover)
         }
-        GlassChoices({ choices: ['Video', 'Photo'], index: $modeAt, each: 86, h: SIDE, chosen: CHOSEN, onPick: (i: number) => this.setMode(MODES[i]) })
+        GlassChoices({ choices: ['Video', 'Photo'], index: $modeAt, each: 86, h: SIDE, chosen: CHOSEN, tint: SHADE, onPick: (i: number) => this.setMode(MODES[i]) })
         GlassButton({ w: SIDE, h: SIDE, corner: SIDE / 2, hint: 'Other camera', onPress: () => {
           this.stopCounting();
           this.turns++;
