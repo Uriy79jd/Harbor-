@@ -14,7 +14,7 @@ export struct FolderSheet {
       Text('Folder').fontSize(20).fontWeight(FontWeight.Bold).fontColor($r('app.color.ink')).width('100%')
       Flex({ wrap: FlexWrap.Wrap, space: { main: { value: 10, unit: 1 }, cross: { value: 10, unit: 1 } } }) {
         ForEach(['', ...store.folders()], (f: string) => {
-          GlassButton({ w: undefined, h: 40, corner: 20, selected: f === this.now, hint: f || 'No folder', onPress: () => this.onDone(f),
+          GlassButton({ w: 'auto', h: 40, corner: 20, selected: f === this.now, hint: f || 'No folder', onPress: () => this.onDone(f),
             content: () => { this.word(f || 'No folder') } })
         }, (f: string) => `/${f}`)
       }
