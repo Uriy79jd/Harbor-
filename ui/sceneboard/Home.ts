@@ -9,6 +9,10 @@ import lazy { NaviBarSettingsDataMgr } from '@normalized:N&&&@ohos/phonebase/src
 import lazy { GlobalContext } from '@normalized:N&&&@ohos/frameworkwrapper/src/main/ets/TsIndex&1.0.0';
 import lazy { PageDesktopLayoutConfig } from '@normalized:N&&&@ohos/launchercommon/src/main/ets/layoutconfig/PageDesktopLayoutConfig&1.0.0';
 import lazy { LaunchLayoutCacheManager } from '@normalized:N&&&@ohos/launchercommon/src/main/ets/cache/layout/LaunchLayoutCacheManager&1.0.0';
+import lazy { DesktopMode } from '@normalized:N&&&@ohos/launchercommon/src/main/ets/constants/CommonConstants&1.0.0';
+import lazy { HiEditModeDataEnterType } from '@normalized:N&&&@ohos/launchercommon/src/main/ets/editmode/hisysevent/HiEditModeData&1.0.0';
+import lazy { editModeGuideManager } from '@normalized:N&&&@ohos/pagedesktop/src/main/ets/default/common/EditModeGuideManager&1.0.0';
+import lazy { editModeManager } from '@normalized:N&&&@ohos/launchercommon/src/main/ets/editmode/model/EditModeManager&1.0.0';
 import { dressNamed, glazed, nothing } from './Glass';
 
 const CORNER = 0.27;                        // of an icon's width: a rounded square, as the system's own mask for icons has it
@@ -59,6 +63,14 @@ export function home(): void {
     return size > 0 ? size * CORNER : circle.call(this);
   };
   // edit mode's round buttons: wallpaper, widgets, icons
+  // OpenHarmony opens the edit mode only for two fingers that close; a long press on a free place shows a hint about that, once. Here it opens it too.
+  const hint = editModeGuideManager as Object;
+  hint['openEditModeGuideBySwipe'] = (): void => {};
+  hint['openEditModeGuideByLongClick'] = (): void => {
+    if (!editModeManager['isInEditMode']()) {
+      editModeManager['changeDesktopMode'](DesktopMode.EDIT_MODE, HiEditModeDataEnterType.ENTER_PINCH);
+    }
+  };
   dressNamed('EditModeButtonList', { 'Row.backgroundColor': glazed, 'Row.opacity': nothing });
   dressNamed('ContractedFolder', {
     'Column.backgroundColor': (old, args, page, part) =>
