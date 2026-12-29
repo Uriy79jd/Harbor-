@@ -224,6 +224,12 @@ class Image:
                 s = self.added_at + 4 * len(self.added)
                 self.add(0xA9BF7BF0, b(s + 4, self.entry_stub, True), 0xA8C17BF0, b(s + 12, at + 4))
                 self.patches[at] = b(at, s)
+            # musl's clone leaves the new thread's function and argument just below the new stack. That may be the caller's own (a program
+            # started without a stack of its own, as each web page's is), and there the jump above pushes its two registers. So 16 lower.
+            for i in np.nonzero(w[:-14] == 0xA9BF0C20)[0]:              # stp x0, x3, [x1, #-16]!
+                back = i + np.nonzero(w[i:i + 14] == 0xA8C103E1)[0]     # ldp x1, x0, [sp], #16
+                if len(back) and 0xD4000001 in w[i:back[0]]:
+                    self.patches[int(pc[i])], self.patches[int(pc[back[0]])] = 0xA9BE0C20, 0xA8C203E1
             for i in np.nonzero((w & 0xFFC00000) == 0xD5000000)[0]:     # system registers
                 at, word = int(pc[i]), int(w[i])
                 reg, which = word & 31, word & 0xFFFFFFE0
