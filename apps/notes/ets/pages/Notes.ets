@@ -23,21 +23,31 @@ export function when(ms: number): string {
   return d.getFullYear() === now.getFullYear() ? `${month} ${d.getDate()}` : `${month} ${d.getDate()}, ${d.getFullYear()}`;
 }
 
+function firstLine(n: Note): string {
+  return plain(n).trim().split('\n')[0];
+}
+
 @Component
 struct Card {
   @Prop note: Note;
 
+  /** The text, without the line that already stands in for a missing title. */
+  private rest(): string {
+    const text: string = plain(this.note).trim();
+    return this.note.title ? text : text.slice(firstLine(this.note).length).trim();
+  }
+
   build() {
     Column({ space: 6 }) {
       Row({ space: 6 }) {
-        Text(this.note.title || plain(this.note).trim().split('\n')[0] || 'New note')
+        Text(this.note.title || firstLine(this.note) || (this.note.listed ? 'Checklist' : 'New note'))
           .fontSize(16).fontWeight(FontWeight.Bold).fontColor($r('app.color.ink')).maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis }).layoutWeight(1)
         if (this.note.pinned) {
           SymbolGlyph($r('sys.symbol.pin_fill')).fontSize(14).fontColor([$r('app.color.accent')])
         }
       }.alignItems(VerticalAlign.Top)
-      if (plain(this.note).trim()) {
-        Text(plain(this.note).trim()).fontSize(14).lineHeight(20).fontColor($r('app.color.quiet')).maxLines(6).textOverflow({ overflow: TextOverflow.Ellipsis })
+      if (this.rest()) {
+        Text(this.rest()).fontSize(14).lineHeight(20).fontColor($r('app.color.quiet')).maxLines(6).textOverflow({ overflow: TextOverflow.Ellipsis })
       }
       if (this.note.listed) {
         ForEach(this.note.list.slice(0, 4), (i: Item) => {
@@ -184,6 +194,7 @@ struct Notes {
             FlowItem() {
               Card({ note: n })
             }
+            .width('100%')      // of its column; the card would otherwise take the whole width
             .onClick(() => {
               if (!n.gone) {
                 this.open(n);

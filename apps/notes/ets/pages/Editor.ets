@@ -48,6 +48,7 @@ export struct Editor {
   @State head: boolean = false;
   @State colours: boolean = false;
   @State sheet: boolean = false;
+  @State menu: boolean = false;
   @State count: number = 0;
   private note: Note | undefined = undefined;
   private editor: RichEditorController = new RichEditorController();
@@ -354,8 +355,8 @@ export struct Editor {
             }
           } })
         Row() {
-          GlassButton({ w: 46, h: 46, corner: 23, label: '•••', textSize: 13, hint: 'More' })
-        }.bindMenu(this.more())
+          GlassButton({ w: 46, h: 46, corner: 23, label: '•••', textSize: 10, hint: 'More', onPress: () => { this.menu = true; } })
+        }.bindMenu(this.menu, this.more(), { onDisappear: () => { this.menu = false; } })
       }.width('100%').padding({ left: 16, right: 16, top: this.top + 6 }).hitTestBehavior(HitTestMode.Transparent)
 
       Column({ space: 10 }) {
