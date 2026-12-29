@@ -7,6 +7,8 @@ import PhonePresetConstants from '@normalized:N&&&@ohos/phonebase/src/main/ets/c
 import settings from '@ohos:settings';
 import lazy { NaviBarSettingsDataMgr } from '@normalized:N&&&@ohos/phonebase/src/main/ets/SceneBoard/naviBar/settings/preference/NaviBarSettingsDataMgr&1.0.0';
 import lazy { GlobalContext } from '@normalized:N&&&@ohos/frameworkwrapper/src/main/ets/TsIndex&1.0.0';
+import lazy { PageDesktopLayoutConfig } from '@normalized:N&&&@ohos/launchercommon/src/main/ets/layoutconfig/PageDesktopLayoutConfig&1.0.0';
+import lazy { LaunchLayoutCacheManager } from '@normalized:N&&&@ohos/launchercommon/src/main/ets/cache/layout/LaunchLayoutCacheManager&1.0.0';
 import { dressNamed, glazed, nothing } from './Glass';
 
 const CORNER = 0.27;                        // of an icon's width: a rounded square, as the system's own mask for icons has it
@@ -21,7 +23,24 @@ export function room(): void {              // before anything reads these
   }
 }
 
+/** What fills in an item of the layout from its app also gives a widget the app's own ability, which has no widgets. The layout's stays. */
+function keepWidgets(of: Object, name: string): void {
+  const fill = of[name] as Function;
+  of[name] = function (this: Object, item: Object, ...more: Object[]) {
+    const widget = item?.['typeId'] === WIDGET, ability = item?.['abilityName'], module = item?.['moduleName'];
+    const r = fill.call(this, item, ...more);
+    if (widget && ability) {
+      item['abilityName'] = ability;
+      item['moduleName'] = module;
+    }
+    return r;
+  };
+}
+
 export function home(): void {
+  keepWidgets(PageDesktopLayoutConfig.prototype as Object, 'complementAppInfo');
+  keepWidgets(PageDesktopLayoutConfig.prototype as Object, 'filterLayoutItem');
+  keepWidgets(LaunchLayoutCacheManager.prototype as Object, 'updateLayoutInfoByAppInfo');
   // Widgets of the first layout have no number yet. Without this they are thrown out as broken before they are asked for.
   const first = GetLayoutInfoFromConfig.prototype as Object, complete = first['complementaryLayoutInfo'] as Function;
   first['complementaryLayoutInfo'] = function (this: Object, layout: Object): void {
