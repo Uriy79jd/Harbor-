@@ -1,0 +1,81 @@
+{
+ "color": [
+  {
+   "name": "ground",
+   "value": "#F4F1EA"
+  },
+  {
+   "name": "ground_a",
+   "value": "#FFE3B0"
+  },
+  {
+   "name": "ground_b",
+   "value": "#CFE0FF"
+  },
+  {
+   "name": "ground_c",
+   "value": "#F6D3E4"
+  },
+  {
+   "name": "card",
+   "value": "#E6FFFFFF"
+  },
+  {
+   "name": "ink",
+   "value": "#E6000000"
+  },
+  {
+   "name": "quiet",
+   "value": "#99000000"
+  },
+  {
+   "name": "faint",
+   "value": "#4D000000"
+  },
+  {
+   "name": "accent",
+   "value": "#F2A100"
+  },
+  {
+   "name": "note_0",
+   "value": "#E6FFFFFF"
+  },
+  {
+   "name": "note_1",
+   "value": "#FFFFF0B8"
+  },
+  {
+   "name": "note_2",
+   "value": "#FFFFD9C2"
+  },
+  {
+   "name": "note_3",
+   "value": "#FFFBD0DC"
+  },
+  {
+   "name": "note_4",
+   "value": "#FFD3E3FF"
+  },
+  {
+   "name": "note_5",
+   "value": "#FFCFF0DA"
+  },
+  {
+   "name": "note_6",
+   "value": "#FFE4D9FB"
+  },
+  {
+   "name": "ground_a_end",
+   "value": "#00FFE3B0"
+  },
+  {
+   "name": "ground_b_end",
+   "value": "#00CFE0FF"
+  },
+  {
+   "name": "ground_c_end",
+   "value": "#00F6D3E4"
+  },
+    { "name": "veil", "value": "#00FFFFFF" }
+  ]
+}

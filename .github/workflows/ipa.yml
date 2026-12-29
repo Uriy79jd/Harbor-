@@ -3,7 +3,7 @@ name: iPhone app
 on:
   push:
     branches: [claude/fresh-harbor]
-    paths: ['app/**', 'kernel/**', 'convert/**', 'system/**', 'gpu/**', 'addons/**', '.github/workflows/ipa.yml']
+    paths: ['app/**', 'kernel/**', 'convert/**', 'system/**', 'gpu/**', 'addons/**', 'apps/**', 'ui/**', '.github/workflows/ipa.yml']
   workflow_dispatch:
 concurrency: { group: ipa, cancel-in-progress: false }
 permissions: { contents: write, actions: read }
@@ -17,7 +17,7 @@ jobs:
         id: packs
         with:
           path: packs
-          key: ios-${{ hashFiles('convert/**', 'system/**', 'gpu/**', 'addons/**', 'ui/**') }}
+          key: ios-${{ hashFiles('convert/**', 'system/**', 'gpu/**', 'addons/**', 'apps/**', 'ui/**') }}
       - uses: actions/cache@v4               # system/sign.py needs OpenHarmony's SDK
         if: steps.packs.outputs.cache-hit != 'true'
         with: { path: ~/.cache/harbor-sdk, key: ohos-sdk-7.0 }
@@ -26,9 +26,10 @@ jobs:
         run: |
           python3 -m venv ../py && ../py/bin/pip -q install numpy
           bash system/get_system.sh stock
-          sudo apt-get -qq update && sudo apt-get -qq install -y gcc-aarch64-linux-gnu libegl-dev >/dev/null
+          sudo apt-get -qq update && sudo apt-get -qq install -y gcc-aarch64-linux-gnu libegl-dev libgles-dev >/dev/null
           bash gpu/build.sh stock
           bash addons/build.sh stock
+          python3 apps/build.py haps && python3 apps/install.py stock haps
           python3 ui/build.py stock
           HARBOR_PLATFORM=2 ../py/bin/python convert/pack.py stock packs
           du -sh packs

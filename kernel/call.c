@@ -58,7 +58,8 @@ static int64_t prctl_call(k_thread *t, const uint64_t *a) {
     case 16: memcpy((void *)a[1], t->name, 16); return 0;
     case 23: return a[1] <= 40 ? 1 : -L_EINVAL;
     case 21: case 39: case 7: case 27: case 37: return 0;
-    case 4: case 8: case 22: case 24: case 28: case 29: case 35: case 36: case 38: case 47: case 0x59616D61: return 0;
+    case 22: return a[1] == 2 && !a[2] ? -L_EFAULT : 0;
+    case 4: case 8: case 24: case 28: case 29: case 35: case 36: case 38: case 47: case 0x59616D61: return 0;
     case 30: return 50000;
     case 0x53564D41:
         if (a[1] == 0) { char n[128] = { 0 }; if (a[4]) for (int i = 0; i < 127 && (n[i] = ((char *)a[4])[i]); i++) { } k_region_name(a[2], a[3], a[4] ? n : NULL); return 0; }
@@ -243,7 +244,7 @@ static int64_t misc(uint64_t nr, const uint64_t *a, k_thread *t) {
     case 232: memset((void *)a[2], 1, (a[1] + PAGE - 1) / PAGE); return 0;
     case 233: return k_madvise(a[0], a[1], (int)a[2]);
     case 440: return 0;
-    case 277: return 0;
+    case 277: return a[0] == 1 && !a[2] ? -L_EFAULT : 0;    /* seccomp: programs may give up calls. Asking with no filter is how the web engine finds out, and it ends without */
     case 278: arc4random_buf((void *)a[0], a[1]); return (int64_t)a[1];
     case 279: {
         char n[64] = "/memfd:"; int i = 0; while (i < 56 && (n[i + 7] = ((char *)a[0])[i])) i++;

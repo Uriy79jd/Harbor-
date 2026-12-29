@@ -25,6 +25,9 @@ const.product.real_device_radius = 81
 # addresses have to spare, and then nothing is left for the web engine.
 persist.ark.heap.poolsize = 768
 
+# The web engine reads the switches in system/files/system/etc/harbor/web-engine only on a device of this kind.
+const.boot.oemmode = rd
+
 # OpenHarmony's own glass (systemMaterial with ImmersiveMaterial): 0 is its finest level, which bends what lies behind it, gives way under the
 # finger and lights up there. The stock build leaves it at the plain one, 2.
 const.immersive_material_level = 0

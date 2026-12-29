@@ -119,7 +119,7 @@ static void radio_write(const uint8_t a[6], int e, const uint8_t *d, size_t n, b
 static void radio_notify(const uint8_t a[6], int e, bool on) { printf("==== radio: notify %d %d\n", e, on); tells = on; harbor_radio_answer(a, e, 0, NULL, 0); }
 
 /* A hand from outside: while the system runs, a file named by HARBOR_HAND can say what to do, a line each: "drag X Y X2 Y2 MS", "button CODE",
- * "picture", "list", or "run PROGRAM ARGUMENTS". It is removed once it is read. */
+ * "pinch X Y FROM TO MS" (two fingers, so far apart), "picture", "list", or "run PROGRAM ARGUMENTS". It is removed once it is read. */
 static void hand(const char *path, const char *picture) {
     FILE *f = fopen(path, "r");
     if (!f) return;
@@ -132,6 +132,11 @@ static void hand(const char *path, const char *picture) {
             harbor_touch(0, 0, x, y);
             for (int i = 1; i <= n; i++) { usleep((useconds_t)(ms * 1000 / n)); if (x != x2 || y != y2) harbor_touch(0, 1, x + (x2 - x) * i / n, y + (y2 - y) * i / n); }
             harbor_touch(0, 2, x2, y2);
+        } else if (sscanf(line, "pinch %d %d %d %d %d", &x, &y, &x2, &y2, &ms) == 5) {
+            int n = ms / 20 + 1;
+            harbor_touch(0, 0, x, y - x2 / 2), harbor_touch(1, 0, x, y + x2 / 2);
+            for (int i = 1; i <= n; i++) { usleep((useconds_t)(ms * 1000 / n)); int d = (x2 + (y2 - x2) * i / n) / 2; harbor_touch(0, 1, x, y - d), harbor_touch(1, 1, x, y + d); }
+            harbor_touch(0, 2, x, y - y2 / 2), harbor_touch(1, 2, x, y + y2 / 2);
         } else if (sscanf(line, "button %d", &code) == 1) { harbor_button(code, true); usleep(100000); harbor_button(code, false); }
         else if (!strcmp(line, "picture") && picture) save_picture(picture);
         else if (!strcmp(line, "list")) { static char list[1 << 20]; harbor_list(list, sizeof list); printf("==== list\n%s==== end\n", list); }

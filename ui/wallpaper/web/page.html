@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Harbor wallpapers</title>
+<meta name="claude:search" content="Six phone wallpapers for Harbor: three of stacked glass discs (Tide, Ember, Lagoon) and three of blowing colored sand (Drift, Nebula, Monsoon). Each has a live version that bends, scatters and glows under a finger, and a still version that can be saved as a picture. Full-screen interactive wallpaper gallery.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700&display=swap');
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:#10131f;color:#fff;font:16px/1.4 'Red Hat Display',system-ui,sans-serif;overflow:hidden}
+#stage{position:fixed;inset:0;background:#10131f center/cover}
+canvas,#still{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+canvas{touch-action:none;cursor:pointer;opacity:0;transition:opacity .5s}
+canvas.on{opacity:1}
+#still{-webkit-touch-callout:default}
+[hidden]{display:none!important}
+header{position:fixed;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top,0px) + 18px) max(18px,env(safe-area-inset-right,0px)) 40px max(18px,env(safe-area-inset-left,0px));display:flex;justify-content:space-between;align-items:start;gap:16px;pointer-events:none;background:linear-gradient(#0b0e1a99,#0b0e1a00)}
+h1{margin:0;font-size:34px;line-height:1.05;font-weight:700}
+#say{margin:6px 0 0;max-width:30ch;font-size:15px}
+.pick{display:flex;background:#0b0e1a80;border-radius:24px;padding:3px;pointer-events:auto;flex:none}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+.pick button{height:44px;padding:0 18px;border-radius:22px}
+.pick [aria-pressed=true]{background:#fff;color:#10131f;font-weight:700}
+footer{position:fixed;left:0;right:0;bottom:0;padding:44px 0 calc(env(safe-area-inset-bottom,0px) + 14px);background:linear-gradient(#0b0e1a00,#0b0e1ab3);pointer-events:none}
+#list{display:flex;gap:12px;overflow-x:auto;padding:4px 18px;pointer-events:auto;scrollbar-width:none;width:max-content;max-width:100%;margin:auto}
+#list button{flex:none;width:66px;padding:0;font-size:14px;text-align:center}
+#list img{display:block;width:66px;height:104px;object-fit:cover;border-radius:14px;margin-bottom:5px;outline:2px solid #ffffff00;outline-offset:2px}
+#list [aria-pressed=true] img{outline-color:#fff}
+#list [aria-pressed=true]{font-weight:700}
+:focus-visible{outline:3px solid #8fd3ff;outline-offset:2px}
+#wake{pointer-events:auto;display:block;margin:0 auto 14px;height:44px;padding:0 20px;border-radius:22px;background:#ffffffe6;color:#10131f;font-weight:700}
+body.bare header,body.bare footer{display:none}
+</style></head><body>
+<div id="stage"><img id="still" alt="" hidden><canvas id="c"></canvas></div>
+<header><div><h1 id="name">Tide</h1><p id="say" role="status">Loading</p></div>
+<div class="pick" role="group" aria-label="Version"><button id="live" aria-pressed="true">Live</button><button id="flat" aria-pressed="false">Still</button></div></header>
+<footer><button id="wake">Play the unlock</button><div id="list"></div></footer>
+<script>{
+const WASM='@WASM@', FRAG=`@FRAG@`;
+const KINDS=[['tide','Tide'],['ember','Ember'],['lagoon','Lagoon'],['drift','Drift'],['nebula','Nebula'],['monsoon','Monsoon']];
+const $=i=>document.getElementById(i), c=$('c'), still=$('still'), say=t=>$('say').textContent=t;
+const GX=40,GY=84,TALL=2.16794;
+let gl,m,whole,grain,tex=[],net,points,none,some,now=null,live=true,ready=false,turn=0,last=0,raf=0,used=false;
+const sh=(k,t)=>{const s=gl.createShader(k);gl.shaderSource(s,t);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s};
+const prog=(v,f)=>{const p=gl.createProgram();gl.attachShader(p,sh(gl.VERTEX_SHADER,v));gl.attachShader(p,sh(gl.FRAGMENT_SHADER,f));gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));return p};
+const soft=()=>{for(const[a,b]of[[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,a,b)};
+async function start(){
+  gl=c.getContext('webgl2',{alpha:false,antialias:false,powerPreference:'low-power'});
+  if(!gl)throw Error('no WebGL 2');
+  m=(await WebAssembly.instantiate(Uint8Array.from(atob(WASM),x=>x.charCodeAt(0)))).instance.exports;
+  whole=prog('#version 300 es\nprecision highp float; void main(){vec2 p=vec2(gl_VertexID&1,gl_VertexID>>1)*4.0-1.0;gl_Position=vec4(p,0.0,1.0);}',FRAG);
+  grain=prog('#version 300 es\nprecision highp float;layout(location=0)in vec4 a;layout(location=1)in vec4 b;uniform vec4 map;uniform float big;out vec4 c;void main(){gl_Position=vec4(a.xy*map.xy+map.zw,0.0,1.0);gl_PointSize=max(a.z*big,1.0);c=vec4(b.rgb,a.w);}','#version 300 es\nprecision mediump float;in vec4 c;out vec4 colour;void main(){colour=vec4(c.rgb*c.a,c.a);}');
+  net=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,net);soft();gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA16F,GX,GY,0,gl.RGBA,gl.FLOAT,null);
+  none=gl.createVertexArray();some=gl.createVertexArray();points=gl.createBuffer();
+  gl.bindVertexArray(some);gl.bindBuffer(gl.ARRAY_BUFFER,points);gl.bufferData(gl.ARRAY_BUFFER,900*32,gl.DYNAMIC_DRAW);
+  for(const i of[0,1]){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,4,gl.FLOAT,false,32,16*i)}
+  gl.useProgram(whole);['ground','low','middle','top','gust','field'].forEach((n,i)=>gl.uniform1i(gl.getUniformLocation(whole,n),i));
+}
+const at=(o,n)=>new Float32Array(m.memory.buffer,o,n);
+async function load(name){
+  const me=++turn;now=null;c.classList.remove('on');
+  const get=async f=>{const r=await fetch(name+'/'+f);if(!r.ok)throw Error(f);return r};
+  const about=await(await get('about.json')).json(),n=about.layers.length;
+  const files=['ground.jpg',...about.layers.map((_,i)=>i+1+'.webp')],sand=about.kind=='sand';
+  let done=0;const pic=async f=>{const b=await createImageBitmap(await(await get(f)).blob(),{premultiplyAlpha:'none',colorSpaceConversion:'none'});if(me==turn)say(`Loading, ${++done} of ${files.length+sand}`);return b};
+  const [pics,gust]=await Promise.all([Promise.all(files.map(pic)),sand?pic('gust.png'):null]);
+  if(me!=turn)return;
+  tex.forEach(t=>gl.deleteTexture(t));
+  tex=[0,1,2,3,4].map(i=>{const t=gl.createTexture(),b=i<4?pics[i]:gust;gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,t);soft();
+    if(b)gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,b),b.close();else gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4));return t});
+  const g=about.grains||[],k=g.length/7,s=at(m.move_sources.value,k*8);
+  for(let i=0;i<k;i++)for(let j=0;j<8;j++)s[i*8+j]=j<4?g[i*7+j]:j<7?g[i*7+j]/255:0;
+  const w=about.wind||[0,0];m.move_start(sand?0:1,n,k,w[0],w[1]);
+  const flat=(a,z)=>{const f=new Float32Array(z);f.set((a||[]).flat());return f};
+  now={n,glass:!sand,box:flat(about.layers,12),disc:flat(about.discs,9)};
+  m.move_wake(1);c.classList.add('on');
+  say(sand?'Drag to scatter the sand.':'Press and drag to bend the glass.');go();
+}
+const unit=()=>Math.max(c.width,c.height/TALL);
+function draw(t){
+  raf=0;if(!now||!live||document.hidden)return;
+  const again=m.move_step(Math.min((t-last)/1000||.016,.1));last=t;
+  const d=Math.min(devicePixelRatio||1,3),w=Math.round(c.clientWidth*d),h=Math.round(c.clientHeight*d);
+  if(c.width!=w||c.height!=h)c.width=w,c.height=h;
+  const u=unit(),left=.5-w/2/u,up=TALL/2-h/2/u,o=m.move.value,f=GX*GY*4,A=n=>gl.getUniformLocation(whole,n),rest=at(o+f*4,9);
+  gl.viewport(0,0,w,h);gl.disable(gl.BLEND);gl.bindVertexArray(none);gl.useProgram(whole);
+  tex.forEach((x,i)=>{gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,x)});
+  gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_2D,net);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,GX,GY,gl.RGBA,gl.FLOAT,at(o,f));
+  gl.uniform4fv(A('box'),now.box);gl.uniform2fv(A('offset'),rest.slice(0,6));gl.uniform3fv(A('disc'),now.disc);gl.uniform1i(A('layers'),now.n);gl.uniform1i(A('glass'),now.glass?1:0);
+  gl.uniform2f(A('light'),rest[6],rest[7]);gl.uniform1f(A('phase'),rest[8]);gl.uniform1f(A('point'),1/u);gl.uniform2f(A('shift'),left,up+h/u);
+  gl.drawArrays(gl.TRIANGLES,0,3);
+  const go_=o+f*4+36,count=new Int32Array(m.memory.buffer,go_+900*32,1)[0];
+  if(count){gl.bindVertexArray(some);gl.bindBuffer(gl.ARRAY_BUFFER,points);gl.bufferSubData(gl.ARRAY_BUFFER,0,at(go_,count*8));
+    gl.useProgram(grain);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+    gl.uniform4f(gl.getUniformLocation(grain,'map'),2*u/w,-2*u/h,-1-2*left*u/w,1+2*up*u/h);gl.uniform1f(gl.getUniformLocation(grain,'big'),u/1179);gl.drawArrays(gl.POINTS,0,count)}
+  if(again)go();
+}
+function go(){if(!raf&&now&&live){raf=requestAnimationFrame(draw)}}
+const touch=(e,down)=>{if(!now)return;const d=c.width/c.clientWidth,u=unit();m.move_touch((e.clientX*d-c.width/2)/u+.5,(e.clientY*d-c.height/2)/u+TALL/2,down);if(!raf)last=performance.now();go()};
+let held=false;
+c.onpointerdown=e=>{held=true;try{c.setPointerCapture(e.pointerId)}catch{}touch(e,1)};
+c.onpointermove=e=>held&&touch(e,1);
+c.onpointerup=c.onpointercancel=e=>{held=false;touch(e,0)};
+let name='tide';
+function show(){
+  $('name').textContent=KINDS.find(k=>k[0]==name)[1];
+  $('stage').style.backgroundImage=`url(${name}/small.jpg)`;
+  still.hidden=live;c.hidden=!live;$('wake').hidden=!live;
+  $('live').ariaPressed=live;$('flat').ariaPressed=!live;
+  for(const b of $('list').children)b.ariaPressed=b.dataset.k==name;
+  if(live){if(!ready)return;load(name).catch(e=>say('This one could not be loaded. Check the connection and pick it again.'))}
+  else{turn++;now=null;still.src=name+'/still.jpg';still.alt=$('name').textContent+' wallpaper';say('Hold the picture to save it.')}
+}
+$('list').innerHTML=KINDS.map(([k,n])=>`<button id="k-${k}" data-k="${k}"><img src="${k}/small.jpg" alt="">${n}</button>`).join('');
+$('list').onclick=e=>{const b=e.target.closest('button');if(b){name=b.dataset.k;show();b.scrollIntoView({behavior:'smooth',inline:'center',block:'nearest'})}};
+$('live').onclick=()=>{live=true;show()};$('flat').onclick=()=>{live=false;show()};
+$('wake').onclick=()=>{if(now){m.move_wake(1);last=performance.now();go()}};
+document.addEventListener('visibilitychange',()=>{last=performance.now();go()});addEventListener('resize',go);
+show();
+start().then(()=>{ready=true;show()}).catch(e=>{live=false;$('live').disabled=true;show();say('This browser cannot draw the live version ('+e.message+'). Here are the still ones.')});
+}</script></body></html>
