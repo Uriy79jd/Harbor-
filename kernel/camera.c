@@ -1,5 +1,5 @@
 /* The cameras: /dev/video0 and video1, as cameras at a USB port look to programs. The system's own service for USB cameras drives them. What they see
- * comes from the app, turned as the sensor of a phone is (system/cameras.py), and only while a program films. */
+ * comes from the app, turned as the sensor of a phone is (system/libraries.py), and only while a program films. */
 #include "kernel.h"
 #include "harbor.h"
 #include <stdlib.h>
