@@ -7,6 +7,7 @@ An app is a folder here:
                     "granted": [...], the permissions that need no question at first use, as the stock system has it for its own camera; nothing else
     ets/            its ArkTS. The folder common/ here is laid in as ets/common/, so a page imports '../common/Glass'
     resources/      base/, dark/ and so on, as in any project
+    native/         only where ArkTS is not enough: native/build.sh OUT puts its libraries into OUT/arm64-v8a/
 
 HARBOR_SDK names the folder of the SDK of OpenHarmony 7.0 (API 26); the first time it is fetched (get_sdk). Needs Linux on x86-64, node and java.
 sign(HAP, OUT, BUNDLE, ...) can be used for a ready package too."""
@@ -155,8 +156,7 @@ def build(name, out):
     with open(f"{work}/module.json", "w") as f:
         json.dump(about, f)
     # resources: gives every $string:x in module.json its number, and the numbers to the compiler
-    for folder in ("res", "cache"):
-        os.makedirs(f"{work}/{folder}")
+    os.makedirs(f"{work}/res")
     run(f"{SDK}/toolchains/restool", "-i", f"{work}/src", "-j", f"{work}/module.json", "-p", bundle, "-m", module, "-o", f"{work}/res",
         "-r", f"{work}/ResourceTable.txt", "-f")
     # ArkTS
@@ -164,14 +164,23 @@ def build(name, out):
     config = {"projectRootPath": f"{work}/src", "modulePathMap": {module: f"{work}/src"}, "moduleName": module}
     with open(f"{work}/build.json", "w") as f:
         json.dump(config, f)
-    env = {**os.environ, "aceModuleRoot": f"{work}/src/ets", "aceModuleBuild": f"{work}/ets", "aceModuleJsonPath": f"{work}/res/module.json",
+    env = {**os.environ, "aceModuleRoot": f"{work}/src/ets", "aceModuleJsonPath": f"{work}/res/module.json",
            "aceProfilePath": f"{work}/src/resources/base/profile", "aceBuildJson": f"{work}/build.json", "appResource": f"{work}/ResourceTable.txt",
-           "cachePath": f"{work}/cache", "compileMode": "esmodule", "compilerType": "ark", "minPlatformVersion": str(API)}
-    log = run("node", f"{loader}/node_modules/webpack/bin/webpack.js", "--config", "webpack.config.js", "--env", "buildMode=release", "compilerType=ark", "sourceMap=none",
-              cwd=loader, env=env)
-    if "ERROR" in log or not os.path.isfile(f"{work}/ets/modules.abc"):
-        raise SystemExit(log)
-    print("\n".join(line for line in log.splitlines() if "WARN" in line))
+           "compileMode": "esmodule", "compilerType": "ark", "minPlatformVersion": str(API)}
+
+    def compile(config, to):
+        """Makes TO/modules.abc"""
+        os.makedirs(f"{to}.cache")
+        log = run("node", f"{loader}/node_modules/webpack/bin/webpack.js", "--config", config, "--env", "buildMode=release", "compilerType=ark", "sourceMap=none",
+                  cwd=loader, env={**env, "aceModuleBuild": to, "cachePath": f"{to}.cache"})
+        if "ERROR" in log or not os.path.isfile(f"{to}/modules.abc"):
+            raise SystemExit(log)
+        return log
+
+    print("\n".join(line for line in compile("webpack.config.js", f"{work}/ets").splitlines() if "WARN" in line))
+    if any(m.get("name") == "ohos.extension.form" for e in about["module"].get("extensionAbilities", []) for m in e.get("metadata", [])):
+        compile(f"{HERE}/cards.config.js", f"{work}/cards")
+        shutil.copyfile(f"{work}/cards/modules.abc", f"{work}/ets/widgets.abc")
     # one package
     pack = {"summary": {"app": {"bundleName": bundle, "bundleType": "app", "version": {"code": about["app"]["versionCode"], "name": about["app"]["versionName"]}},
                         "modules": [{"mainAbility": about["module"].get("mainElement", ""), "deviceType": about["module"]["deviceTypes"],
@@ -182,10 +191,14 @@ def build(name, out):
             "packages": [{"deviceType": about["module"]["deviceTypes"], "moduleType": about["module"]["type"], "deliveryWithInstall": True, "name": f"{module}-default"}]}
     with open(f"{work}/pack.info", "w") as f:
         json.dump(pack, f)
+    libraries = []
+    if os.path.isfile(f"{HERE}/{name}/native/build.sh"):
+        run("bash", f"{HERE}/{name}/native/build.sh", f"{work}/libs")
+        libraries = ["--lib-path", f"{work}/libs"]
     plain = f"{work}/{name}.hap"
     run("java", "-jar", f"{SDK}/toolchains/lib/app_packing_tool.jar", "--mode", "hap", "--force", "true", "--json-path", f"{work}/res/module.json",
         "--ets-path", f"{work}/ets", "--resources-path", f"{work}/res/resources", "--index-path", f"{work}/res/resources.index",
-        "--pack-info-path", f"{work}/pack.info", "--out-path", plain)
+        "--pack-info-path", f"{work}/pack.info", *libraries, "--out-path", plain)
     sign(plain, f"{out}/{name}.hap", bundle, **signing)
     with zipfile.ZipFile(f"{out}/{name}.hap") as z:
         print(f"{name}.hap: {bundle}, {sum(i.file_size for i in z.infolist()) >> 10} KB, {len(z.namelist())} files")
