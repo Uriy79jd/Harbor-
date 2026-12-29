@@ -12,6 +12,10 @@ import lazy { TsSceneBoardStateListenerManager } from '@normalized:N&&&@ohos/wal
 import lazy { StateType } from '@normalized:N&&&@ohos/frameworkwrapper/src/main/ets/manager/fsm/SceneBoardStateConfig&1.0.0';
 import lazy { SCBWallpaper } from '@normalized:N&&&@ohos/phonebase/src/main/ets/SceneBoard/systemscene/SCBWallpaper&1.0.0';
 import lazy { EditModeDockViewModel } from '@normalized:N&&&@ohos/desktopedit/src/main/ets/default/viewmodel/EditModeDockViewModel&1.0.0';
+import lazy { editModeGuideManager } from '@normalized:N&&&@ohos/pagedesktop/src/main/ets/default/common/EditModeGuideManager&1.0.0';
+import lazy { editModeManager } from '@normalized:N&&&@ohos/launchercommon/src/main/ets/editmode/model/EditModeManager&1.0.0';
+import lazy { DesktopMode } from '@normalized:N&&&@ohos/launchercommon/src/main/ets/constants/CommonConstants&1.0.0';
+import lazy { HiEditModeDataEnterType, HiEditModeDataExitType } from '@normalized:N&&&@ohos/launchercommon/src/main/ets/editmode/hisysevent/HiEditModeData&1.0.0';
 import { showPicker } from './Picker';
 
 export const FOLDER = '/system/etc/harbor/wallpapers';
@@ -24,7 +28,7 @@ const complain = (what: string) => (e: Object): void => console.error(`harbor: w
 let choice: Choice = { name: '', live: false };
 let context: Object | undefined, screen: Object | undefined;  // of the page that draws the wallpaper
 let layer: Object | undefined, stage: Object | undefined;     // the XComponent's node, and the one that holds it
-let surface = false, watching = false, homeShows = true, turn = 0;
+let surface = false, watching = false, homeShows = true, locked = false, turn = 0;
 
 /* ---- what is chosen ---- */
 const note = (): string => `${context?.['filesDir']}/harbor_wallpaper.json`;
@@ -129,7 +133,7 @@ const fingers = (e: Object): boolean => {
   return false;
 };
 function attend(): void {
-  const yes = homeShows && choice.live && surface;
+  const yes = homeShows && !locked && choice.live && surface;
   wall.run(yes);
   if (yes !== watching) {
     watching = yes;
@@ -188,8 +192,11 @@ export async function choose(name: string, live: boolean): Promise<void> {
   }
 }
 
-/* Opens the picker over the home screen. more: what OpenHarmony itself would have opened. */
+/* Opens the picker over the home screen, which leaves edit mode for it. more: what OpenHarmony itself would have opened. */
 export function openPicker(more?: () => void): void {
+  if (editModeManager.isInEditMode()) {       // edit mode blurs what is behind it, and that is what one wants to see now
+    editModeManager.changeDesktopMode(DesktopMode.NORMAL_MODE, HiEditModeDataExitType.EXIT_PINCH);
+  }
   showPicker(screen as Object, more);
 }
 
@@ -229,7 +236,16 @@ export function start(): void {
     }, NodeContainer);
     Stack.pop();
   };
-  after(SCBWallpaper.prototype as Object, 'onUnLockReceived', () => choice.live && wall.wake(1));
+  const window = SCBWallpaper.prototype as Object;    // the lock screen has a picture of its own, which lies above
+  after(window, 'onLockReceived', () => {
+    locked = true;
+    attend();
+  });
+  after(window, 'onUnLockReceived', () => {
+    locked = false;
+    attend();
+    wall.wake(1);
+  });
   TsSceneBoardStateListenerManager.getInstance().registerDesktopFsmListener((_from: number, to: number) => {
     const shows = to !== StateType.APP_OPEN;
     if (shows !== homeShows) {
@@ -248,4 +264,11 @@ export function start(): void {
     }
     return open.call(this, want);
   };
+  // OpenHarmony opens edit mode only when two fingers pinch, and at first explains that when one finger is held on an empty place. Here that opens it too.
+  after(Object.getPrototypeOf(editModeGuideManager) as Object, 'openEditModeGuideByLongClick', () => {
+    if (!editModeManager.isInEditMode()) {
+      AppStorage.setOrCreate('isShowEditModeGuidePage', false);
+      editModeManager.changeDesktopMode(DesktopMode.EDIT_MODE, HiEditModeDataEnterType.ENTER_PINCH);
+    }
+  });
 }

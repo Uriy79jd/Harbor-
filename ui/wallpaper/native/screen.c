@@ -28,6 +28,7 @@ extern napi_status napi_define_properties(napi_env, napi_value, size_t, const na
     napi_get_value_string_utf8(napi_env, napi_value, char *, size_t, size_t *), napi_get_arraybuffer_info(napi_env, napi_value, void **, size_t *), napi_create_string_utf8(napi_env, const char *, size_t, napi_value *), napi_create_double(napi_env, double, napi_value *);
 typedef struct NativeWindow OHNativeWindow;
 extern int32_t OH_NativeWindow_CreateNativeWindowFromSurfaceId(uint64_t, OHNativeWindow **); extern void OH_NativeWindow_DestroyNativeWindow(OHNativeWindow *);
+extern int32_t OH_NativeWindow_NativeWindowHandleOpt(OHNativeWindow *, int, ...);     /* 0: how large its pictures are */
 typedef struct OH_NativeVSync OH_NativeVSync;
 extern OH_NativeVSync *OH_NativeVSync_Create(const char *, unsigned);
 extern int OH_NativeVSync_RequestFrame(OH_NativeVSync *, void (*)(long long, void *), void *);
@@ -66,6 +67,11 @@ static void take(void) {
 }
 static void *paint(void *w) {
     EGLDisplay d = EGL_NO_DISPLAY; EGLSurface s = EGL_NO_SURFACE; EGLContext x = EGL_NO_CONTEXT; static OH_NativeVSync *beat;
+    pthread_mutex_lock(&m);
+    while (!stop && (!width || !height)) pthread_cond_wait(&c, &m);     /* its first picture would be 0 x 0 */
+    int across = width, down = height; pthread_mutex_unlock(&m);
+    if (!across || !down) return NULL;
+    OH_NativeWindow_NativeWindowHandleOpt(w, 0, across, down);
     const char *wrong = open_window(w, &d, &s, &x); bool ready = !wrong && !(wrong = wall_start());
     if (wrong) SAY("%{public}s, EGL error %{public}x", wrong, eglGetError());
     if (!beat) beat = OH_NativeVSync_Create("HarborWall", 10);
@@ -82,6 +88,7 @@ static void *paint(void *w) {
             if (woken > 0) move_wake(woken);
             touched = 0, woken = 0, stirred = false;
             pthread_mutex_unlock(&m);
+            if (wide != across || high != down) across = wide, down = high, OH_NativeWindow_NativeWindowHandleOpt(w, 0, wide, high);
             moves = move_step((float)(t - last)), last = t;
             wall_draw(wide, high);
             double t1 = now(); bool taken = eglSwapBuffers(d, s);
@@ -106,7 +113,7 @@ static void halt(void) {
     pthread_mutex_lock(&m); bool was = painting; stop = true, painting = false; pthread_cond_broadcast(&c); pthread_mutex_unlock(&m);
     if (was) pthread_join(painter, NULL);
     if (window) OH_NativeWindow_DestroyNativeWindow(window), window = NULL;
-    stop = false;
+    stop = false, width = height = 0;
 }
 
 static uint64_t digits(const char *s) { uint64_t v = 0; for (; *s >= '0' && *s <= '9'; s++) v = v * 10 + (uint64_t)(*s - '0'); return v; }
