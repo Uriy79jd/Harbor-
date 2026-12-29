@@ -66,6 +66,15 @@ def know_components():
         more = "/*V2*/if(_typescript.default.isStructDeclaration(e)&&isComponentV2(e)){const v=e.name.getText();parseComponentInImportNode(e,_.has(v)?_.get(v):n.has(v)?n.get(v):v,void 0,{hasRecycle:!1},void 0)}"
         with open(path, "w") as f:
             f.write(code.replace(start, more + start))
+    # And it knows how a module @ohos.x is asked for, but not one of the few @arkts.x, such as Decimal.
+    path, start = f"{loader}/lib/validate_ui_syntax.js", "function processSystemApi(e,a=!1,c=null,l=!1){"
+    code = open(path).read()
+    if "/*arkts*/" not in code:
+        if code.count(start) != 1:
+            raise SystemExit(f"{path} is not the one of the 7.0 SDK")
+        more = """/*arkts*/a&&(e=e.replace(/import\\s+(\\w+)\\s+from\\s+['"]@arkts\\.([^'"]+)['"]/g,"import $1 from '@ohos.arkts.$2'"));"""
+        with open(path, "w") as f:
+            f.write(code.replace(start, start + more))
 
 
 def sign(hap, out, bundle, apl="normal", feature="hos_normal_app", acls=(), restricted=()):
