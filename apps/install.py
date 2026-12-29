@@ -40,6 +40,8 @@ def main(system, haps, *only):
         for package in [s for s in stock if s.endswith(".hap")]:    # only a part of a stock app
             os.remove(f"{folders}/{package}")
             stock.remove(package)
+        names = [os.path.basename(p) for p in glob.glob(f"{folders}/{folder}/*.hap")]
+        file = f"Harbor-{name}.hap" if beside else names[0] if len(names) == 1 else f"{name}.hap"   # the stock file's name: after an update OpenHarmony reads an app's name and icon from the path it knew
         for old in (folder, *stock):
             for package in [] if beside and old == folder else glob.glob(f"{folders}/{old}/*.h[as]p"):
                 os.remove(package)
@@ -48,7 +50,7 @@ def main(system, haps, *only):
         installed["install_list"] = [e for e in installed["install_list"] if os.path.basename(e["app_dir"]) not in (folder, *stock)]
         installed["install_list"].append({"app_dir": f"/system/app/{folder}", "removable": False})
         os.makedirs(f"{folders}/{folder}", exist_ok=True)
-        shutil.copyfile(hap, f"{folders}/{folder}/{'Harbor-' if beside else ''}{name}.hap")
+        shutil.copyfile(hap, f"{folders}/{folder}/{file}")
         with zipfile.ZipFile(hap) as z:
             bundle = json.loads(z.read("module.json"))["app"]["bundleName"]
         for e in rights["install_list"]:                            # rights of a stock app go to ours of the same name only if its signer is listed

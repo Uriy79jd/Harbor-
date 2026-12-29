@@ -53,7 +53,7 @@ def check(files):
             if not os.path.isfile(other):
                 continue            # Parts.ts is made here
             with open(other) as f:
-                there = set(re.findall(r"^export (?:function|const|let|class|enum) (\w+)", f.read(), re.M))
+                there = set(re.findall(r"^export (?:async )?(?:function|const|let|class|enum) (\w+)", f.read(), re.M))
             missing = {n.strip() for n in names.split(",")} - there
             if missing:
                 raise SystemExit(f"{path}: {os.path.basename(other)} has no {', '.join(missing)} (a type needs 'import type')")
