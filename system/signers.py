@@ -12,7 +12,6 @@ NEEDED = {      # bundle: its folder in system/app
     "com.ohos.floatingnavigation": "com.ohos.floatingnavigation",       # the three buttons for back, home and recent apps
     "com.ohos.calendardata": "com.ohos.calendardata",                   # where calendar apps keep their events
     "com.ohos.contacts": "com.ohos.contacts",
-    "com.ohos.settings": "com.ohos.settings",                           # Harbor signs it anew (apps/settings/stock.py)
     "com.ohos.filemanager": "com.ohos.filemanager",
     "com.ohos.ringtonelibrary.ringtonelibrarydata": "com.ohos.ringtonelibrary.RingtoneLibraryData",     # the system's sounds
     "com.ohos.backgroundtaskmgr.resources": "com.ohos.backgroundtaskmgr.resources",                     # texts for apps that go on in the background

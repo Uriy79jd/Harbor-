@@ -1,0 +1,6 @@
+{ "string": [
+  { "name": "app_name", "value": "Camera" },
+  { "name": "why_camera", "value": "To take photos and videos" },
+  { "name": "why_microphone", "value": "To record the sound of videos" },
+  { "name": "why_photos", "value": "To save photos and videos, and to show the last one" }
+] }

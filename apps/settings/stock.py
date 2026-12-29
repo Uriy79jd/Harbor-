@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Puts Harbor's Settings in front of the stock one: stock.py SYSTEM HAP      SYSTEM is what system/get_system.sh made, HAP is ours (apps/build.py)
+"""Lets the stock Settings step back behind Harbor's: stock.py FOLDER      with Settings.hap; apps/install.py calls it and adds ours
 
 Both are parts of the same app, com.ohos.settings. Ours is its entry and answers to the name that the home screen, the control center and other apps
 ask for. The stock part stays for its dialogs and services and for the pages that are not remade, which ours opens as StockAbility. To let it step
@@ -63,14 +63,13 @@ def rewrite(old, new):
             b.writestr(to, raw)
 
 
-def main(system, ours):
+def main(folder):
     build.get_sdk()
-    folder = f"{system}/system/app/com.ohos.settings"
     with tempfile.TemporaryDirectory() as tmp:
         rewrite(f"{folder}/Settings.hap", f"{tmp}/plain.hap")
         build.sign(f"{tmp}/plain.hap", f"{tmp}/Settings.hap", "com.ohos.settings", **json.load(open(f"{HERE}/app.json"))["sign"])
+        os.remove(f"{folder}/Settings.hap")                     # not through a link to another copy of the system
         shutil.copyfile(f"{tmp}/Settings.hap", f"{folder}/Settings.hap")
-    shutil.copyfile(ours, f"{folder}/HarborSettings.hap")
 
 
 if __name__ == "__main__":
