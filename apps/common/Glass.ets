@@ -283,7 +283,7 @@ export struct GlassChoices {
     Stack({ alignContent: Alignment.Start }) {
       Row()
         .width(this.each).height(this.h - 8).borderRadius(this.h / 2 - 4)
-        .backgroundColor('#73FFFFFF').shadow({ radius: 6, color: '#1F000000', offsetY: 1 })
+        .backgroundColor(this.chosen ? '#2EFFFFFF' : '#73FFFFFF').shadow({ radius: 6, color: '#1F000000', offsetY: 1 })
         .translate({ x: this.index * this.each })
       Row() {
         ForEach(this.choices, (name: string, i: number) => {
