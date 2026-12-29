@@ -147,7 +147,7 @@ void main() {
     vec2 px = 1.3 / vec2(textureSize(clouds, 0));
     veil = 0.4 * veil + 0.15 * (texture(clouds, look + vec2(px.x, 0.0)) + texture(clouds, look - vec2(px.x, 0.0)) + texture(clouds, look + vec2(0.0, px.y)) + texture(clouds, look - vec2(0.0, px.y)));
     if (dark > 0.01) c += dark * (1.0 - hidden) * vec3(0.85, 0.92, 1.0) * (stars(pl) * smoothstep(0.15, 0.7, h) + shooting(pl)) * smoothstep(0.08, 0.09, length(pl - vec2(0.335, tall * 0.835)));
-    vec2 light_at = vec2(0.27, tall * mix(0.62, 0.885, smoothstep(-0.05, 0.4, sun)));
+    vec2 light_at = vec2(0.33, tall * mix(0.62, 0.885, smoothstep(-0.05, 0.4, sun)));
     // towards its color, not only added: blue and a little light would be cyan
     vec3 lit = sun_light(pl, light_at, day * (1.0 - hidden)) * mix(1.0, 0.25, smoothstep(0.1, 0.8, veil.a)); float most = max(max(lit.r, lit.g), max(lit.b, 0.001));
     c = mix(c, max(c, lit / most), 1.0 - exp(-1.5 * most)) + lit * 0.22;
