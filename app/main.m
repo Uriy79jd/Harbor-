@@ -209,6 +209,14 @@ static NSInteger screen_w, screen_h;
 - (void)touchesCancelled:(NSSet *)t withEvent:(UIEvent *)e { [self send:t phase:2]; }
 @end
 
+/* The iPhone's language and region as OpenHarmony writes them, with the script between: en-Latn-US. */
+static NSString *region(void) {
+    NSString *language = [NSLocale componentsFromLocaleIdentifier:NSLocale.preferredLanguages.firstObject ?: @"en"][NSLocaleLanguageCode] ?: @"en", *place = [NSLocale.currentLocale objectForKey:NSLocaleCountryCode] ?: @"US";
+    NSString *script = [NSLocale componentsFromLocaleIdentifier:NSLocale.preferredLanguages.firstObject ?: @"en"][NSLocaleScriptCode];
+    if (!script) script = [language isEqualToString:@"zh"] ? @"Hans" : [@"ar fa ur he ru uk bg sr el hi bn th ja ko ka hy am my km lo ta te" containsString:language] ? nil : @"Latn";
+    return script ? [NSString stringWithFormat:@"%@-%@-%@", language, script, place] : [NSString stringWithFormat:@"%@-%@", language, place];
+}
+
 /* ---- settings ---- */
 static record *before;                      /* the run before this one */
 static NSString *const ERASE = @"erase", *const SHOW_LOG = @"log";
@@ -375,7 +383,7 @@ static void share_from(UIViewController *c, UIView *at, NSString *text) {
         say([NSString stringWithFormat:@"harbor: the first program ended with %d %s", p < 0 ? p : harbor_wait(p, 20000), why]);
         p = harbor_boot(why, sizeof why);
         if (p < 0) { [self cannot:@"boot" why:why]; return; }
-        harbor_settle(NSTimeZone.localTimeZone.name.UTF8String, why, sizeof why);
+        harbor_settle(NSTimeZone.localTimeZone.name.UTF8String, region().UTF8String, ![[NSDateFormatter dateFormatFromTemplate:@"j" options:0 locale:NSLocale.currentLocale] containsString:@"a"], why, sizeof why);
         say([NSString stringWithFormat:@"harbor: OpenHarmony ended with %d", harbor_wait(p, 0)]);
     }];
     t.stackSize = 4 << 20;

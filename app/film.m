@@ -50,6 +50,7 @@ static NSString *start(int which, int width, int height, int fps) {
     out.videoSettings = @{ (id)kCVPixelBufferPixelFormatTypeKey: @(kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange) };
     out.alwaysDiscardsLateVideoFrames = YES;
     [s beginConfiguration];
+    s.automaticallyConfiguresApplicationAudioSession = NO;        /* sound.m does */
     AVCaptureSessionPreset wish = height > 720 ? AVCaptureSessionPreset1920x1080 : height > 480 ? AVCaptureSessionPreset1280x720 : AVCaptureSessionPreset640x480;
     if ([s canSetSessionPreset:wish]) s.sessionPreset = wish;
     if (![s canAddInput:in] || ![s canAddOutput:out]) { [s commitConfiguration]; return @"iOS does not let it film"; }
@@ -69,6 +70,11 @@ static NSString *start(int which, int width, int height, int fps) {
     film = [Film new], film->which = which;
     [out setSampleBufferDelegate:film queue:pictures];
     session = s, filming = which;
+    [NSNotificationCenter.defaultCenter addObserverForName:AVCaptureSessionRuntimeErrorNotification object:s queue:nil usingBlock:^(NSNotification *n) {
+        NSError *wrong = n.userInfo[AVCaptureSessionErrorKey];
+        tell([NSString stringWithFormat:@"harbor: the camera stopped: %@", wrong.localizedDescription]);
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), work, ^{ if (session == n.object) [session startRunning]; });
+    }];
     [s startRunning];
     return s.isRunning ? nil : @"iOS did not turn it on";
 }
