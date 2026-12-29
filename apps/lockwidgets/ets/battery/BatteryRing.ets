@@ -18,6 +18,7 @@ struct BatteryRing {
       .strokeWidth(this.side * 0.085)
       .trackShadow(null)
       .indicator(null)
+      .description(null)     // or it writes 0 and 100 at its ends
       .width('100%')
       .height('100%')
   }
