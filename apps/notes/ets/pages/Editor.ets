@@ -48,6 +48,7 @@ export struct Editor {
   @State head: boolean = false;
   @State colours: boolean = false;
   @State sheet: boolean = false;
+  @State menu: boolean = false;
   @State count: number = 0;
   private note: Note | undefined = undefined;
   private editor: RichEditorController = new RichEditorController();
@@ -92,7 +93,7 @@ export struct Editor {
 
   private style(b: boolean, i: boolean, u: boolean, s: boolean, h: boolean): RichEditorTextStyle {
     return {
-      fontSize: h ? HEAD : BODY, fontColor: $r('app.color.ink'), fontWeight: b ? 700 : 400,
+      fontSize: h ? HEAD : BODY, lineHeight: h ? 34 : 26, fontColor: $r('app.color.ink'), fontWeight: b ? 700 : 400,
       fontStyle: i ? FontStyle.Italic : FontStyle.Normal,
       decoration: { type: u ? TextDecorationType.Underline : s ? TextDecorationType.LineThrough : TextDecorationType.None, color: $r('app.color.ink') }
     };
@@ -152,11 +153,28 @@ export struct Editor {
     this.head = what === 'h' ? !this.head : this.head;
     const s: RichEditorTextStyle = this.style(this.bold, this.italic, this.under, this.strike, this.head);
     const at: [number, number] = this.editor.getSelection().selection;
-    if (at[1] > at[0]) {
-      this.editor.updateSpanStyle({ start: at[0], end: at[1], textStyle: s });
+    let from: number = at[0];
+    let to: number = at[1];
+    if (what === 'h') {                 // a heading is always a whole line
+      const text: string = this.words();
+      const caret: number = Math.max(0, this.editor.getCaretOffset());
+      from = to > from ? from : caret;
+      to = to > from ? to : caret;
+      from = from > 0 ? text.lastIndexOf('\n', from - 1) + 1 : 0;
+      const end: number = text.indexOf('\n', to);
+      to = end < 0 ? text.length : end;
+    }
+    if (to > from) {                    // only what was asked for changes; the rest of the text keeps its looks
+      const only: RichEditorTextStyle = what === 'h' ? { fontSize: s.fontSize, lineHeight: s.lineHeight } : what === 'b' ? { fontWeight: s.fontWeight } :
+        what === 'i' ? { fontStyle: s.fontStyle } : { decoration: s.decoration };
+      this.editor.updateSpanStyle({ start: from, end: to, textStyle: only });
       this.keep();
     }
     this.editor.setTypingStyle(s);
+  }
+
+  private words(): string {
+    return this.read().map((p: Run) => p.t).join('');
   }
 
   /** The buttons show what the text at the cursor is like. */
@@ -183,7 +201,7 @@ export struct Editor {
   }
 
   private bullet(): void {
-    const text: string = this.read().map((p: Run) => p.t).join('');
+    const text: string = this.words();
     const at: number = Math.max(0, this.editor.getCaretOffset());
     const line: number = at > 0 ? text.lastIndexOf('\n', at - 1) + 1 : 0;
     if (text.startsWith('•  ', line)) {
@@ -196,15 +214,19 @@ export struct Editor {
     this.keep();
   }
 
-  /** A new line after a bullet gets one too; after an empty bullet it ends the list. */
+  /** A new line after a bullet gets one too; after an empty bullet it ends the list. After a heading comes plain text. */
   private typed(before: TextRange, after: TextRange): void {
     if (this.filling) {
       return;
     }
     const from: number = after.start ?? 0;
     const to: number = after.end ?? 0;
-    const text: string = this.read().map((p: Run) => p.t).join('');
+    const text: string = this.words();
     if (to === from + 1 && (before.end ?? 0) === (before.start ?? 0) && text[from] === '\n') {
+      if (this.head) {
+        this.head = false;
+        this.editor.setTypingStyle(this.style(this.bold, this.italic, this.under, this.strike, false));
+      }
       const line: number = from > 0 ? text.lastIndexOf('\n', from - 1) + 1 : 0;
       if (text.startsWith('•  ', line)) {
         this.filling = true;
@@ -255,7 +277,7 @@ export struct Editor {
   @Builder
   private more() {
     Menu() {
-      MenuItem({ content: 'Colour' }).onClick(() => {
+      MenuItem({ content: 'Color' }).onClick(() => {
         this.colours = !this.colours;
       })
       MenuItem({ content: 'Move to folder' }).onClick(() => {
@@ -325,7 +347,7 @@ export struct Editor {
           Text(`${this.folder ? this.folder + '  ·  ' : ''}${this.count} characters`).fontSize(13).fontColor($r('app.color.quiet'))
             .width('100%').margin({ top: 2, bottom: 10 })
           RichEditor({ controller: this.editor })
-            .width('100%').constraintSize({ minHeight: this.listed ? 48 : 320 }).padding(0).backgroundColor(Color.Transparent)
+            .width('100%').constraintSize({ minHeight: this.listed ? 48 : 320 }).padding(0).margin({ bottom: this.listed ? 8 : 0 }).backgroundColor(Color.Transparent)
             .placeholder('Write something', { fontColor: $r('app.color.faint'), font: { size: BODY } }).caretColor($r('app.color.accent'))
             .onReady(() => this.fill())
             .onSelectionChange((r: RichEditorRange) => this.look(r.start ?? 0, r.end ?? 0))
@@ -354,8 +376,8 @@ export struct Editor {
             }
           } })
         Row() {
-          GlassButton({ w: 46, h: 46, corner: 23, label: '•••', textSize: 13, hint: 'More' })
-        }.bindMenu(this.more())
+          GlassButton({ w: 46, h: 46, corner: 23, label: '•••', textSize: 10, hint: 'More', onPress: () => { this.menu = true; } })
+        }.bindMenu(this.menu, this.more(), { onDisappear: () => { this.menu = false; } })
       }.width('100%').padding({ left: 16, right: 16, top: this.top + 6 }).hitTestBehavior(HitTestMode.Transparent)
 
       Column({ space: 10 }) {

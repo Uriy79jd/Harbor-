@@ -1,0 +1,112 @@
+{
+  "forms": [
+    {
+      "name": "WeatherSquare",
+      "displayName": "$string:form_square",
+      "description": "$string:form_square",
+      "src": "./ets/widget/WeatherSquare.ets",
+      "uiSyntax": "arkts",
+      "window": {
+        "designWidth": 720,
+        "autoDesignWidth": true
+      },
+      "colorMode": "auto",
+      "isDynamic": true,
+      "isDefault": true,
+      "updateEnabled": true,
+      "scheduledUpdateTime": "06:00",
+      "updateDuration": 1,
+      "defaultDimension": "2*2",
+      "supportDimensions": [
+        "2*2"
+      ]
+    },
+    {
+      "name": "WeatherWide",
+      "displayName": "$string:form_wide",
+      "description": "$string:form_wide",
+      "src": "./ets/widget/WeatherWide.ets",
+      "uiSyntax": "arkts",
+      "window": {
+        "designWidth": 720,
+        "autoDesignWidth": true
+      },
+      "colorMode": "auto",
+      "isDynamic": true,
+      "isDefault": false,
+      "updateEnabled": true,
+      "scheduledUpdateTime": "06:00",
+      "updateDuration": 1,
+      "defaultDimension": "2*4",
+      "supportDimensions": [
+        "2*4"
+      ]
+    },
+    {
+      "name": "LockWeatherRound",
+      "displayName": "$string:form_round",
+      "description": "$string:form_round",
+      "src": "./ets/widget/LockWeatherRound.ets",
+      "uiSyntax": "arkts",
+      "window": {
+        "designWidth": 720,
+        "autoDesignWidth": true
+      },
+      "colorMode": "auto",
+      "isDynamic": true,
+      "isDefault": false,
+      "updateEnabled": true,
+      "scheduledUpdateTime": "06:00",
+      "updateDuration": 1,
+      "defaultDimension": "1*1",
+      "supportDimensions": [
+        "1*1"
+      ],
+      "transparencyEnabled": true
+    },
+    {
+      "name": "LockWeatherWide",
+      "displayName": "$string:form_pill",
+      "description": "$string:form_pill",
+      "src": "./ets/widget/LockWeatherWide.ets",
+      "uiSyntax": "arkts",
+      "window": {
+        "designWidth": 720,
+        "autoDesignWidth": true
+      },
+      "colorMode": "auto",
+      "isDynamic": true,
+      "isDefault": false,
+      "updateEnabled": true,
+      "scheduledUpdateTime": "06:00",
+      "updateDuration": 1,
+      "defaultDimension": "1*2",
+      "supportDimensions": [
+        "1*2"
+      ],
+      "transparencyEnabled": true
+    },
+    {
+      "name": "ClockWeather",
+      "displayName": "$string:form_clock",
+      "description": "$string:form_clock",
+      "src": "./ets/widget/ClockWeather.ets",
+      "uiSyntax": "arkts",
+      "window": {
+        "designWidth": 720,
+        "autoDesignWidth": true
+      },
+      "colorMode": "auto",
+      "isDynamic": true,
+      "isDefault": false,
+      "updateEnabled": true,
+      "scheduledUpdateTime": "06:00",
+      "updateDuration": 1,
+      "defaultDimension": "2*4",
+      "supportDimensions": [
+        "2*4"
+      ],
+      "transparencyEnabled": true
+    }
+  ]
+}

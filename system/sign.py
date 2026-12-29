@@ -14,7 +14,7 @@ import tempfile
 
 SDK = os.path.abspath(os.environ.get("HARBOR_SDK", os.path.expanduser("~/.cache/harbor-sdk")))
 FROM = "https://github.com/openharmony-rs/ohos-sdk/releases/download/v7.0/ohos-sdk-windows_linux-public.tar.gz"
-SUM = "130a438c"
+SUM = "130a438cbcddd46a2a5b09ee9925339cddf4cca99223329b860f96a5c72f338f"
 LIB = f"{SDK}/toolchains/lib"
 KEY = ["-keystoreFile", f"{LIB}/OpenHarmony.p12", "-keystorePwd", "123456", "-keyPwd", "123456", "-signAlg", "SHA256withECDSA"]
 PEM = r"-----BEGIN CERTIFICATE-----.*?-----END CERTIFICATE-----"
@@ -32,7 +32,7 @@ def get_sdk():
         return
     os.makedirs(SDK, exist_ok=True)
     run("bash", "-euo", "pipefail", "-c", f"""cd "$1"; mkdir -p dl; for p in aa ab; do curl -fsSL --retry 3 -o dl/$p {FROM}.$p & done; wait
-        cat dl/aa dl/ab | sha256sum | grep -q '^{SUM}' || {{ echo 'The SDK did not arrive whole'; exit 1; }}
+        cat dl/aa dl/ab | sha256sum | grep -q '^{SUM} ' || {{ echo 'The SDK did not arrive whole'; exit 1; }}
         cat dl/aa dl/ab | tar xz -C dl --wildcards '*linux/ets-*' '*linux/js-*' '*linux/toolchains-*'
         for z in $(find dl -name '*.zip'); do unzip -qo $z; done; rm -rf dl""", "-", SDK)
 
