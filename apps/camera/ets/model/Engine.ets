@@ -26,6 +26,8 @@ function pause(ms: number): Promise<void> {
   return new Promise<void>((done) => { setTimeout(() => done(), ms); });
 }
 
+const FILM_WIDTH: number = 1280;                          // addons/avcenc.cpp does the encoding, on the processor
+
 /* The camera itself, apart from how it looks. The page says what it wants (which camera, photo or video, which shape, on screen or not); settle()
  * brings the camera there, one step after the other, however fast the wishes change. */
 @ObservedV2
@@ -237,7 +239,7 @@ export class Engine {
     this.preview.on('frameStart', () => { this.live = true; });
     s.addOutput(this.preview);
     if (film) {
-      const profile = this.pick(can.videoProfiles, ratio, 1280);
+      const profile = this.pick(can.videoProfiles, ratio, FILM_WIDTH);
       this.video = m.createVideoOutput(profile, await this.prepareFilm(profile));
       s.addOutput(this.video);
     } else {
