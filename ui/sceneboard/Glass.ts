@@ -55,10 +55,14 @@ export function dress(name: string, kind: Object, own: Rules): void {
     console.error(`harbor: there is no ${name} to dress`);
     return;
   }
-  Object.keys(own).forEach(watch);
   const type = (kind as Function).prototype as Object;
   const old = type['observeComponentCreation2'] as Function;
+  let first = true;
   type['observeComponentCreation2'] = function (this: Object, draw: Function, part: Object): Object {
+    if (first) {                              // not earlier: Row and the others may not be there yet while an app is only loading
+      Object.keys(own).forEach(watch);
+      first = false;
+    }
     return old.call(this, under(own, this, draw), part);
   };
 }
