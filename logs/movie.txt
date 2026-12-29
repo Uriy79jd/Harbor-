@@ -1,0 +1,6 @@
+harbor: a video of 1920x1080, 30 a second, 4000000 bits a second
+1920x1080: 60 pictures made and 60 read in 1.4 s (15.1 ms to make one), 2 whole, 25602 bytes, colours off by at most 1
+harbor: a video of 1280x720, 30 a second, 4000000 bits a second
+1280x720: 60 pictures made and 60 read in 0.7 s (6.3 ms to make one), 2 whole, 136211 bytes, colours off by at most 0
+harbor: a video of 640x480, 30 a second, 4000000 bits a second
+640x480: 60 pictures made and 60 read in 0.5 s (4.2 ms to make one), 2 whole, 8618 bytes, colours off by at most 0

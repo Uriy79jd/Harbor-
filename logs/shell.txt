@@ -1,0 +1,67 @@
+[ 519.356] kernel: address space: 133816719 MB free, 100204544 MB in one piece: free 0+4143M free 0x104200000+1612M taken 0x180000000+1623M/5 taken 0x27c248000+2109M/0 free 0x300000000+52224M taken 0xfc0000000+1024M/0 taken 0x1000000000+393216M/0 free 0x7000000000+100204544M free 0x600020000000+33553888M
+[ 519.356] kernel: room for the web engine: 0x400000000
+[ 519.356] kernel: room for the web engine: 0x600000000
+[ 519.356] kernel: room for the web engine: 0x800000000
+[ 519.356] kernel: room for the web engine: 0xa00000000
+[ 519.383] kernel: memory rules: 0 0 0(57) 0 0 0 0 0 0 0 0 0
+[ 519.388] kernel: sh[1] runs /system/bin/sh
+[ 519.391] kernel: sh[1]: 1024 MB of addresses at 0x300000000, asked for at 0
+[ 519.400] kernel: uname[2] runs /bin/uname
+[ 519.404] kernel: uname[2]: 1024 MB of addresses at 0x340000000, asked for at 0
+Linux localhost 6.6.101 #1 SMP PREEMPT aarch64 Toybox
+[ 519.406] kernel: uname[2] ended, status 0
+[ 519.407] kernel: id[3] runs /bin/id
+[ 519.408] kernel: id[3]: 1024 MB of addresses at 0x340000000, asked for at 0
+HiLogAdapter_init: Can't connect to server. Errno: 2
+HiLogAdapter_init: Can't connect to server. Errno: 2
+HiLogAdapter_init: Can't connect to server. Errno: 2
+HiLogAdapter_init: Can't connect to server. Errno: 2
+HiLogAdapter_init: Can't connect to server. Errno: 2
+HiLogAdapter_init: Can't connect to server. Errno: 2
+HiLogAdapter_init: Can't connect to server. Errno: 2
+HiLogAdapter_init: Can't connect to server. Errno: 2
+HiLogAdapter_init: Can't connect to server. Errno: 2
+HiLogAdapter_init: Can't connect to server. Errno: 2
+uid=0(root) gid=0(root) groups=0(root)
+[ 519.412] kernel: id[3] ended, status 0
+a
+b
+[ 519.622] kernel: sh[4] ended, status 0
+[ 519.622] kernel: ls[5] runs /bin/ls
+[ 519.624] kernel: ls[5]: 1024 MB of addresses at 0x340000000, asked for at 0
+bin
+chip_ckm
+chip_prod
+chipset
+config
+data
+dev
+eng_chipset
+eng_system
+etc
+init
+lib
+lib64
+mnt
+module_update
+opt
+proc
+run
+storage
+sys
+sys_prod
+system
+tmp
+updater
+usr
+var
+vendor
+[ 519.625] kernel: ls[5] ended, status 0
+[ 519.625] kernel: sh[6] ended, status 0
+[ 519.627] kernel: ps[7] runs /bin/ps
+[ 519.631] kernel: ps[7]: 1024 MB of addresses at 0x340000000, asked for at 0
+    PID TTY          TIME CMD            
+      7 ?        00:00:00 ps
+      1 ?        00:00:00 sh
+[ 519.634] kernel: ps[7] ended, status 0
+[ 519.634] kernel: sh[1] ended, status 0
