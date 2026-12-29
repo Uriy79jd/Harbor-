@@ -257,7 +257,7 @@ export function clock(time: number, offset: number, short: boolean = false): str
 }
 
 export function weekday(time: number, offset: number): string {
-  return ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][new Date((time + offset) * 1000).getUTCDay()];
+  return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date((time + offset) * 1000).getUTCDay()];
 }
 
 export function shortDate(time: number, offset: number): string {
