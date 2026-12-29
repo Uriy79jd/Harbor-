@@ -108,19 +108,16 @@ static void turn(int way, int rate, int channels) {
 /* ---- vibration ---- */
 static CHHapticEngine *engine;
 static id<CHHapticPatternPlayer> player;
-static bool runs;
-static void vibrate(int ms, int strength, int sharpness) {
-    dispatch_async(work, ^{
-        [player stopAtTime:0 error:nil], player = nil;
-        if (!ms) return;
-        NSError *e = nil;
+/* Of the engine and of what it plays, any call can throw: it stops by itself (idle, another app's sound, Harbor in the background), and says so
+ * only later. So each vibration asks it to run, which costs nothing if it does, and none is worth Harbor's end. */
+static NSString *shake(int ms, int strength, int sharpness) {
+    NSError *e = nil;
+    @try {
         if (!engine) {
             engine = [[CHHapticEngine alloc] initAndReturnError:&e];
             engine.playsHapticsOnly = YES, engine.autoShutdownEnabled = YES;
-            engine.stoppedHandler = ^(CHHapticEngineStoppedReason r) { dispatch_async(work, ^{ runs = false; }); };
-            engine.resetHandler = ^{ dispatch_async(work, ^{ runs = false; }); };
         }
-        if (!runs && !(runs = [engine startAndReturnError:&e])) { say([NSString stringWithFormat:@"harbor: vibration: %@", e.localizedDescription]); engine = nil; return; }
+        if (!engine || ![engine startAndReturnError:&e]) return e.localizedDescription ?: @"no engine";
         NSMutableArray *events = [NSMutableArray new];
         NSArray *how = @[[[CHHapticEventParameter alloc] initWithParameterID:CHHapticEventParameterIDHapticIntensity value:strength / 100.f],
                          [[CHHapticEventParameter alloc] initWithParameterID:CHHapticEventParameterIDHapticSharpness value:sharpness / 100.f]];
@@ -129,7 +126,17 @@ static void vibrate(int ms, int strength, int sharpness) {
             [events addObject:[[CHHapticEvent alloc] initWithEventType:CHHapticEventTypeHapticContinuous parameters:how relativeTime:at duration:MIN(30, all - at)]];
         CHHapticPattern *p = [[CHHapticPattern alloc] initWithEvents:events parameters:@[] error:&e];
         player = p ? [engine createPlayerWithPattern:p error:&e] : nil;
-        if (![player startAtTime:0 error:&e]) say([NSString stringWithFormat:@"harbor: vibration: %@", e.localizedDescription]);
+        return [player startAtTime:0 error:&e] ? nil : e.localizedDescription ?: @"no player";
+    } @catch (NSException *x) { return x.reason ?: x.name; }
+}
+static void vibrate(int ms, int strength, int sharpness) {
+    dispatch_async(work, ^{
+        @try { [player stopAtTime:0 error:nil]; } @catch (NSException *x) { }   /* it has ended with its engine */
+        player = nil;
+        if (!ms || UIApplication.sharedApplication.applicationState == UIApplicationStateBackground) return;
+        NSString *why = shake(ms, strength, sharpness);
+        if (why) engine = nil, why = shake(ms, strength, sharpness);            /* once more, with a new engine */
+        if (why) { engine = nil, player = nil; say([NSString stringWithFormat:@"harbor: vibration: %@", why]); }
     });
 }
 

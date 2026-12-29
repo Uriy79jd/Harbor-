@@ -70,6 +70,6 @@ export struct Year {
           }, (one: number) => `${one}`)
         }.width('100%').alignItems(VerticalAlign.Top)
       }, (m: number) => `${m}`)
-    }.width('100%').padding(18)
+    }.width('100%').padding({ left: 18, right: 18, top: 18, bottom: 38 })          // clear of the three buttons, which are higher than the line the sheet knows
   }
 }

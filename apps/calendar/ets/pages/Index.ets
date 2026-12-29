@@ -1,7 +1,7 @@
 // Harbor's calendar: the month, a day by the hour, and what comes. The glass over it is shared by all of Harbor's apps (common/Glass.ets).
 import { common } from '@kit.AbilityKit';
 import { GlassButton, GlassChoices } from '../common/Glass';
-import { firstOf, longDay, monthName, monthOf, startOf, today, yearOf, HOUR } from '../model/Days';
+import { dayOf, firstOf, longDay, monthName, monthOf, startOf, today, yearOf, HOUR } from '../model/Days';
 import { Item, onDay, store } from '../model/Store';
 import { Agenda, dayTitle } from '../parts/Agenda';
 import { DayView } from '../parts/Day';
@@ -21,6 +21,7 @@ struct Index {
   @StorageProp('today') now: number = today();
   @StorageProp('eventsChanged') @Watch('load') changes: number = 0;
   @State wide: number = 360;
+  @StorageProp('openAt') @Watch('visit') openAt: number = 0;       // a reminder was tapped: when its event begins
   @State view: number = View.MONTH;
   @State @Watch('load') chosen: number = today();
   @State month: number = monthOf(today());
@@ -44,6 +45,7 @@ struct Index {
       }
     }, 30000);
     this.open();
+    this.visit();
   }
 
   aboutToDisappear(): void {
@@ -66,6 +68,16 @@ struct Index {
       return true;
     }
     return false;
+  }
+
+  visit(): void {
+    if (this.openAt > 0) {
+      this.stopSearch();
+      this.editing = false;
+      this.view = View.MONTH;
+      this.chosen = dayOf(this.openAt);
+      this.month = monthOf(this.chosen);
+    }
   }
 
   open(): void {
@@ -102,8 +114,15 @@ struct Index {
   }
 
   edit(i: Item): void {
-    this.edited = i;
-    this.editing = true;
+    const open = (one: Item) => {
+      this.edited = one;
+      this.editing = true;
+    };
+    if (i.id > 0) {
+      store.full(i).then(open).catch(() => open(i));
+    } else {
+      open(i);
+    }
   }
 
   create(start: number = 0): void {
@@ -221,8 +240,15 @@ struct Index {
           }
         }.layoutWeight(1).width('100%')
       }.width('100%').height('100%').padding({ top: this.top })
+      // on a part of its own: of two sheets on one part the second closes the first
+      .bindSheet($$this.year, this.YearSheet(), {
+        height: SheetSize.FIT_CONTENT, dragBar: true, showClose: false, backgroundColor: $r('app.color.sheet'), preferType: SheetType.BOTTOM
+      })
 
       if (!this.searching) {
+        // what scrolls by fades under the glass, so that its words stay clear
+        Column().width('100%').height(this.bottom + BAR + 36).hitTestBehavior(HitTestMode.None)
+          .linearGradient({ direction: GradientDirection.Bottom, colors: [[$r('app.color.veil0'), 0], [$r('app.color.veil1'), 0.32], [$r('app.color.veil1'), 1]] })
         Row({ space: 10 }) {
           GlassChoices({ choices: ['Month', 'Day', 'Upcoming'], index: this.view, each: Math.floor((this.wide - 2 * 16 - 10 - BAR - 8) / 3), h: BAR, onPick: (n: number) => this.show(n) })
           GlassButton({ w: BAR, h: BAR, corner: BAR / 2, textSize: 26, symbol: $r('sys.symbol.plus'), ink: $r('app.color.accent'), hint: 'New event', onPress: () => this.create() })
@@ -236,9 +262,6 @@ struct Index {
     .linearGradient({ angle: 160, colors: [[$r('app.color.back1'), 0], [$r('app.color.back2'), 0.55], [$r('app.color.back3'), 1]] })
     .bindSheet($$this.editing, this.Sheet(), {
       height: SheetSize.LARGE, dragBar: true, showClose: false, backgroundColor: $r('app.color.sheet'), preferType: SheetType.BOTTOM
-    })
-    .bindSheet($$this.year, this.YearSheet(), {
-      height: SheetSize.FIT_CONTENT, dragBar: true, showClose: false, backgroundColor: $r('app.color.sheet'), preferType: SheetType.BOTTOM
     })
   }
 }

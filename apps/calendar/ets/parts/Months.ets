@@ -117,10 +117,12 @@ export struct Months {
   private pages: Numbers = new Numbers(MONTHS);
   private swiper: SwiperController = new SwiperController();
   private shown: number = 0;
+  private first: number = 0;                          // the page it opens on; later pages come by swipe or changeIndex
   @State high: number = 6 * ROW;
 
   aboutToAppear(): void {
     this.shown = this.month;
+    this.first = this.month;
     this.high = rowsOf(this.month) * ROW;
   }
 
@@ -135,6 +137,14 @@ export struct Months {
     });
   }
 
+  turned(i: number): void {                           // a swipe went to this month
+    if (i !== this.shown) {
+      this.shown = i;
+      this.month = i;
+      this.chosen = monthOf(today()) === i ? today() : firstOf(i);
+    }
+  }
+
   choose(day: number): void {
     this.chosen = day;
     this.month = monthOf(day);
@@ -146,19 +156,14 @@ export struct Months {
         MonthPage({ month: m, chosen: this.chosen, onChoose: (day: number) => this.choose(day) })
       }, (m: number) => `${m}`)
     }
-    .index(this.month)
+    .index(this.first)
     .cachedCount(1)
     .loop(false)
     .indicator(false)
     .duration(300)
     .height(this.high)
     .clip(true)
-    .onChange((i: number) => {
-      if (i !== this.month) {
-        this.shown = i;
-        this.month = i;
-        this.chosen = monthOf(today()) === i ? today() : firstOf(i);
-      }
-    })
+    .onAnimationStart((_: number, to: number) => this.turned(to))     // the title changes as the page slides, not after
+    .onChange((i: number) => this.turned(i))
   }
 }

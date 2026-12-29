@@ -27,3 +27,12 @@ persist.ark.heap.poolsize = 768
 
 # The web engine reads the switches in system/files/system/etc/harbor/web-engine only on a device of this kind.
 const.boot.oemmode = rd
+
+# OpenHarmony's own glass (systemMaterial with ImmersiveMaterial): 0 is its finest level, which bends what lies behind it, gives way under the
+# finger and lights up there. The stock build leaves it at the plain one, 2.
+const.immersive_material_level = 0
+const.support_immersive = true
+
+# What programs note down in passing costs time in every one of them, thousands of times a second. Warnings and errors are still written.
+persist.sys.hilog.loggable.global = W
+persist.sys.hilog.kmsg.on = false

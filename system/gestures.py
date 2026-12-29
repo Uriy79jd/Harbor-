@@ -1,6 +1,7 @@
 """With its three buttons on, OpenHarmony's home screen (SceneBoard) leaves the swipes for back and home on too. This turns them off while the buttons
 are on, and on again when a person chooses gestures in Settings. Four small functions of its program code are changed in place: what they wrote to
 the log makes room.
+The button for back goes on working, which the home screen counts among the swipes.
 Also a start of SceneBoard that takes long: when it learns only after the lock screen is drawn that there is no password, the lock screen opens itself for a
 swipe. The stock one stayed as it was, and a swipe then led to a page for the password that shows nothing.
 gestures.py SCENEBOARD.hap CHANGED"""
@@ -96,8 +97,23 @@ def no_password(d):
     d[here:here + 108] = new + b"\x65" * (108 - len(new))
 
 
+def back_button(d):
+    """SCBGestureBackViewModel.registerPcKeyCallback, to which the button for back comes as a key: it did nothing while the swipe for back is off."""
+    code, spots = Code(d), []
+    for cls, name, _, at in code.methods():
+        if "/back/viewmodel/SCBGestureBackViewModel&" in cls and name == "#~@0>#registerPcKeyCallback":
+            for _ in range(4):
+                _, at = code.number(at)
+            spots.append(at)
+    # if (!enabled): the flag, its negation (true or false), and whether that is false
+    if len(spots) != 1 or d[spots[0] + 65] != 0x60 or bytes(d[spots[0] + 70:spots[0] + 77]) != bytes([0x51, 5, 0x02, 0x4D, 3, 0x03, 0xFB]):
+        raise SystemExit(f"the way of the back button is not as expected: {[bytes(d[at + 65:at + 80]).hex() for at in spots]}")
+    d[spots[0] + 72] = 0x03
+
+
 def change(d):
     no_password(d)
+    back_button(d)
     code = Code(d)
     spots = {}
     for cls, name, here, at in code.methods():
