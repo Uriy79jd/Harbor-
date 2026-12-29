@@ -1,4 +1,3 @@
-import { FrameCallback } from '@kit.ArkUI';
 import { vibrator } from '@kit.SensorServiceKit';
 import { pasteboard } from '@kit.BasicServicesKit';
 import { Sum, Keys } from '../model/Keys';
@@ -72,7 +71,7 @@ struct Index {
     this.lower = this.keys.lower();
     this.upper = this.keys.done !== undefined ? this.keys.upper() : preview === '' ? '' : `= ${preview}`;
     this.error = this.keys.error;
-    this.getUIContext().postFrameCallback(new Down(this.scroller));
+    setTimeout(() => this.scroller.scrollEdge(Edge.Bottom), 30);        // once the new text is laid out
   }
 
   private feel(): void {
@@ -269,19 +268,5 @@ struct Index {
     .width('100%').height('100%')
     .bindSheet($$this.list, this.past(), { height: SheetSize.MEDIUM, detents: [SheetSize.MEDIUM, SheetSize.LARGE], dragBar: true, showClose: false,
       blurStyle: BlurStyle.COMPONENT_THICK, backgroundColor: Color.Transparent })
-  }
-}
-
-/* Once the new text is laid out, its end is in sight. */
-class Down extends FrameCallback {
-  private scroller: Scroller;
-
-  constructor(scroller: Scroller) {
-    super();
-    this.scroller = scroller;
-  }
-
-  onFrame(): void {
-    this.scroller.scrollEdge(Edge.Bottom);
   }
 }

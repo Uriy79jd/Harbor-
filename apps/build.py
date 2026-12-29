@@ -115,7 +115,7 @@ def name_modules(folder):
             name, _, own = (w.strip() for w in word.partition(" as "))
             where = re.sub(r"\.d\.e?ts$", "", has[name]["source"])
             bound = has[name]["bindings"]
-            lines.append(f"import {own or name} from '{where}';" if bound == "default" else f"import {{ {bound} as {own or name} }} from '{where}';")
+            lines.append(f"import {own or name} from '{where}';" if bound == "default" else f"import {{ {bound if bound == (own or name) else f'{bound} as {own or name}'} }} from '{where}';")
         return " ".join(lines) + "\n" * m[0].count("\n")
     for at, _, files in os.walk(folder):
         for file in files:
