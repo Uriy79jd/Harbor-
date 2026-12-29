@@ -55,6 +55,18 @@ function hex(c: number | string | undefined): string {
   return c ? c : '#FF0A84FF';
 }
 
+// Dates that were taken out of an event that repeats, as the system gives them back: an object with numbers as names rather than an array, and each
+// off by the time zone, because it keeps them in UTC and reads them as local time. Put right they begin at the event's own time of day.
+function goneDates(from: number[], start: number): number[] {
+  const at = new Date(start), gone: number[] = [];
+  for (const v of Object.values(from)) {
+    const d = new Date(Number(v));
+    const right = d.getHours() === at.getHours() && d.getMinutes() === at.getMinutes();
+    gone.push(right ? Number(v) : Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds()));
+  }
+  return gone;
+}
+
 class Store {
   groups: Group[] = [];
   trouble: string = '';                               // why there are no events, for the screen
@@ -171,6 +183,9 @@ class Store {
       return i;
     }
     const e = found[0];
+    if (e.recurrenceRule?.excludedDates) {
+      e.recurrenceRule.excludedDates = goneDates(e.recurrenceRule.excludedDates, e.startTime);
+    }
     i.whole = e;
     i.notes = e.description ?? '';
     i.reminder = e.reminderTime && e.reminderTime.length > 0 ? e.reminderTime[0] : -1;
