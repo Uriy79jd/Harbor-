@@ -2,7 +2,8 @@
 """Harbor's own OpenHarmony apps: build.py OUT [APP...]    makes OUT/APP.hap, compiled, packed and signed; without APP all of apps/list
 
 An app is a folder here:
-    app.json        what a module.json has, "app" and "module" together; what all apps share is added below. Two parts are ours:
+    app.json        what a module.json has, "app" and "module" together; what all apps share is added below. Three parts are ours:
+                    "ids": "0x02000000", where its resource numbers begin, for an app that is one of two modules of the same bundle;
                     "sign": { "apl": "normal", "feature": "hos_normal_app", "acls": [] } for apps that need more rights, and
                     "granted": [...], the permissions that need no question at first use, as the stock system has it for its own camera; nothing else
     ets/            its ArkTS. The folder common/ here is laid in as ets/common/, so a page imports '../common/Glass'
@@ -150,6 +151,7 @@ def build(name, out):
     about = json.load(open(f"{work}/src/app.json"))
     signing = about.pop("sign", {})
     about.pop("granted", None)
+    first = about.pop("ids", "0x01000000")       # two modules of one bundle share a process: with the same numbers one gets the other's colours
     about["app"] = {**APP, **about["app"]}
     about["module"] = {**MODULE, "packageName": about["module"]["name"], **about["module"]}
     bundle, module = about["app"]["bundleName"], about["module"]["name"]
@@ -158,7 +160,7 @@ def build(name, out):
     # resources: gives every $string:x in module.json its number, and the numbers to the compiler
     os.makedirs(f"{work}/res")
     run(f"{SDK}/toolchains/restool", "-i", f"{work}/src", "-j", f"{work}/module.json", "-p", bundle, "-m", module, "-o", f"{work}/res",
-        "-r", f"{work}/ResourceTable.txt", "-f")
+        "-r", f"{work}/ResourceTable.txt", "-f", "-e", first)
     # ArkTS
     loader = f"{SDK}/ets/build-tools/ets-loader"
     config = {"projectRootPath": f"{work}/src", "modulePathMap": {module: f"{work}/src"}, "moduleName": module}
