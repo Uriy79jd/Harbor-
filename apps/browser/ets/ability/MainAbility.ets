@@ -1,4 +1,4 @@
-import { AbilityConstant, UIAbility, Want } from '@kit.AbilityKit';
+import { AbilityConstant, Configuration, ConfigurationConstant, UIAbility, Want } from '@kit.AbilityKit';
 import { webview } from '@kit.ArkWeb';
 import { window } from '@kit.ArkUI';
 import { fileIo } from '@kit.CoreFileKit';
@@ -14,6 +14,7 @@ function addressIn(want: Want): string {
 
 export default class MainAbility extends UIAbility {
   onCreate(want: Want, param: AbilityConstant.LaunchParam): void {
+    screen.night = this.context.config.colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK;
     store.open(this.context.filesDir);
     downloads.open(this.context.filesDir);
     browser.begin(addressIn(want));
@@ -38,6 +39,10 @@ export default class MainAbility extends UIAbility {
     } catch (e) {
       say('no ad blocking: ' + JSON.stringify(e));
     }
+  }
+
+  onConfigurationUpdate(now: Configuration): void {
+    screen.night = now.colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK;
   }
 
   onNewWant(want: Want, param: AbilityConstant.LaunchParam): void {

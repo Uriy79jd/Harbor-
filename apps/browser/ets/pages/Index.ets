@@ -1,6 +1,6 @@
 import { common } from '@kit.AbilityKit';
 import { KeyboardAvoidMode } from '@kit.ArkUI';
-import { Glass, GlassStyle } from '../ui/Look';
+import { Glass, GlassStyle, veil } from '../ui/Look';
 import { asker } from '../model/Ask';
 import { browser, Tab } from '../model/Browser';
 import { downloads } from '../model/Downloads';
@@ -45,13 +45,13 @@ struct Index {
   }
 
   @Computed
-  get system(): boolean {
-    return (this.getUIContext().getHostContext() as common.UIAbilityContext).config.colorMode === 0;
+  get night(): boolean {
+    return screen.night;
   }
 
-  @Monitor('dark', 'system')
+  @Monitor('dark', 'night')
   icons(): void {
-    screen.icons(this.dark || (browser.current.start && this.system));
+    screen.icons(this.dark || (browser.current.start && screen.night));
   }
 
   @Computed
@@ -147,10 +147,10 @@ struct Index {
             }
           })
         Text(`${browser.current.foundAt}/${browser.current.found}`).fontSize(13).fontColor($r('app.color.text_quiet')).margin({ right: 14 })
-      }.layoutWeight(1).height(48).borderRadius(24).attributeModifier(new Glass({ style: GlassStyle.THICK, lively: false }))
-      RoundButton({ symbol: $r('sys.symbol.chevron_up'), name: 'Previous', press: () => browser.quietly(() => browser.current.controller.searchNext(false)) })
-      RoundButton({ symbol: $r('sys.symbol.chevron_down'), name: 'Next', press: () => browser.quietly(() => browser.current.controller.searchNext(true)) })
-      RoundButton({ symbol: $r('sys.symbol.xmark'), name: 'Close', press: () => this.endFind() })
+      }.layoutWeight(1).height(48).borderRadius(24).attributeModifier(new Glass({ style: GlassStyle.THICK, tint: veil(screen.night, true), lively: false }))
+      RoundButton({ symbol: $r('sys.symbol.chevron_up'), name: 'Previous', over: true, press: () => browser.quietly(() => browser.current.controller.searchNext(false)) })
+      RoundButton({ symbol: $r('sys.symbol.chevron_down'), name: 'Next', over: true, press: () => browser.quietly(() => browser.current.controller.searchNext(true)) })
+      RoundButton({ symbol: $r('sys.symbol.xmark'), name: 'Close', over: true, press: () => this.endFind() })
     }.width('100%').constraintSize({ maxWidth: 640 }).padding({ left: 12, right: 12 }).margin({ bottom: Math.max(screen.bottom, screen.keyboard) + 8 })
   }
 
@@ -282,7 +282,7 @@ struct Index {
       if (asker.note !== '') {
         Text(asker.note).fontSize(14).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).fontColor($r('app.color.text')).padding({ left: 18, right: 18 }).height(40)
           .constraintSize({ maxWidth: '86%' })
-          .borderRadius(20).attributeModifier(new Glass({ style: GlassStyle.THICK, lively: false })).margin({ bottom: screen.bottom + 72 })
+          .borderRadius(20).attributeModifier(new Glass({ style: GlassStyle.THICK, tint: veil(screen.night, true), lively: false })).margin({ bottom: screen.bottom + 72 })
           .transition(TransitionEffect.OPACITY.combine(TransitionEffect.translate({ y: 16 })).animation({ duration: 220 }))
           .hitTestBehavior(HitTestMode.None)
       }

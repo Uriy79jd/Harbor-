@@ -15,6 +15,11 @@ export interface GlassOptions {
   lively?: boolean;
 }
 
+/** A veil in the glass, so that words on it can be read whatever page lies behind. The words are light on dark. */
+export function veil(dark: boolean, strong: boolean = false): string {
+  return dark ? (strong ? '#A61A1C24' : '#73181A22') : (strong ? '#A6F6F7FA' : '#73FAFBFD');
+}
+
 const KINDS: GlassKind[] = [GlassKind.THIN, GlassKind.REGULAR, GlassKind.THICK];
 
 export class Glass implements AttributeModifier<CommonAttribute> {

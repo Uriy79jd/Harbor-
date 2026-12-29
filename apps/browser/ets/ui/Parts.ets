@@ -1,5 +1,6 @@
 // Small parts that the browser's surfaces are made of.
-import { Glass, GlassStyle } from './Look';
+import { screen } from '../model/Screen';
+import { Glass, GlassStyle, veil } from './Look';
 import { siteOf } from '../model/Address';
 import { asker, Question } from '../model/Ask';
 
@@ -13,6 +14,7 @@ export struct RoundButton {
   @Param usable: boolean = true;
   @Param badge: string = '';
   @Param light: boolean = false;    // on dark ground
+  @Param over: boolean = false;     // over a page, not a calm ground
   @Event press: () => void = () => {
   };
 
@@ -37,7 +39,7 @@ export struct RoundButton {
     .height(this.side)
     .borderRadius(this.side / 2)
     .opacity(this.usable ? 1 : 0.4)
-    .attributeModifier(new Glass({ style: GlassStyle.THIN }))
+    .attributeModifier(new Glass({ style: GlassStyle.THIN, tint: this.over ? veil(this.light || screen.night) : '' }))
     .accessibilityText(this.name)
     .accessibilityRole(AccessibilityRoleType.BUTTON)
     .onClick(() => {
@@ -157,7 +159,7 @@ export struct QuestionCard {
       .width('84%')
       .constraintSize({ maxWidth: 380 })
       .borderRadius(28)
-      .attributeModifier(new Glass({ style: GlassStyle.THICK, lively: false }))
+      .attributeModifier(new Glass({ style: GlassStyle.THICK, tint: veil(screen.night, true), lively: false }))
     }
     .width('100%')
     .height('100%')

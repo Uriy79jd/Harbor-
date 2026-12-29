@@ -1,5 +1,5 @@
 // Typing an address or a search: the field stands above the keyboard, what fits stands above the field.
-import { Glass, GlassStyle } from './Look';
+import { Glass, GlassStyle, veil } from './Look';
 import { ENGINES, searchIn, shortAddress } from '../model/Address';
 import { browser } from '../model/Browser';
 import { screen } from '../model/Screen';
@@ -79,7 +79,7 @@ export struct Editor {
       }
       .padding({ left: 16, right: 16, top: 6, bottom: 6 })
       .borderRadius(28)
-      .attributeModifier(new Glass({ style: GlassStyle.THICK, lively: false }))
+      .attributeModifier(new Glass({ style: GlassStyle.THICK, tint: veil(screen.night, true), lively: false }))
 
       Row({ space: 8 }) {
         TextInput({ text: this.text, placeholder: 'Search or enter a website' })

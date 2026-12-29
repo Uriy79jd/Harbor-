@@ -9,6 +9,7 @@ const BUTTONS = 48;                 // what Harbor's three buttons take; the sys
 export class Screen {
   @Trace top: number = 44;
   @Trace bottom: number = BUTTONS;        // the buttons, and nothing of the keyboard
+  @Trace night: boolean = false;    // the system's dark look
   @Trace keyboard: number = 0;      // from the lower edge of the screen, 0 while there is none
   private shown: window.Window | undefined = undefined;
   private system: number = 0;

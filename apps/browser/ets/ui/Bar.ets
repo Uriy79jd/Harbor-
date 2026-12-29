@@ -1,5 +1,5 @@
 // The glass bar at the lower edge: back, the address, tabs, more. While a page is read downwards it shrinks to the site's name.
-import { Glass, GlassStyle } from './Look';
+import { Glass, GlassStyle, veil } from './Look';
 import { searchIn, siteOf } from '../model/Address';
 import { browser, Tab } from '../model/Browser';
 import { screen } from '../model/Screen';
@@ -26,6 +26,11 @@ export struct Bar {
   @Computed
   get light(): boolean {
     return this.tab.start ? this.tab.private : (this.tab.private || this.tab.colorIsDark);
+  }
+
+  @Computed
+  get veil(): string {
+    return this.tab.start ? '' : veil(this.light || screen.night);
   }
 
   @Computed
@@ -72,7 +77,7 @@ export struct Bar {
     .borderRadius(BAR / 2)
     .clip(false)
     .translate({ x: this.pull })
-    .attributeModifier(new Glass({ style: GlassStyle.THIN }))
+    .attributeModifier(new Glass({ style: GlassStyle.THIN, tint: this.veil }))
     .accessibilityText('Address: ' + this.label)
     .onClick(() => this.edit())
     .gesture(PanGesture({ direction: PanDirection.All, distance: 12 })
@@ -108,23 +113,23 @@ export struct Bar {
         .height(SMALL)
         .padding({ left: 14, right: 14 })
         .borderRadius(SMALL / 2)
-        .attributeModifier(new Glass({ style: GlassStyle.THIN }))
+        .attributeModifier(new Glass({ style: GlassStyle.THIN, tint: this.veil }))
         .onClick(() => this.grow())
         .transition(TransitionEffect.OPACITY.combine(TransitionEffect.scale({ x: 1.5, y: 1.5 })).animation({ duration: 220, curve: Curve.EaseOut }))
       } else {
         Row({ space: 8 }) {
           RoundButton({
-            symbol: $r('sys.symbol.chevron_left'), name: 'Back', side: BAR, light: this.light, usable: !this.tab.start,
+            symbol: $r('sys.symbol.chevron_left'), name: 'Back', side: BAR, light: this.light, over: !this.tab.start, usable: !this.tab.start,
             press: () => {
               browser.back();
             }
           })
           if (this.tab.canForward || (this.tab.start && this.tab.address !== '')) {
-            RoundButton({ symbol: $r('sys.symbol.chevron_right'), name: 'Forward', side: BAR, light: this.light, press: () => browser.forward() })
+            RoundButton({ symbol: $r('sys.symbol.chevron_right'), name: 'Forward', side: BAR, light: this.light, over: !this.tab.start, press: () => browser.forward() })
           }
           this.address()
-          RoundButton({ symbol: $r('sys.symbol.plus_square_on_square'), badge: `${browser.tabs.length}`, name: 'Tabs', side: BAR, light: this.light, press: () => this.overview() })
-          RoundButton({ symbol: $r('sys.symbol.line_3_horizontal'), name: 'More', side: BAR, light: this.light, press: () => this.more() })
+          RoundButton({ symbol: $r('sys.symbol.plus_square_on_square'), badge: `${browser.tabs.length}`, name: 'Tabs', side: BAR, light: this.light, over: !this.tab.start, press: () => this.overview() })
+          RoundButton({ symbol: $r('sys.symbol.line_3_horizontal'), name: 'More', side: BAR, light: this.light, over: !this.tab.start, press: () => this.more() })
         }
         .width('100%')
         .constraintSize({ maxWidth: 640 })
