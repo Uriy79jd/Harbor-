@@ -1,6 +1,6 @@
 import { ABOUT, DEVELOPING, Item, find, GROUPS } from '../model/Map'
 import { DEVELOPER, deviceName, openStock, radioOn, net } from '../model/Sys'
-import { Backdrop, Rule, Pane, Row_ } from '../parts/Parts'
+import { Backdrop, Rule, Pane, Row_, Veil } from '../parts/Parts'
 import { AboutPage, AccessibilityPage, BatteryPage, BluetoothPage, DisplayPage, HomePage, InternetPage, SoundPage, StoragePage } from './Device'
 import { LanguagePage, RegionPage, TimePage, ZonePage } from './Time'
 import { AppPage, AppsPage } from './Apps'
@@ -16,6 +16,8 @@ struct Index {
   @State radio: string = ''
   @StorageProp('roomTop') top: number = 40
   @StorageProp('roomBottom') bottom: number = 48
+  @State under: boolean = false
+  private scroller: Scroller = new Scroller()
   @StorageLink('wanted') @Watch('goWanted') wanted: string = ''
   @StorageProp('shown') @Watch('load') shown: number = 0
 
@@ -102,7 +104,7 @@ struct Index {
     Navigation(this.stack) {
       Stack({ alignContent: Alignment.TopStart }) {
         Backdrop()
-        Scroll() {
+        Scroll(this.scroller) {
           Column() {
             Text('Settings').fontSize(34).fontWeight(FontWeight.Bold).fontColor($r('app.color.ink')).width('100%').padding({ left: 8, bottom: 14 })
             Search({ value: $$this.text, placeholder: 'Search' }).height(48).borderRadius(24).backgroundColor($r('app.color.field')).margin({ bottom: 20 })
@@ -115,7 +117,7 @@ struct Index {
               }
             } else {
               Pane() {
-                Row_({ icon: $r('sys.symbol.phone'), tint: '#3A6BFF', title: this.name, note: 'OpenHarmony 7 on Harbor', tap: () => this.go('about') })
+                Row_({ icon: $r('sys.symbol.info_rectangle_portrait_fill'), tint: '#3A6BFF', title: this.name, note: 'OpenHarmony 7 on Harbor', tap: () => this.go('about') })
               }
               ForEach(GROUPS, (g: Item[]) => {
                 Pane() { this.rows(g.filter(i => DEVELOPER || i.page !== DEVELOPING)) }
@@ -124,6 +126,8 @@ struct Index {
           }.width('100%').padding({ left: 16, right: 16, top: this.top + 24, bottom: 12 })
         }
         .width('100%').height('100%').align(Alignment.Top).scrollBar(BarState.Off).edgeEffect(EdgeEffect.Spring).margin({ bottom: this.bottom })
+        .onDidScroll(() => { this.under = this.scroller.currentOffset().yOffset > 30 })
+        Veil({ title: 'Settings', tall: this.top + 56, shown: this.under })
       }.width('100%').height('100%')
     }
     .mode(NavigationMode.Stack).hideTitleBar(true).hideToolBar(true).navDestination(this.destination).width('100%').height('100%')

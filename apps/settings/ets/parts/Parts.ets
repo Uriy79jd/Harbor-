@@ -10,14 +10,32 @@ export struct Backdrop {
   build() {
     Stack() {
       Column().width('130%').aspectRatio(1).position({ x: '-55%', y: '-18%' })
-        .radialGradient({ center: ['50%', '50%'], radius: '50%', colors: [[$r('app.color.blob_a'), 0], [Color.Transparent, 1]] })
+        .radialGradient({ center: ['50%', '50%'], radius: '50%', colors: [[$r('app.color.blob_a'), 0], [$r('app.color.blob_a0'), 1]] })
       Column().width('120%').aspectRatio(1).position({ x: '35%', y: '22%' })
-        .radialGradient({ center: ['50%', '50%'], radius: '50%', colors: [[$r('app.color.blob_b'), 0], [Color.Transparent, 1]] })
+        .radialGradient({ center: ['50%', '50%'], radius: '50%', colors: [[$r('app.color.blob_b'), 0], [$r('app.color.blob_b0'), 1]] })
       Column().width('130%').aspectRatio(1).position({ x: '-45%', y: '58%' })
-        .radialGradient({ center: ['50%', '50%'], radius: '50%', colors: [[$r('app.color.blob_c'), 0], [Color.Transparent, 1]] })
+        .radialGradient({ center: ['50%', '50%'], radius: '50%', colors: [[$r('app.color.blob_c'), 0], [$r('app.color.blob_c0'), 1]] })
     }
     .width('100%').height('100%').clip(true)
     .linearGradient({ angle: 180, colors: [[$r('app.color.back_top'), 0], [$r('app.color.back_low'), 1]] })
+    .hitTestBehavior(HitTestMode.None)
+  }
+}
+
+/* Over the top of a page once it is scrolled, so that nothing runs into the clock: the background's colour, and the page's name small. */
+@Component
+export struct Veil {
+  title: string = ''
+  @Prop tall: number = 0
+  @Prop shown: boolean = false
+
+  build() {
+    Row() {
+      Text(this.title).fontSize(17).fontWeight(FontWeight.Medium).fontColor($r('app.color.ink')).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+    }
+    .width('100%').height(this.tall).alignItems(VerticalAlign.Bottom).justifyContent(FlexAlign.Center).padding({ left: 72, right: 72, bottom: 22 })
+    .linearGradient({ angle: 180, colors: [[$r('app.color.back_top'), 0], [$r('app.color.back_top'), 0.68], [$r('app.color.back_top0'), 1]] })
+    .opacity(this.shown ? 1 : 0).animation({ duration: 180 })
     .hitTestBehavior(HitTestMode.None)
   }
 }
@@ -100,7 +118,7 @@ export struct Row_ {
         }
       }.alignItems(HorizontalAlign.Start).layoutWeight(1)
       if (this.value) {
-        Text(this.value).fontSize(15).fontColor($r('app.color.soft')).margin({ left: 12 }).constraintSize({ maxWidth: '50%' }).textAlign(TextAlign.End)
+        Text(this.value).fontSize(15).fontColor($r('app.color.soft')).margin({ left: 12 }).constraintSize({ maxWidth: '45%' }).textAlign(TextAlign.End)
           .copyOption(this.tap ? CopyOptions.None : CopyOptions.LocalDevice)
       }
       if (this.picked) {
@@ -208,12 +226,14 @@ export struct Page {
   @Consume('stack') stack: NavPathStack
   @StorageProp('roomTop') top: number = 40
   @StorageProp('roomBottom') bottom: number = 48
+  @State under: boolean = false
+  private scroller: Scroller = new Scroller()
 
   build() {
     NavDestination() {
       Stack({ alignContent: Alignment.TopStart }) {
         Backdrop()
-        Scroll() {
+        Scroll(this.scroller) {
           Column() {
             Text(this.title).fontSize(30).fontWeight(FontWeight.Bold).fontColor($r('app.color.ink')).width('100%').padding({ left: 8, bottom: 18 })
             this.content()
@@ -221,6 +241,8 @@ export struct Page {
         }
         .width('100%').height('100%').align(Alignment.Top).scrollBar(BarState.Off).edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true })
         .margin({ bottom: this.bottom })
+        .onDidScroll(() => { this.under = this.scroller.currentOffset().yOffset > 30 })
+        Veil({ title: this.title, tall: this.top + 76, shown: this.under })
         Round({ name: 'Back', tap: () => { this.stack.pop() } }).margin({ left: 16, top: this.top + 8 })
       }.width('100%').height('100%')
     }.hideTitleBar(true)

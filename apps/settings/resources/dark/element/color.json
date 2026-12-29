@@ -47,6 +47,22 @@
   {
    "name": "field",
    "value": "#29FFFFFF"
+  },
+  {
+   "name": "blob_a0",
+   "value": "#002F6BFF"
+  },
+  {
+   "name": "blob_b0",
+   "value": "#00FF7A3D"
+  },
+  {
+   "name": "blob_c0",
+   "value": "#001FC79A"
+  },
+  {
+   "name": "back_top0",
+   "value": "#0010182B"
   }
  ]
 }
