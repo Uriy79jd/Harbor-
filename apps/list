@@ -6,3 +6,4 @@ calendar com.ohos.calendar
 calculator com.example.distributedcalc
 notes app.harbor.notes com.ohos.note
 camera app.harbor.camera com.ohos.camera/Camera.hap      # what other apps open to take a photo, cameraPicker.hap, stays
+settings com.ohos.settings      # beside the stock app, see apps/settings/stock.py
