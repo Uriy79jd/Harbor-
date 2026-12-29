@@ -23,11 +23,11 @@ export function motion(): void {
   (RecentsStyleConstants as Object)['FOREGROUND_BLUR_RADIUS'] = 0;
   const panel = SCBScenePanel.prototype as Object, old = panel['deleteContainerInAnimation'] as Function;
   panel['deleteContainerInAnimation'] = function (this: Object, card: Object): void {
+    old.call(this, card);
     const name = card['getName']() as string;
     card['needRenderRotate']['setAngle'](0);
     card['needRenderScale']['setScaleXWithDfx'](0.8, 'harbor', 'close', name);
     card['needRenderScale']['setScaleYWithDfx'](0.8, 'harbor', 'close', name);
     card['needRenderAlpha']['setNeedRenderAlphaWithDfx'](0, 'harbor', 'close', name);
-    old.call(this, card);
   };
 }

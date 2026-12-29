@@ -10,6 +10,10 @@ is meant for a system without that engine.
 
 Widgets: the service for them makes its list of the apps that have widgets once, as soon as it can ask for the apps. At Harbor's very first start only a few of them
 are installed by then, and the widgets of the others stayed unknown until the next start. It looks again now when all are installed and when a user starts.
+
+Updates: OpenHarmony refuses a new version of an app if another key signed it, also for apps of the system itself. The image's apps are signed by many keys and
+those that Harbor changed by one, so an update of Harbor kept their old descriptions beside the new files. Apps that come with the system's own update are now
+taken; for every other app the check stays.
 libraries.py LIBRARY OUT"""
 import os
 import struct
@@ -41,6 +45,13 @@ CHANGES = {"libusb_camera_device_manager.z.so": {
 }, "libfms.z.so": {
     # FormInfoMgr::ReloadFormInfos: cbz x0 (not loaded for this user yet) becomes b, to the same place. What is in the list already stays.
     0x146934: ((0xb40001e0,), (0x1400000f,)),
+}, "libbms.z.so": {
+    # BaseBundleInstaller::ProcessBundleUpdateStatus: the answer of CheckAppIdentifier, or otaInstall_. The room is that of a debug line.
+    0x37e104: ((0x36000839, 0x52822422, 0x12000368, 0x90ffe6c3),
+               (0x39402288,                                 # ldrb w8, [x20, #8]: otaInstall_
+                0x2a190108,                                 # orr w8, w8, w25
+                0x360007e8,                                 # tbz w8, #0, to the refusal
+                0x1400000e)),                               # b, behind the debug line
 }}
 
 

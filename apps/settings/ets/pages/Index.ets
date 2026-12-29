@@ -111,7 +111,9 @@ struct Index {
               .textFont({ size: 17 }).placeholderFont({ size: 17 }).onChange((v: string) => { this.results = v.trim() ? find(v).filter(i => DEVELOPER || i.page !== DEVELOPING) : [] })
             if (this.text.trim()) {
               if (this.results.length) {
-                Pane() { this.rows(this.results) }
+                ForEach([this.results], (list: Item[]) => {        // a new pane for other results: rows() is given its list by value
+                  Pane() { this.rows(list) }
+                }, (list: Item[]) => list.map((i): string => i.page).join())
               } else {
                 Text(`Nothing found for “${this.text.trim()}”`).fontSize(16).fontColor($r('app.color.soft')).padding(24)
               }
