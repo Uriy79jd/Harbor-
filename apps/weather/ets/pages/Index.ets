@@ -1,4 +1,5 @@
 /* Weather: the sky of the place moves behind everything (native/), and what is known about it scrolls over it. Swipe sideways for the next place. */
+import { LengthMetrics } from '@ohos.arkui.node';
 import { GlassButton } from '../common/Glass';
 import { degrees, Forecast, Place, sayAir, sayCode } from '../model/Forecast';
 import { Scene, SCENES, SkyScreen, skyOf } from '../model/Sky';
@@ -6,14 +7,14 @@ import { keyOf, store } from '../model/Store';
 import { DaysCard, HoursCard, Tiles } from '../view/Cards';
 import { Places } from '../view/Places';
 
-/** From the top of the room to the first card; and how far the cards stay from the sides. */
-const HEAD: number = 330;
+/** The row of buttons above, below which everything scrolls; from there to the first card; and how far the cards stay from the sides. */
+const BUTTONS: number = 54;
+const HEAD: number = 276;
 const SIDE: number = 14;
 const SOFT: ShadowOptions = { radius: 10, color: '#40103060', offsetY: 2 };
 
 @Component
 struct PlacePage {
-  @StorageProp('roomTop') top: number = 0;
   @StorageProp('roomBottom') bottom: number = 0;
   @Prop place: Place;
   @Prop f: Forecast | undefined;
@@ -49,7 +50,7 @@ struct PlacePage {
           .onClick(() => this.onRetry())
       }
     }
-    .width('100%').height(HEAD).padding({ top: 58 })
+    .width('100%').height(HEAD).padding({ top: 4 })
     .opacity(Math.max(0, 1 - this.offsetY / 230)).translate({ y: this.offsetY * 0.45 }).scale({ x: 1 - Math.max(0, Math.min(0.12, this.offsetY / 1800)), y: 1 - Math.max(0, Math.min(0.12, this.offsetY / 1800)) })
   }
 
@@ -64,9 +65,9 @@ struct PlacePage {
           Text('Weather data by Open-Meteo.com').fontSize(12).fontColor('#B3FFFFFF').margin({ top: 6 })
         }
       }
-      .width('100%').padding({ left: SIDE, right: SIDE, top: this.top, bottom: this.bottom + 20 })
+      .width('100%').padding({ left: SIDE, right: SIDE, bottom: this.bottom + 20 })
     }
-    .width('100%').height('100%').scrollBar(BarState.Off).edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true }).align(Alignment.Top)
+    .width('100%').height('100%').scrollBar(BarState.Off).fadingEdge(true, { fadingEdgeLength: LengthMetrics.vp(26) }).edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true }).align(Alignment.Top)
     .onDidScroll(() => {
       this.offsetY = this.scroller.currentOffset()?.yOffset ?? 0;
       this.onScrolled(this.offsetY);
@@ -172,8 +173,8 @@ struct Index {
   /** Tells the sky where the first card's edge is, for the rain that splashes and the snow that settles on it. */
   private follow(): void {
     const y: number = this.offsets.get(this.at) ?? 0;
-    const edge: number = (this.top + HEAD + 12 - y) / this.tall;
-    const card: boolean = !this.scenes && !this.list && this.forecasts[this.at] !== undefined && edge > 0.02;
+    const edge: number = (this.top + BUTTONS + HEAD + 12 - y) / this.tall;
+    const card: boolean = !this.scenes && !this.list && this.forecasts[this.at] !== undefined && edge > (this.top + BUTTONS) / this.tall;
     this.sky?.ledge(card ? edge : -1, SIDE / this.wide, 1 - SIDE / this.wide, this.scenes ? 0 : Math.max(0, Math.min(1, y / 260)));
   }
 
@@ -250,7 +251,7 @@ struct Index {
               } })
           }, (p: Place) => keyOf(p))
         }
-        .index($$this.at).loop(false).indicator(false).cachedCount(1).width('100%').height('100%').effectMode(EdgeEffect.Spring)
+        .index($$this.at).loop(false).indicator(false).cachedCount(1).width('100%').height('100%').padding({ top: this.top + BUTTONS }).effectMode(EdgeEffect.Spring)
         .onAnimationStart((_: number, next: number) => {
           if (next !== this.at) {
             this.at = next;

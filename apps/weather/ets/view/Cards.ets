@@ -71,7 +71,7 @@ export struct HoursCard {
               }
               Text(h.below).fontSize(h.below.length > 5 ? 12 : 15).fontWeight(FontWeight.Medium).fontColor(Color.White).height(24).margin({ top: 6 })
             }.width(COLUMN).accessibilityGroup(true)
-          }, (h: HourShown) => `${h.time} ${h.icon} ${h.below} ${h.chance}`)
+          }, (h: HourShown, i: number) => `${i} ${h.time} ${h.icon} ${h.below} ${h.chance}`)
         }
       }.scrollable(ScrollDirection.Horizontal).scrollBar(BarState.Off).edgeEffect(EdgeEffect.Spring).width('100%').padding({ left: 4, right: 4 })
     }.alignItems(HorizontalAlign.Start).width('100%').padding({ top: 15, bottom: 12 })
@@ -190,8 +190,8 @@ struct Tile {
     Column() {
       Title({ symbol: this.symbol, words: this.words })
       Row({ space: 4 }) {
-        Text(this.value).fontSize(28).fontWeight(FontWeight.Medium).fontColor(Color.White)
-        Text(this.unit).fontSize(14).fontColor(DIM)
+        Text(this.value).fontSize(28).fontWeight(FontWeight.Medium).fontColor(Color.White).maxLines(1)
+        Text(this.unit).fontSize(14).fontColor(DIM).maxLines(1).layoutWeight(1).padding({ bottom: 4 })
       }.alignItems(VerticalAlign.Bottom).margin({ top: 8 })
       if (this.picture) {
         Column() { this.picture() }.width('100%').layoutWeight(1).justifyContent(FlexAlign.Center)
