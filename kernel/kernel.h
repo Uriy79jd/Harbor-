@@ -309,6 +309,8 @@ bool k_sound_there(void);                                                /* soun
 int64_t k_sound_open(int which, k_file **out);
 bool k_vibrator_there(void);                                             /* vibrator.c */
 int64_t k_vibrator_open(k_file **out);
+bool k_movie_there(void);                                                /* movie.c */
+int64_t k_movie_open(k_file **out);
 void k_input_size(int width, int height);
 int64_t k_drm_open(int minor, k_file **out);                                        /* display.c */
 void k_drawn(uint64_t from, uint64_t to);            /* how long the GPU took for a picture */

@@ -73,6 +73,34 @@ static void sound_switch(int record, int rate, int c) {
 }
 static void vibrate(int ms, int strength, int sharpness) { dprintf(2, "==== vibrate %d ms, strength %d, sharpness %d\n", ms, strength, sharpness); }
 
+/* An encoder for videos of plain grey, each picture whole: every 16 by 16 dots are the one byte 0x27, "as the mean of what is beside it". */
+typedef struct { int width, height, count; } grey;
+static uint8_t *bits_to; static int bits_at;
+static void bits(uint32_t v, int n) { while (n--) { if (!(bits_at % 8)) bits_to[bits_at / 8] = 0; bits_to[bits_at / 8] |= (v >> n & 1) << (7 - bits_at % 8), bits_at++; } }
+static void number(uint32_t v) { int n = 31 - __builtin_clz(v + 1); bits(0, n), bits(v + 1, n + 1); }
+static void part(harbor_movie_picture *p, int type) { memcpy(p->to + p->bytes, "\0\0\0\1", 4), bits_to = p->to + p->bytes + 4, bits_at = 0, bits(type, 8); }
+static void part_end(harbor_movie_picture *p) { bits(1, 1); while (bits_at % 8) bits(0, 1); p->bytes += 4 + bits_at / 8; }
+static void *grey_begin(const harbor_movie *how) {
+    dprintf(2, "==== a video of %dx%d, %d a second, %d bits a second, whole every %d\n", how->width, how->height, how->fps, how->bitrate, how->key_every);
+    grey *g = calloc(1, sizeof *g); g->width = how->width, g->height = how->height; return g;
+}
+static bool grey_picture(void *movie, harbor_movie_picture *p) {
+    grey *g = movie; int w = (g->width + 15) / 16, h = (g->height + 15) / 16;
+    if (p->room < (uint32_t)(w * h + 64)) return false;
+    if (!p->plane[0]) {
+        part(p, 0x67), bits(66, 8), bits(0xC0, 8), bits(40, 8), number(0), number(0), number(2), number(1), bits(0, 1), number(w - 1), number(h - 1), bits(3, 2);
+        bits(1, 1), number(0), number((16 * w - g->width) / 2), number(0), number((16 * h - g->height) / 2), bits(0, 1), part_end(p);
+        part(p, 0x68), number(0), number(0), bits(0, 2), number(0), number(0), number(0), bits(0, 3), number(0), number(0), number(0), bits(0, 3), part_end(p);
+        return true;
+    }
+    part(p, 0x65), number(0), number(7), number(0), bits(0, 4), number(g->count++ % 2), bits(0, 2), number(0);
+    for (int i = 0; i < w * h; i++) bits(0x27, 8);
+    part_end(p), p->key = true;
+    if (g->count % 30 == 1) dprintf(2, "==== picture %d of the video, middle %d %d %d\n", g->count, p->plane[0][p->stride[0] * (g->height / 2) + g->width / 2], p->plane[1][p->stride[1] * (g->height / 4) + g->width / 4], p->plane[2][p->stride[2] * (g->height / 4) + g->width / 4]);
+    return true;
+}
+static void grey_end(void *movie) { dprintf(2, "==== the video had %d pictures\n", ((grey *)movie)->count); free(movie); }
+
 /* A Bluetooth device that measures a heart; it answers at once. */
 static const uint8_t heart[6] = { 0x11, 0x22, 0x33, 0x44, 0x55, 0xC6 };
 static volatile bool looks, tells;
@@ -123,6 +151,8 @@ int main(int argc, char **argv) {
     if (argc <= i) { fprintf(stderr, "run SYSTEM ROOT [-t seconds] PROGRAM [ARGUMENTS] | boot\n"); return 2; }
     if (!harbor_init(argv[1], argv[2], out, NULL, why, sizeof why)) { fprintf(stderr, "%s\n", why); return 1; }
     if (getenv("HARBOR_SOUND")) harbor_sound(sound_switch), harbor_vibrator(vibrate);
+    static const harbor_movie_maker maker = { grey_begin, grey_picture, grey_end };
+    if (getenv("HARBOR_CAMERA")) harbor_movies(&maker);
     int code;
     static char text[1 << 20];
     if (!strcmp(argv[i], "boot")) {

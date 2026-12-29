@@ -9,4 +9,5 @@ library() {     # SOURCE FILE
 }
 library coldstart.c "$to/appspawn/common/libharbor_coldstart.z.so"
 library safemode.c "$to/platformsdk/libdsmm_innersdk.z.so"
+library encoder.c "$to/libavcenc_ohos.z.so"
 library chip.c "$vendor/libbt_vendor.z.so"

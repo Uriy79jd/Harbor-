@@ -54,6 +54,15 @@ void harbor_sound_give(const int16_t *from, int frames, int channels);
 /* Vibration: for so many milliseconds (0: stop), its strength and sharpness from 0 to 100. Set before booting. */
 typedef void (*harbor_vibrate)(int ms, int strength, int sharpness);
 void harbor_vibrator(harbor_vibrate f);
+/* Videos (H.264): the app makes them with the iPhone's own encoder. Set before booting; without this no video can be recorded. */
+typedef struct { int32_t width, height, fps, bitrate, key_every, profile; bool steady; } harbor_movie;    /* bitrate 0: what fits. key_every: so many pictures; 0: each stands for itself. profile: 0 baseline, 1 main, 2 high */
+typedef struct {
+    const uint8_t *plane[3]; int32_t stride[3];     /* brightness, blue, red. None at all: give what a player must know first (SPS and PPS) */
+    int32_t bitrate; int64_t at; bool key;          /* at: millionths of a second. key: this one must stand for itself, and in the answer: it does */
+    uint8_t *to; uint32_t room, bytes;              /* the answer, each part after 0 0 0 1 */
+} harbor_movie_picture;
+typedef struct { void *(*begin)(const harbor_movie *); bool (*picture)(void *movie, harbor_movie_picture *); void (*end)(void *movie); } harbor_movie_maker;
+void harbor_movies(const harbor_movie_maker *m);
 /* Bluetooth, as far as iOS lets an app use it: low-energy devices, each with an address that we give it. Before booting, say how to use it; without
  * this there is none. What is asked is answered with the functions below, from any thread, also at once. */
 typedef struct { uint8_t kind, properties, uuid[16]; } harbor_gatt;      /* what a device offers, in order: 1 service, 2 characteristic, 3 descriptor; the identifier begins with its last byte */
