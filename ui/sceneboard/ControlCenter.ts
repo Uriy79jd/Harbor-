@@ -30,6 +30,11 @@ export function controlCenter(): void {
   const first = QuickToggleController.prototype as Object;
   first['getDefaultTopToggleData'] = () => [...LONG];
   first['getDefaultQuickToggleData'] = () => [...ROUND];
+  const saved = first['getQuickToggleData'] as Function;
+  first['getQuickToggleData'] = function (this: Object): string[] {
+    const list = saved.call(this) as string[];
+    return this['quickToggleStr'] ? list : [...ROUND];         // at a first start the stock list comes from a text of its own, with WLAN and others twice
+  };
   first['migrateQuickToggleData'] = (list: string[]) => list.filter((s) => s);
   const refresh = first['refreshToggleData'] as Function;
   first['refreshToggleData'] = function (this: Object, anew: boolean): Object {

@@ -1,7 +1,7 @@
 /* How apps open and close. OpenHarmony already lets a window grow out of its icon and sink back into it; here it moves softer, a touch springy on the way
  * home, and without the blur that it lays over the moving window, the wallpaper and a card that is closed: those cost more time than anything else in a
  * picture, just while it should be smooth. */
-import curves from '@ohos:curves';
+import curves from '@native:ohos.curves';
 import lazy { StartAndExitResponse, StartAndExitUtil } from '@normalized:N&&&@ohos/launchercommon/src/main/ets/utils/StartAndExitUtil&1.0.0';
 import lazy { StartAndExitVisualEffectManager } from '@normalized:N&&&@ohos/launchercommon/src/main/ets/manager/StartAndExitVisualEffectManager&1.0.0';
 import lazy { SCBScenePanelViewModel } from '@normalized:N&&&@ohos/phonebase/src/main/ets/SceneBoard/scenemanager/viewmodel/SCBScenePanelViewModel&1.0.0';

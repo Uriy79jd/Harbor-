@@ -50,13 +50,23 @@ export function home(): void {
 /* The three buttons, chosen once and by OpenHarmony's own means: what harbor_settle writes into the settings from outside is sometimes not seen, when it
  * comes just as the settings are first opened. What is chosen later in Settings stays. */
 export function buttons(): void {
-  const type = NaviBarSettingsDataMgr.prototype as Object, old = type['initData'] as Function;
+  const type = NaviBarSettingsDataMgr.prototype as Object, old = type['initData'] as Function, read = type['getValueSync'] as Function;
+  let chosen = false;         // just written: the settings service may answer the next question from before that
+  type['getValueSync'] = function (this: Object, key: string, ...rest: Object[]): string {
+    const value = read.call(this, key, ...rest) as string;
+    if (chosen && key === 'floatingNavigation') {
+      chosen = false;
+      return '0';
+    }
+    return value;
+  };
   type['initData'] = function (this: Object, ...args: Object[]): Object {
     try {
       const at = GlobalContext.getContext(), where = settings.domainName.USER_PROPERTY;
       if (settings.getValueSync(at, 'harbor_buttons', '', where) !== '1') {
         settings.setValueSync(at, 'floatingNavigation', '0', where);
         settings.setValueSync(at, 'harbor_buttons', '1', where);
+        chosen = true;
       }
     } catch (e) {
       console.error(`harbor: the three buttons: ${(e as Error)?.message}`);
