@@ -63,6 +63,22 @@
   {
    "name": "back_top0",
    "value": "#00E4ECFB"
+  },
+  {
+   "name": "back_low0",
+   "value": "#00F0F1F7"
+  },
+  {
+   "name": "pane",
+   "value": "#59FFFFFF"
+  },
+  {
+   "name": "rim",
+   "value": "#80FFFFFF"
+  },
+  {
+   "name": "track",
+   "value": "#1F000000"
   }
  ]
 }

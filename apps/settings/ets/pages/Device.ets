@@ -115,7 +115,7 @@ export struct HomePage {
         Pane({ title: 'Getting around', note: 'On an iPhone the buttons work best: a swipe up from the edge belongs to iOS and opens its app switcher.' }) {
           Row_({ title: 'Three buttons', note: 'Back, home and recent apps', picked: this.buttons, arrow: false, tap: () => this.pick(true) })
           Rule()
-          Row_({ title: 'Gestures', note: 'Swipe from the edges', picked: !this.buttons, arrow: false, tap: () => this.pick(false) })
+          Row_({ title: 'Gestures', note: 'Swipe in from an edge', picked: !this.buttons, arrow: false, tap: () => this.pick(false) })
         }
         Pane() {
           Row_({ title: 'Wallpaper & style', tap: () => { sys.openStock('theme_settings') } })
@@ -192,7 +192,7 @@ export struct SoundPage {
         Pane({ title: 'Mode' }) {
           Row_({ icon: $r('sys.symbol.bell_fill'), tint: '#0A84FF', title: 'Sound', picked: this.mode === 2, arrow: false, tap: () => this.pick(2) })
           Rule({ indent: 64 })
-          Row_({ icon: $r('sys.symbol.phone_badge_waveform_1'), tint: '#FF8A1F', title: 'Vibrate', picked: this.mode === 1, arrow: false, tap: () => this.pick(1) })
+          Row_({ icon: $r('sys.symbol.rectangle_portrait_wave_2_fill'), tint: '#FF8A1F', title: 'Vibrate', picked: this.mode === 1, arrow: false, tap: () => this.pick(1) })
           Rule({ indent: 64 })
           Row_({ icon: $r('sys.symbol.bell_slash_fill'), tint: '#7B8494', title: 'Silent', picked: this.mode === 0, arrow: false, tap: () => this.pick(0) })
         }

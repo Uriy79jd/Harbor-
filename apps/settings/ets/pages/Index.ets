@@ -1,6 +1,6 @@
 import { ABOUT, DEVELOPING, Item, find, GROUPS } from '../model/Map'
 import { DEVELOPER, deviceName, openStock, radioOn, net } from '../model/Sys'
-import { Backdrop, Rule, Pane, Row_, Veil } from '../parts/Parts'
+import { Backdrop, Foot, Rule, Pane, Row_, Veil } from '../parts/Parts'
 import { AboutPage, AccessibilityPage, BatteryPage, BluetoothPage, DisplayPage, HomePage, InternetPage, SoundPage, StoragePage } from './Device'
 import { LanguagePage, RegionPage, TimePage, ZonePage } from './Time'
 import { AppPage, AppsPage } from './Apps'
@@ -123,11 +123,12 @@ struct Index {
                 Pane() { this.rows(g.filter(i => DEVELOPER || i.page !== DEVELOPING)) }
               }, (g: Item[]) => g[0].page)
             }
-          }.width('100%').padding({ left: 16, right: 16, top: this.top + 24, bottom: 12 })
+          }.width('100%').padding({ left: 16, right: 16, top: this.top + 24, bottom: this.bottom + 16 })
         }
-        .width('100%').height('100%').align(Alignment.Top).scrollBar(BarState.Off).edgeEffect(EdgeEffect.Spring).margin({ bottom: this.bottom })
+        .width('100%').height('100%').align(Alignment.Top).scrollBar(BarState.Off).edgeEffect(EdgeEffect.Spring)
         .onDidScroll(() => { this.under = this.scroller.currentOffset().yOffset > 30 })
         Veil({ title: 'Settings', tall: this.top + 56, shown: this.under })
+        Column() { Foot() }.width('100%').height('100%').justifyContent(FlexAlign.End).hitTestBehavior(HitTestMode.None)
       }.width('100%').height('100%')
     }
     .mode(NavigationMode.Stack).hideTitleBar(true).hideToolBar(true).navDestination(this.destination).width('100%').height('100%')

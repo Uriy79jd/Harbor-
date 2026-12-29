@@ -1,6 +1,8 @@
 import { GlassButton, GlassPanel, GlassSlider, GlassSwitch } from '../common/Glass'
 
 /* The pieces every page of Settings is made of, on the glass that all of Harbor's apps share. */
+const FADE: number = 24
+
 export type Do = () => void
 export type Change<T> = (v: T) => void
 
@@ -34,9 +36,20 @@ export struct Veil {
       Text(this.title).fontSize(17).fontWeight(FontWeight.Medium).fontColor($r('app.color.ink')).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
     }
     .width('100%').height(this.tall).alignItems(VerticalAlign.Bottom).justifyContent(FlexAlign.Center).padding({ left: 72, right: 72, bottom: 22 })
-    .linearGradient({ angle: 180, colors: [[$r('app.color.back_top'), 0], [$r('app.color.back_top'), 0.68], [$r('app.color.back_top0'), 1]] })
+    .linearGradient({ angle: 180, colors: [[$r('app.color.back_top'), 0], [$r('app.color.back_top'), 0.78], [$r('app.color.back_top0'), 1]] })
     .opacity(this.shown ? 1 : 0).animation({ duration: 180 })
     .hitTestBehavior(HitTestMode.None)
+  }
+}
+
+/* Over the foot of a page: what is longer than the screen fades out above the three buttons instead of running behind them. */
+@Component
+export struct Foot {
+  @StorageProp('roomBottom') bottom: number = 48
+
+  build() {
+    Row().width('100%').height(this.bottom + FADE).hitTestBehavior(HitTestMode.None)
+      .linearGradient({ angle: 180, colors: [[$r('app.color.back_low0'), 0], [$r('app.color.back_low'), FADE / (this.bottom + FADE)], [$r('app.color.back_low'), 1]] })
   }
 }
 
@@ -51,7 +64,7 @@ export struct Pane {
   inside() {
     Column() {
       this.content()
-    }.width('100%').padding({ top: 4, bottom: 4 }).borderRadius(28).clip(true)
+    }.width('100%').padding({ top: 4, bottom: 4 }).backgroundColor($r('app.color.pane')).border({ width: 0.6, color: $r('app.color.rim'), radius: 28 }).clip(true)
   }
 
   build() {
@@ -200,6 +213,7 @@ export struct Slide {
           SymbolGlyph(this.low).fontSize(20).fontColor([$r('app.color.soft')])
         }
         GlassSlider({ value: this.part, h: 32, fill: '#D90A84FF', onSlide: (v: number, done: boolean) => this.slid(v, done) }).layoutWeight(1).margin({ left: 12, right: 12 })
+          .backgroundColor($r('app.color.track')).borderRadius(16)
         if (this.high) {
           SymbolGlyph(this.high).fontSize(20).fontColor([$r('app.color.soft')])
         }
@@ -214,7 +228,10 @@ export struct Round {
   tap: Do = () => {}
 
   build() {
-    GlassButton({ w: 44, h: 44, corner: 22, textSize: 22, symbol: $r('sys.symbol.chevron_left'), hint: this.name, onPress: () => this.tap() })
+    Stack() {
+      Circle({ width: 44, height: 44 }).fill($r('app.color.pane')).stroke($r('app.color.rim')).strokeWidth(0.6)
+      GlassButton({ w: 44, h: 44, corner: 22, textSize: 22, symbol: $r('sys.symbol.chevron_left'), hint: this.name, onPress: () => this.tap() })
+    }
   }
 }
 
@@ -237,12 +254,12 @@ export struct Page {
           Column() {
             Text(this.title).fontSize(30).fontWeight(FontWeight.Bold).fontColor($r('app.color.ink')).width('100%').padding({ left: 8, bottom: 18 })
             this.content()
-          }.width('100%').padding({ left: 16, right: 16, top: this.top + 64, bottom: 12 })
+          }.width('100%').padding({ left: 16, right: 16, top: this.top + 64, bottom: this.bottom + 16 })
         }
         .width('100%').height('100%').align(Alignment.Top).scrollBar(BarState.Off).edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true })
-        .margin({ bottom: this.bottom })
         .onDidScroll(() => { this.under = this.scroller.currentOffset().yOffset > 30 })
         Veil({ title: this.title, tall: this.top + 76, shown: this.under })
+        Column() { Foot() }.width('100%').height('100%').justifyContent(FlexAlign.End).hitTestBehavior(HitTestMode.None)
         Round({ name: 'Back', tap: () => { this.stack.pop() } }).margin({ left: 16, top: this.top + 8 })
       }.width('100%').height('100%')
     }.hideTitleBar(true)

@@ -1,4 +1,5 @@
 {
+ "granted": ["ohos.permission.ACCESS_BLUETOOTH", "ohos.permission.GET_INSTALLED_BUNDLE_LIST"],
  "sign": {
   "apl": "system_basic",
   "feature": "hos_system_app",
