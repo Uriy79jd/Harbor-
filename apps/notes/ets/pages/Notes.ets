@@ -83,6 +83,7 @@ struct Notes {
   @State byName: boolean = false;
   @State moving: Note | undefined = undefined;
   @State sheet: boolean = false;
+  @State tall: number = 800;
   private path: NavPathStack = new NavPathStack();
 
   aboutToAppear(): void {
@@ -113,6 +114,13 @@ struct Notes {
       }
       return this.byName ? whole(a).localeCompare(whole(b)) : b.changed - a.changed;
     });
+  }
+
+  /** The notes fade out below the heading and behind the search bar, so that no words stand on other words. */
+  private fade(): [ResourceColor, number][] {
+    const at = (y: number): number => Math.min(1, Math.max(0, y / Math.max(1, this.tall)));
+    const foot: number = this.tall - (this.keys > 0 ? 10 : this.bottom + 10) - 54;
+    return [['#00000000', 0], ['#00000000', at(this.top + 62)], ['#FF000000', at(this.top + 124)], ['#FF000000', at(foot - 26)], ['#2E000000', at(foot + 8)], ['#2E000000', 1]];
   }
 
   private open(n: Note): void {
@@ -189,23 +197,31 @@ struct Notes {
     Navigation(this.path) {
       Stack({ alignContent: Alignment.Top }) {
         Ground()
-        WaterFlow() {
-          ForEach(this.shown, (n: Note) => {
-            FlowItem() {
-              Card({ note: n })
-            }
-            .width('100%')      // of its column; the card would otherwise take the whole width
-            .onClick(() => {
-              if (!n.gone) {
-                this.open(n);
+        Stack() {
+          WaterFlow() {
+            ForEach(this.shown, (n: Note) => {
+              FlowItem() {
+                Card({ note: n })
               }
-            })
-            .bindContextMenu(this.menu(n), ResponseType.LongPress, { preview: MenuPreviewMode.IMAGE })
-          }, (n: Note) => `${n.id} ${n.changed} ${n.pinned} ${n.folder} ${n.colour} ${n.gone}`)
+              .width('100%')      // of its column; the card would otherwise take the whole width
+              .onClick(() => {
+                if (!n.gone) {
+                  this.open(n);
+                }
+              })
+              .bindContextMenu(this.menu(n), ResponseType.LongPress, { preview: MenuPreviewMode.IMAGE })
+            }, (n: Note) => `${n.id} ${n.changed} ${n.pinned} ${n.folder} ${n.colour} ${n.gone}`)
+          }
+          .columnsTemplate('1fr 1fr').columnsGap(12).rowsGap(12).width('100%').height('100%')
+          .padding({ left: 16, right: 16, top: this.top + 128, bottom: this.bottom + 84 })
+          .clipContent(ContentClipMode.BOUNDARY).edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true }).scrollBar(BarState.Off)
+          Column().width('100%').height('100%').hitTestBehavior(HitTestMode.None)
+            .linearGradient({ direction: GradientDirection.Bottom, colors: this.fade() }).blendMode(BlendMode.DST_IN)
         }
-        .columnsTemplate('1fr 1fr').columnsGap(12).rowsGap(12).width('100%').height('100%')
-        .padding({ left: 16, right: 16, top: this.top + 128, bottom: this.bottom + 84 })
-        .clipContent(ContentClipMode.BOUNDARY).edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true }).scrollBar(BarState.Off)
+        .width('100%').height('100%').blendMode(BlendMode.SRC_OVER, BlendApplyType.OFFSCREEN)
+        .onSizeChange((was: SizeOptions, now: SizeOptions) => {
+          this.tall = now.height as number;
+        })
 
         if (this.shown.length === 0) {
           Column({ space: 10 }) {
