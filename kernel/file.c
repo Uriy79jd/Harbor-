@@ -32,6 +32,7 @@ k_file *k_hold(k_file *f) { atomic_fetch_add(&f->refs, 1); return f; }
 void k_put(k_file *f) {
     if (atomic_fetch_sub(&f->refs, 1) != 1) return;
     if (f->items) k_forget_items(f);
+    if (f->locks) k_locks_drop(f, NULL);
     if (f->ops->close) f->ops->close(f);
     free(f->path), free(f);
 }
@@ -72,6 +73,7 @@ static int64_t close_fd(int64_t fd) {
     if ((uint64_t)fd < (uint64_t)p->nfd) f = p->fd[fd], p->fd[fd] = NULL, p->cloexec[fd] = 0;
     unlock(&p->files_l);
     if (!f) return -L_EBADF;
+    if (p->locks) k_locks_drop(p, f);
     k_put(f);
     return 0;
 }
@@ -147,8 +149,7 @@ static int64_t fcntl_call(int64_t fd, uint64_t cmd, uint64_t arg) {
     case 2: p->cloexec[fd] = arg & 1; break;
     case 3: r = f->flags; break;
     case 4: f->flags = (f->flags & ~(uint32_t)(O_L_NONBLOCK | O_L_APPEND | 020000 | 040000 * 0)) | (arg & (O_L_NONBLOCK | O_L_APPEND | 020000)); break;
-    case 5: case 36: *(int16_t *)arg = 2; break;         /* somebody else's lock on this part: never */
-    case 6: case 7: case 37: case 38: break;
+    case 5: case 6: case 7: case 36: case 37: case 38: r = k_lock_part(f, (int)cmd, arg); break;
     case 8: case 10: case 1024: case 1026: break;
     case 9: case 11: r = 0; break;
     case 1025: r = 2; break;
@@ -176,6 +177,7 @@ int64_t k_file_call(uint64_t nr, const uint64_t *a, bool *mine) {
         g = NULL;
         if (ok) g = p->fd[a[1]], p->fd[a[1]] = f, p->cloexec[a[1]] = (a[2] & O_L_CLOEXEC) != 0;
         unlock(&p->files_l);
+        if (g && p->locks) k_locks_drop(p, g);
         if (g) k_put(g);
         if (!ok) { k_put(f); return -L_EBADF; }
         return (int64_t)a[1];
@@ -204,7 +206,7 @@ int64_t k_file_call(uint64_t nr, const uint64_t *a, bool *mine) {
         else if (a[1] == 0x541B && f->host >= 0 && o == &k_host_ops) { *(int *)a[2] = (int)(lseek(f->host, 0, SEEK_END) - lseek(f->host, 0, SEEK_CUR)); r = 0; }
         else r = o->ioctl ? o->ioctl(f, a[1], a[2]) : -L_ENOTTY;
         break;
-    case 32: r = 0; break;                  /* flock */
+    case 32: r = k_lock_whole(f, a[1]); break;
     case 46: r = o == &k_shm_ops ? k_shm_resize(f, a[1]) : f->host < 0 ? -L_EINVAL : ftruncate(f->host, (off_t)a[1]) ? k_errno(errno) : 0; break;
     case 47:                                /* fallocate */
         r = 0;
