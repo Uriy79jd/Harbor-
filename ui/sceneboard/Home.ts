@@ -13,6 +13,7 @@ import lazy { DesktopMode } from '@normalized:N&&&@ohos/launchercommon/src/main/
 import lazy { HiEditModeDataEnterType } from '@normalized:N&&&@ohos/launchercommon/src/main/ets/editmode/hisysevent/HiEditModeData&1.0.0';
 import lazy { editModeGuideManager } from '@normalized:N&&&@ohos/pagedesktop/src/main/ets/default/common/EditModeGuideManager&1.0.0';
 import lazy { editModeManager } from '@normalized:N&&&@ohos/launchercommon/src/main/ets/editmode/model/EditModeManager&1.0.0';
+import lazy { SCBSceneSessionManager } from '@normalized:N&&&@ohos/windowscene/src/main/ets/scene/session/SCBSceneSessionManager&1.0.0';
 import lazy { FormCenterViewManager } from '@normalized:N&&&@ohos/launchercommon/src/main/ets/manager/FormCenterViewManager&1.0.0';
 import lazy { FloatingNavigationManager } from '@normalized:N&&&@ohos/phonebase/src/main/ets/SceneBoard/naviBar/proxy/FloatingNavigationManager&1.0.0';
 import lazy FormStyle from '@normalized:N&&&@ohos/form/src/main/ets/default/common/constants/FormStyleConstants&1.0.0';
@@ -21,6 +22,7 @@ import type { Rule } from './Glass';
 const CORNER = 0.27;                        // of an icon's width: a rounded square, as the system's own mask for icons has it
 
 const ABOVE_BUTTONS = 38;                   // what the dock with the three buttons takes more than the space that was below the four apps
+const DOCK_WINDOW = 70;                     // the window of the three buttons: their dock and the iPhone's own bar under it
 const WIDGET = 1, FOLDER = 20, BUTTONS = 50;      // kind of item; corner of a large folder; what the three buttons take from the lower edge of a panel
 
 export function room(): void {              // before anything reads these
@@ -110,10 +112,38 @@ function darkButtons(): void {
   }
 }
 
+/* Every app learns from the system how much of its lower edge is taken. OpenHarmony tells it the height of the swipe line, 28, also while the three
+ * buttons stand there; with them it is their dock's window now (system/buttons.py). On its side the dock is at the right, and nothing changes. */
+function roomForButtons(): void {
+  const windows = SCBSceneSessionManager.prototype as Object, bar = FloatingNavigationManager.prototype as Object;
+  const higher = (area: Object): Object => {
+    const on = !!(FloatingNavigationManager as Object)['getInstance']()['getSwitchStatus']();
+    if (!on || !area || (area['left'] as number) + (area['right'] as number) > (area['bottom'] as number)) {
+      return area;
+    }
+    return { ...area, top: Math.min(area['top'] as number, (area['bottom'] as number) - Math.round(vp2px(DOCK_WINDOW))) } as Object;
+  };
+  const show = windows['notifyAINavigationBarShowStatus'] as Function, next = windows['notifyNextAINavigationBarRectInfo'] as Function;
+  let again: (() => void) | undefined;
+  windows['notifyAINavigationBarShowStatus'] = function (this: Object, visible: boolean, area: Object, screen: number): void {
+    again = () => show.call(this, visible, higher(area), screen);
+    again();
+  };
+  windows['notifyNextAINavigationBarRectInfo'] = function (this: Object, screen: number, one: Object, other: Object): void {
+    next.call(this, screen, higher(one), higher(other));
+  };
+  const change = bar['setSwitchStatus'] as Function;
+  bar['setSwitchStatus'] = function (this: Object, on: boolean): void {
+    change.call(this, on);
+    again?.();
+  };
+}
+
 /* The three buttons, chosen once and by OpenHarmony's own means: what harbor_settle writes into the settings from outside is sometimes not seen, when it
  * comes just as the settings are first opened. What is chosen later in Settings stays. */
 export function buttons(): void {
   darkButtons();
+  roomForButtons();
   const type = NaviBarSettingsDataMgr.prototype as Object, old = type['initData'] as Function, read = type['getValueSync'] as Function;
   let chosen = false;         // just written: the settings service may answer the next question from before that
   type['getValueSync'] = function (this: Object, key: string, ...rest: Object[]): string {
