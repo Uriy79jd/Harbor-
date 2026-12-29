@@ -77,11 +77,8 @@ export function home(): void {
   dressNamed('EditModeButtonList', {
     'Row.backgroundColor': glazed,
     'Row.opacity': nothing,
-    'List.height': (old, args, _page, part) => {
-      old(...args);
-      (part['offset'] as Function)({ x: 0, y: -14 });
-    },
   });
+  dressNamed('EditModeButtonDock', { 'Stack.translate': (old, args) => old({ y: ((args[0] as Object)['y'] as number) - 14 }) });
   // "Add to home screen" and what lies above it
   const form = FormStyle as Object;
   ['FORM_MGR_ADD_TO_DESKTOP_BUTTON_BOTTOM_MARGIN', 'FORM_ADD_BUTTON_BOTTOM_MARGIN', 'FORM_SWIPER_FORMS_BOTTOM_HEIGHT', 'FORM_SWIPER_TWO_BUTTON_AREA_HEIGHT',
