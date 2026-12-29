@@ -21,6 +21,7 @@ import ble from '@ohos.bluetooth.ble'
 import connection from '@ohos.net.connection'
 import config from '@ohos.accessibility.config'
 import deviceInfo from '@ohos.deviceInfo'
+import { opening } from './Stock'
 import parameter from '@ohos.systemParameterEnhance'
 
 const TAG = 'HarborSettings'
@@ -45,6 +46,7 @@ export const DEVELOPER = param('const.security.developermode.state', 'false') ==
 
 /* One of OpenHarmony's own pages, and other apps. */
 export function openStock(uri: string): Promise<boolean> {
+  opening()
   return set(uri, () => context.startAbility({ bundleName: 'com.ohos.settings', moduleName: 'phone', abilityName: 'com.ohos.settings.StockAbility', uri: uri }))
 }
 export function openPermissions(bundle: string): Promise<boolean> {
@@ -204,7 +206,7 @@ export function deviceName(): string { return value('settings.general.device_nam
 export function setDeviceName(name: string): boolean { get('bluetooth name', () => { bond.setLocalName(name); return true }, false); return setValue('settings.general.device_name', name) }
 export function facts(): Fact[] {
   return get('about', () => [
-    { name: 'Model', text: deviceInfo.productModel }, { name: 'OpenHarmony', text: deviceInfo.osFullName }, { name: 'API version', text: `${deviceInfo.sdkApiVersion}` },
-    { name: 'Security patch', text: deviceInfo.securityPatchTag }, { name: 'Build', text: deviceInfo.displayVersion }, { name: 'Kernel', text: "Harbor's own, inside an iPhone app" },
+    { name: 'Model', text: deviceInfo.productModel }, { name: 'OpenHarmony', text: deviceInfo.osFullName.replace(/^OpenHarmony[- ]/, '') }, { name: 'API version', text: `${deviceInfo.sdkApiVersion}` },
+    { name: 'Security patch', text: deviceInfo.securityPatchTag }, { name: 'Build', text: deviceInfo.displayVersion.replace(/^OpenHarmony[- ]/, '') }, { name: 'Kernel', text: "Harbor's own, inside an iPhone app" },
     { name: 'Processor', text: deviceInfo.abiList }], [])
 }

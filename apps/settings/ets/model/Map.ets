@@ -66,5 +66,5 @@ export function find(text: string): Item[] {
   const all: Item[] = []
   GROUPS.forEach(g => g.forEach(e => { all.push(e) }))
   all.push(ABOUT)
-  return all.filter(e => parts.every(p => `${e.title} ${e.words}`.toLowerCase().includes(p)))
+  return all.filter(e => parts.every(p => ` ${e.title} ${e.words}`.toLowerCase().includes(` ${p}`)))
 }
