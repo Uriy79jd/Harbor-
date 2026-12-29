@@ -21,6 +21,7 @@ try {
       (part['borderRadius'] as Function)(DOCK / 2);
       (part['systemMaterial'] as Function)(glass());
     },
+    'Button.height': (old, args, page) => old(args[0] === page['viewData']?.['height'] ? DOCK : args[0]),      // or they hang out below the dock
     'Button.backgroundColor': clear,
   });
   console.warn('harbor: the three buttons are dressed');
