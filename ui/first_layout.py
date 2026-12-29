@@ -20,7 +20,7 @@ RECORDER = ("com.ohos.soundrecorder", "phone", "MainAbility")
 STORE = ("org.oniroproject.oniro_appstore", "entry", "EntryAbility")
 FLASHLIGHT = ("com.huawei.ohos.superbrightflashlight", "entry", "EntryAbility")
 VIDEOS = ("com.ohos.players", "phone", "MainAbility")
-CONTACTS = ("com.ohos.contacts", "entry", "com.ohos.contacts.MainAbility")
+CONTACTS = ("com.ohos.contacts", "entry", "com.ohos.contacts.EntryAbility")
 KEYBOARD = ("dev.patrickgold.florisboard", "entry", "EntryAbility")
 TIPS = ("com.ohos.tips", "entry", "EntryAbility")
 
