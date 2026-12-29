@@ -283,7 +283,7 @@ export struct BatteryPage {
                 Text('Charging').fontSize(15).fontColor($r('app.color.soft')).margin({ left: 6 })
               }
             }.width('100%')
-            Progress({ value: this.charge, total: 100, type: ProgressType.Capsule }).width('100%').height(20).color(this.charge <= 20 ? '#FF453A' : '#30B65A').backgroundColor($r('app.color.line')).margin({ top: 10 })
+            Progress({ value: this.charge, total: 100, type: ProgressType.Capsule }).width('100%').height(20).color(this.charge <= 20 ? '#FF453A' : '#30B65A').style({ borderWidth: 0 }).backgroundColor($r('app.color.line')).margin({ top: 10 })
           }.padding(16)
         }
         Pane({ note: 'OpenHarmony holds back what apps do in the background. The iPhone\'s own Low Power Mode is separate.' }) {

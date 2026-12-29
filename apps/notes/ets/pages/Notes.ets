@@ -220,7 +220,7 @@ struct Notes {
           Scroll() {
             Row({ space: 8 }) {
               ForEach(this.filters, (f: string) => {
-                GlassButton({ w: undefined, h: 38, corner: 19, selected: f === this.filter, hint: f, onPress: () => {
+                GlassButton({ w: 'auto', h: 38, corner: 19, selected: f === this.filter, hint: f, onPress: () => {
                   this.filter = f;
                   this.refresh();
                 }, content: () => { this.chip(f) } })

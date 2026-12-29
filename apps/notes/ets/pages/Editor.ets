@@ -8,6 +8,26 @@ const BODY: number = 17;
 const HEAD: number = 24;
 const TINTS: string[] = ['#59FFFFFF', '#FFFFD84D', '#FFFF9F6B', '#FFFF7DA0', '#FF6FA4FF', '#FF5CCF8B', '#FFA583F2'];
 
+/** The editor tells a weight as ArkUI counts inside: 0 to 8 for 100 to 900, then bold, normal, bolder, lighter, medium, regular. */
+function heavy(weight: number | FontWeight | string | undefined): boolean {
+  const w: number = Number(weight);
+  return (w >= 5 && w <= 9) || w === 11 || w >= 600;
+}
+
+@Component
+struct Tool {
+  @Prop symbol: Resource;
+  @Prop on: boolean = false;
+  hint: string = '';
+  onPress: () => void = () => {};
+
+  build() {
+    SymbolGlyph(this.symbol).fontSize(21).fontColor([this.on ? $r('app.color.accent') : $r('app.color.ink')])
+      .padding(11).borderRadius(22).backgroundColor(this.on ? '#4DFFFFFF' : '#00FFFFFF')
+      .accessibilityText(this.hint).focusable(false).onClick(() => this.onPress())
+  }
+}
+
 @Component
 export struct Editor {
   @StorageProp('roomTop') top: number = 44;
@@ -72,7 +92,7 @@ export struct Editor {
 
   private style(b: boolean, i: boolean, u: boolean, s: boolean, h: boolean): RichEditorTextStyle {
     return {
-      fontSize: h ? HEAD : BODY, fontColor: $r('app.color.ink'), fontWeight: b ? FontWeight.Bold : FontWeight.Regular,
+      fontSize: h ? HEAD : BODY, fontColor: $r('app.color.ink'), fontWeight: b ? 700 : 400,
       fontStyle: i ? FontStyle.Italic : FontStyle.Normal,
       decoration: { type: u ? TextDecorationType.Underline : s ? TextDecorationType.LineThrough : TextDecorationType.None, color: $r('app.color.ink') }
     };
@@ -86,7 +106,7 @@ export struct Editor {
         continue;
       }
       const p: Run = { t: t.value };
-      if (Number(t.textStyle.fontWeight) >= 600 || t.textStyle.fontWeight === FontWeight.Bold) {
+      if (heavy(t.textStyle.fontWeight)) {
         p.b = true;
       }
       if (t.textStyle.fontStyle === FontStyle.Italic) {
@@ -145,7 +165,7 @@ export struct Editor {
       return;
     }
     const t: RichEditorTextStyle = this.editor.getTypingStyle();
-    let p: Run = { t: '', b: Number(t.fontWeight) >= 600 || t.fontWeight === FontWeight.Bold, i: t.fontStyle === FontStyle.Italic };
+    let p: Run = { t: '', b: heavy(t.fontWeight), i: t.fontStyle === FontStyle.Italic };
     let from: number = 0;
     for (const x of this.read()) {
       const until: number = from + x.t.length;
@@ -204,7 +224,20 @@ export struct Editor {
   private addItem(at: number): void {
     const i: Item = { id: newId(), t: '', done: false };
     this.list.splice(at, 0, i);
-    setTimeout(() => this.getUIContext().getFocusController().requestFocus(i.id), 60);
+    this.focus(i.id, 8);
+  }
+
+  /** The cursor goes to an item once it is on the screen; asked for earlier, the system throws. */
+  private focus(id: string, tries: number): void {
+    setTimeout(() => {
+      try {
+        this.getUIContext().getFocusController().requestFocus(id);
+      } catch (e) {
+        if (tries > 0) {
+          this.focus(id, tries - 1);
+        }
+      }
+    }, 60);
   }
 
   @Builder
@@ -286,7 +319,7 @@ export struct Editor {
       Scroll() {
         Column() {
           TextInput({ text: $$this.title, placeholder: 'Title' })
-            .fontSize(28).fontWeight(FontWeight.Bold).padding(0).backgroundColor(Color.Transparent).borderRadius(0)
+            .fontSize(28).fontWeight(FontWeight.Bold).placeholderFont({ size: 28, weight: FontWeight.Bold }).padding(0).backgroundColor(Color.Transparent).borderRadius(0)
             .fontColor($r('app.color.ink')).placeholderColor($r('app.color.faint')).caretColor($r('app.color.accent'))
             .onChange(() => this.keep())
           Text(`${this.folder ? this.folder + '  ·  ' : ''}${this.count} characters`).fontSize(13).fontColor($r('app.color.quiet'))
@@ -321,7 +354,7 @@ export struct Editor {
             }
           } })
         Row() {
-          GlassButton({ w: 46, h: 46, corner: 23, symbol: $r('sys.symbol.more'), hint: 'More' })
+          GlassButton({ w: 46, h: 46, corner: 23, label: '•••', textSize: 13, hint: 'More' })
         }.bindMenu(this.more())
       }.width('100%').padding({ left: 16, right: 16, top: this.top + 6 }).hitTestBehavior(HitTestMode.Transparent)
 
@@ -353,28 +386,21 @@ export struct Editor {
   }
 
   @Builder
-  private tool(symbol: Resource, on: boolean, hint: string, press: () => void) {
-    SymbolGlyph(symbol).fontSize(21).fontColor([on ? $r('app.color.accent') : $r('app.color.ink')]).fontWeight(on ? FontWeight.Bold : FontWeight.Regular)
-      .padding(11).borderRadius(22).backgroundColor(on ? '#4DFFFFFF' : Color.Transparent)
-      .accessibilityText(hint).focusable(false).onClick(press)
-  }
-
-  @Builder
   private tools() {
     Row() {
-      this.tool($r('sys.symbol.textformat_size_square'), this.head, 'Heading', () => this.change('h'))
-      this.tool($r('sys.symbol.bold'), this.bold, 'Bold', () => this.change('b'))
-      this.tool($r('sys.symbol.italic'), this.italic, 'Italic', () => this.change('i'))
-      this.tool($r('sys.symbol.underline'), this.under, 'Underline', () => this.change('u'))
-      this.tool($r('sys.symbol.strikethrough'), this.strike, 'Strike through', () => this.change('s'))
-      this.tool($r('sys.symbol.list_bullet'), false, 'Bullet', () => this.bullet())
-      this.tool($r('sys.symbol.list_checkmask'), this.listed, 'Checklist', () => {
+      Tool({ symbol: $r('sys.symbol.textformat_size_square'), on: this.head, hint: 'Heading', onPress: () => this.change('h') })
+      Tool({ symbol: $r('sys.symbol.bold'), on: this.bold, hint: 'Bold', onPress: () => this.change('b') })
+      Tool({ symbol: $r('sys.symbol.italic'), on: this.italic, hint: 'Italic', onPress: () => this.change('i') })
+      Tool({ symbol: $r('sys.symbol.underline'), on: this.under, hint: 'Underline', onPress: () => this.change('u') })
+      Tool({ symbol: $r('sys.symbol.strikethrough'), on: this.strike, hint: 'Strike through', onPress: () => this.change('s') })
+      Tool({ symbol: $r('sys.symbol.list_bullet'), on: false, hint: 'Bullet', onPress: () => this.bullet() })
+      Tool({ symbol: $r('sys.symbol.list_checkmask'), on: this.listed, hint: 'Checklist', onPress: () => {
         this.listed = !this.listed;
         if (this.listed && this.list.length === 0) {
           this.addItem(0);
         }
         this.keep();
-      })
+      } })
     }.padding({ left: 4, right: 4 })
   }
 }
