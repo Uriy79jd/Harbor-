@@ -100,6 +100,7 @@ struct k_thread {
     k_thread *next;                         /* of the same process */
 };
 k_thread *k_self(void);
+void k_grade(int want);                    /* the calling host thread: 1 before most others, 0, or -1 after them */
 static inline void lock(k_lock *l) { k_lock_host(l); k_thread *t = k_self(); if (t) t->held++; }
 static inline void unlock(k_lock *l) { k_thread *t = k_self(); if (t) t->held--; k_unlock_host(l); }
 

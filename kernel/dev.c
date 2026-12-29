@@ -28,6 +28,16 @@ static int64_t console_write(k_file *f, const void *p, uint64_t n, int64_t at) {
 static int64_t console_read(k_file *f, void *to, uint64_t n, int64_t at) { return 0; }
 static int console_poll(k_file *f, k_poll *w) { return P_OUT; }
 static void console_stat(k_file *f, struct l_stat *s) { s->mode = 020666, s->rdev = 1 << 8 | 11; }
+/* The kernel's own messages, for who reads them: there are none, and a reader waits for the first. An empty answer would make it ask again and again. */
+static int64_t kmsg_read(k_file *f, void *to, uint64_t n, int64_t at) {
+    static k_queue never;                   /* nothing in it but who waits */
+    static _Atomic bool ready; static k_lock l = K_LOCK_INIT;
+    if (!k_blocking(f)) return -L_EAGAIN;
+    lock(&l); if (!ready) k_queue_init(&never), ready = true; unlock(&l);
+    K_WAIT(&never, 0, false);
+    return -RESTART_AGAIN;
+}
+static const k_ops kmsg_ops = { .name = "/dev/kmsg", .read = kmsg_read, .write = console_write, .poll = console_poll, .stat = console_stat };
 const k_ops k_console_ops = { .name = "/dev/console", .read = console_read, .write = console_write, .poll = console_poll, .stat = console_stat };
 
 /* ---- memory to share by handing over a file: ashmem ---- */
@@ -71,7 +81,7 @@ int64_t k_dev_open(const char *path, uint32_t flags, k_file **out) {
     case NUL: *out = k_file_new(&null_ops, (void *)(1ull << 8 | 3), flags); break;
     case ZERO: *out = k_file_new(&zero_ops, (void *)(1ull << 8 | 5), flags); break;
     case RANDOM: *out = k_file_new(&random_ops, (void *)(1ull << 8 | 9), flags); break;
-    case KMSG: *out = k_file_new(&k_console_ops, (void *)3, flags); break;
+    case KMSG: *out = k_file_new(&kmsg_ops, (void *)3, flags); break;
     case TTY: *out = k_file_new(&k_console_ops, (void *)1, flags); break;
     case ASHMEM: *out = k_shm_new("dev/ashmem", 0); break;
     case TOKEN: *out = k_file_new(&k_token_ops, NULL, flags); break;

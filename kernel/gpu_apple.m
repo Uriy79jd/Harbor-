@@ -27,7 +27,7 @@ static const struct { const char *name, *stack; } names[] = {
 static void *functions[LEN(names)];
 
 /* ---- what programs have made ---- */
-@interface Image : NSObject { @public IOSurfaceRef surface; int w, h; bool swapped; k_file *held; } @end
+@interface Image : NSObject { @public IOSurfaceRef surface; int w, h, video; bool swapped; k_file *held; } @end
 @implementation Image
 - (void)dealloc { if (held) k_put(held); if (surface) CFRelease(surface); }
 @end
@@ -41,6 +41,8 @@ static void *functions[LEN(names)];
     EAGLContext *gl; Group *group; int owner;
     GLuint plain[UNITS], external[UNITS]; int unit, externals; bool shown[UNITS];      /* shown: the external one is what Apple's library has bound */
     GLuint copier, copier_vao; GLint copier_swap;
+    GLuint program; NSArray<NSString *> *samplers;         /* in use, and which of its textures are external ones */
+    GLuint painter; GLint painter_how, painter_size;
 }
 @end
 @implementation Context @end
@@ -138,19 +140,25 @@ static void show(Context *c, int u, bool external) {
 static void settle(void) {
     Context *c = C();
     if (!c || !c->externals) return;
-    GLint p; glGetIntegerv(GL_CURRENT_PROGRAM, &p);
     uint32_t want = 0;
-    NSArray<NSString *> *samplers;
-    @synchronized (c->group) { samplers = c->group->programs[@(p)]; }
-    for (NSString *n in samplers) {
-        GLint at = glGetUniformLocation((GLuint)p, n.UTF8String), u = -1;
-        if (at >= 0) glGetUniformiv((GLuint)p, at, &u);
+    for (NSString *n in c->samplers) {
+        GLint at = glGetUniformLocation(c->program, n.UTF8String), u = -1;
+        if (at >= 0) glGetUniformiv(c->program, at, &u);
         if (u >= 0 && u < UNITS) want |= 1u << u;
     }
     for (int u = 0; u < UNITS; u++) if (c->external[u]) show(c, u, want >> u & 1);
 }
+static void my_UseProgram(GLuint p) {
+    Context *c = C();
+    glUseProgram(p);
+    if (!c || c->program == p) return;
+    c->program = p;
+    @synchronized (c->group) { c->samplers = c->group->programs[@(p)]; }
+}
 static void my_ActiveTexture(GLenum t) { Context *c = C(); if (c && t - GL_TEXTURE0 < UNITS) c->unit = (int)(t - GL_TEXTURE0); glActiveTexture(t); }
 static Image *image_bound(GLenum target);
+static bool paint(Context *c, Image *i, GLuint t);
+static _Atomic bool videos;                 /* there has been one */
 /* A buffer of the system becomes the bound texture. The simulator's library cannot do that: there the texture is a copy, made again whenever it is
  * bound, and what is drawn into it is copied back (see show_surface). */
 static bool texture_from(Context *c, Image *i) {
@@ -172,9 +180,10 @@ static void my_BindTexture(GLenum target, GLuint t) {
     if (target == GL_TEXTURE_2D) { c->plain[u] = t, c->shown[u] = false; }
     else { c->externals += !!t - !!c->external[u]; c->external[u] = t, c->shown[u] = t != 0; if (!t) t = c->plain[u]; }
     glBindTexture(GL_TEXTURE_2D, t);
+    Image *again = t && (videos || TARGET_OS_SIMULATOR) ? image_bound(target) : nil;
+    if (again && again->video) paint(c, again, t);
 #if TARGET_OS_SIMULATOR
-    Image *again = image_bound(target);
-    if (t && again) texture_from(C(), again);
+    else if (again) texture_from(c, again);
 #endif
 }
 /* Before a call that means the texture bound to a target. */
@@ -228,7 +237,15 @@ static void my_ImageTexture(GLenum target, void *image) {
     if (!c || !i) return;
     target_of(target);
     GLuint t = target == EXTERNAL ? c->external[c->unit] : c->plain[c->unit];
-    if (!texture_from(c, i))
+    if (i->video) {
+        videos = true;
+        static _Atomic int told;
+        if (atomic_fetch_add(&told, 1) < 5) k_say("gpu: a picture of a camera or video, %dx%d of kind %d in a buffer of %zux%zu", i->w, i->h, i->video, IOSurfaceGetWidth(i->surface), IOSurfaceGetHeight(i->surface));
+        @synchronized (c->group) { [c->group->textures removeObjectForKey:@(t)]; }
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, i->w, i->h, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR), glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE), glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        paint(c, i, t);
+    } else if (!texture_from(c, i))
         k_say("gpu: a buffer of %dx%d cannot be a texture: %#x", i->w, i->h, glGetError());
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_R, i->swapped ? GL_BLUE : GL_RED), glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_B, i->swapped ? GL_RED : GL_BLUE);
     @synchronized (c->group) { c->group->textures[@(t)] = i; }
@@ -268,6 +285,7 @@ static void my_LinkProgram(GLuint program) {
         @synchronized (c->group) {
             for (int i = 0; i < n; i++) [all addObjectsFromArray:c->group->shaders[@(s[i])] ?: @[]];
             if (all.count) c->group->programs[@(program)] = all; else [c->group->programs removeObjectForKey:@(program)];
+            c->program = 0, c->samplers = nil;      /* looked up again when it is used */
         }
     }
     glLinkProgram(program);
@@ -330,7 +348,7 @@ static const GLvoid *const mine[][2] = {
 #define MY(n) { "gl" #n, my_##n }
     MY(BindFramebuffer), MY(DrawBuffers), MY(ReadBuffer), MY(InvalidateFramebuffer), MY(InvalidateSubFramebuffer), { "glDiscardFramebufferEXT", my_InvalidateFramebuffer }, MY(GetFramebufferAttachmentParameteriv),
     MY(ActiveTexture), MY(BindTexture), MY(TexParameteri), MY(TexParameteriv), MY(TexParameterf), MY(TexParameterfv), MY(GetTexParameteriv), MY(GenerateMipmap), MY(TexImage2D), MY(TexSubImage2D), MY(TexStorage2D),
-    { "glTexStorage2DEXT", my_TexStorage2D }, MY(CopyTexSubImage2D), MY(FramebufferTexture2D), MY(DeleteTextures), { "glEGLImageTargetTexture2DOES", my_ImageTexture }, MY(ShaderSource), MY(CompileShader), MY(LinkProgram),
+    { "glTexStorage2DEXT", my_TexStorage2D }, MY(CopyTexSubImage2D), MY(FramebufferTexture2D), MY(DeleteTextures), { "glEGLImageTargetTexture2DOES", my_ImageTexture }, MY(ShaderSource), MY(CompileShader), MY(LinkProgram), MY(UseProgram),
     MY(DrawArrays), MY(DrawElements), MY(DrawRangeElements), MY(DrawArraysInstanced), MY(DrawElementsInstanced), { "glDrawArraysInstancedEXT", my_DrawArraysInstanced }, { "glDrawElementsInstancedEXT", my_DrawElementsInstanced },
     MY(GetString), MY(GetStringi), MY(GetIntegerv), { "glInsertEventMarkerEXT", none }, { "glPushGroupMarkerEXT", none }, { "glPopGroupMarkerEXT", none }, { "glLabelObjectEXT", none },
     { "glBindVertexArrayOES", glBindVertexArray }, { "glDeleteVertexArraysOES", glDeleteVertexArrays }, { "glGenVertexArraysOES", glGenVertexArrays }, { "glIsVertexArrayOES", glIsVertexArray },
@@ -361,19 +379,75 @@ static Image *image_of(int fd, int w, int h, int stride, bool swapped) {
     i->surface = (IOSurfaceRef)CFRetain(s), i->held = f, i->w = w, i->h = h, i->swapped = swapped;
     return i;
 }
+/* What a program has set, while something of ours is drawn in between. */
+typedef struct { GLint draw, read, program, vao, view[4], tex, sampler; GLboolean on[6], mask[4]; } kept;
+static const GLenum caps[6] = { GL_BLEND, GL_CULL_FACE, GL_DEPTH_TEST, GL_SCISSOR_TEST, GL_STENCIL_TEST, GL_RASTERIZER_DISCARD };
+static void put_aside(kept *k) {
+    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &k->draw), glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &k->read), glGetIntegerv(GL_CURRENT_PROGRAM, &k->program), glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &k->vao);
+    glGetIntegerv(GL_VIEWPORT, k->view), glGetBooleanv(GL_COLOR_WRITEMASK, k->mask);
+    for (int n = 0; n < 6; n++) { k->on[n] = glIsEnabled(caps[n]); if (k->on[n]) glDisable(caps[n]); }
+    glActiveTexture(GL_TEXTURE0);
+    glGetIntegerv(GL_TEXTURE_BINDING_2D, &k->tex), glGetIntegerv(GL_SAMPLER_BINDING, &k->sampler);
+    if (k->sampler) glBindSampler(0, 0);
+}
+static void put_back(const kept *k) {
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, (GLuint)k->draw), glBindFramebuffer(GL_READ_FRAMEBUFFER, (GLuint)k->read);
+    glBindTexture(GL_TEXTURE_2D, (GLuint)k->tex), glUseProgram((GLuint)k->program), glBindVertexArray((GLuint)k->vao);
+    if (k->sampler) glBindSampler(0, (GLuint)k->sampler);
+    glActiveTexture(GL_TEXTURE0 + (GLenum)C()->unit);
+    glViewport(k->view[0], k->view[1], k->view[2], k->view[3]), glColorMask(k->mask[0], k->mask[1], k->mask[2], k->mask[3]);
+    for (int n = 0; n < 6; n++) if (k->on[n]) glEnable(caps[n]);
+}
+
+/* ---- pictures of cameras and videos ---- */
+/* Their buffers hold the brightness of all points first and the colours after that, which a program's shader cannot read. So such a texture is an
+ * ordinary one of ours, painted from the buffer whenever it is bound: the buffer is another picture by then. The buffer is looked at as the four
+ * bytes a point that it was made with. */
+static const char paint_text[] = "#version 300 es\nprecision highp float; precision highp int; uniform highp sampler2D t; uniform ivec4 how; uniform ivec2 size; out vec4 o;"
+    "float at(int b) { vec4 v = texelFetch(t, ivec2((b % how.x) >> 2, b / how.x), 0); b &= 3; return b == 0 ? v.b : b == 1 ? v.g : b == 2 ? v.r : v.a; }"      /* how: bytes in a line, colours in turns or apart, red first, which kind of colours */
+    "void main() { ivec2 p = min(ivec2(gl_FragCoord.xy), size - 1); int all = how.x * size.y; ivec2 h = p / 2; float a, b;"
+    "if (how.y == 0) { int c = all + h.y * how.x + h.x * 2; a = at(c), b = at(c + 1); } else { int c = all + h.y * (how.x / 2) + h.x; a = at(c), b = at(c + (how.x / 2) * ((size.y + 1) / 2)); }"
+    "float y = (at(p.y * how.x + p.x) * 255.0 - 16.0) / 219.0, u = ((how.z == 1 ? b : a) * 255.0 - 128.0) / 224.0, v = ((how.z == 1 ? a : b) * 255.0 - 128.0) / 224.0;"
+    "vec3 c = how.w == 1 ? vec3(y + 1.5748 * v, y - 0.1873 * u - 0.4681 * v, y + 1.8556 * u) : vec3(y + 1.402 * v, y - 0.3441 * u - 0.7141 * v, y + 1.772 * u); o = vec4(clamp(c, 0.0, 1.0), 1); }";
+static bool paint(Context *c, Image *i, GLuint t) {
+    kept k; put_aside(&k);
+    if (!c->copier) make_copier(c);
+    if (!c->painter) {
+        c->painter = glCreateProgram();
+        glAttachShader(c->painter, shader(GL_VERTEX_SHADER, "#version 300 es\nvoid main() { gl_Position = vec4(vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4.0 - 1.0, 0, 1); }"));
+        glAttachShader(c->painter, shader(GL_FRAGMENT_SHADER, paint_text));
+        glLinkProgram(c->painter);
+        GLint ok; glGetProgramiv(c->painter, GL_LINK_STATUS, &ok);
+        if (!ok) { char why[600] = ""; glGetProgramInfoLog(c->painter, sizeof why, NULL, why); k_say("gpu: the painter of video does not link: %s", why); }
+        c->painter_how = glGetUniformLocation(c->painter, "how"), c->painter_size = glGetUniformLocation(c->painter, "size");
+    }
+    Image *raw = [Image new];
+    raw->surface = (IOSurfaceRef)CFRetain(i->surface), raw->w = (int)IOSurfaceGetWidth(i->surface), raw->h = (int)IOSurfaceGetHeight(i->surface);
+    GLuint from, f;
+    glGenTextures(1, &from), glBindTexture(GL_TEXTURE_2D, from);
+    bool ok = texture_from(c, raw);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST), glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glGenFramebuffers(1, &f), glBindFramebuffer(GL_FRAMEBUFFER, f);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, t, 0);
+    ok = ok && glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
+    if (ok) {
+        glViewport(0, 0, i->w, i->h), glColorMask(1, 1, 1, 1);
+        glUseProgram(c->painter), glBindVertexArray(c->copier_vao);
+        glUniform4i(c->painter_how, (GLint)IOSurfaceGetBytesPerRow(i->surface), i->video >= 26, i->video & 1, i->h >= 720 || i->w >= 1280), glUniform2i(c->painter_size, i->w, i->h);
+        glDrawArrays(GL_TRIANGLES, 0, 3);
+    }
+    glDeleteFramebuffers(1, &f), glDeleteTextures(1, &from);
+    put_back(&k);
+    static _Atomic int told;
+    if (!ok && atomic_fetch_add(&told, 1) < 20) k_say("gpu: a picture of a camera or video, %dx%d, cannot be painted: %#x", i->w, i->h, glGetError());
+    return ok;
+}
+
 static int64_t show_surface(Surface *s, Image *i) {
     Context *c = C();
     if (!c || !s || !i) return -L_EINVAL;
-    GLint draw, read, program, vao, view[4], tex; GLboolean on[6], mask[4];
-    static const GLenum caps[6] = { GL_BLEND, GL_CULL_FACE, GL_DEPTH_TEST, GL_SCISSOR_TEST, GL_STENCIL_TEST, GL_RASTERIZER_DISCARD };
     surface_fbo();
-    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &draw), glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &read), glGetIntegerv(GL_CURRENT_PROGRAM, &program), glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &vao);
-    glGetIntegerv(GL_VIEWPORT, view), glGetBooleanv(GL_COLOR_WRITEMASK, mask);
-    for (int k = 0; k < 6; k++) { on[k] = glIsEnabled(caps[k]); if (on[k]) glDisable(caps[k]); }
-    glActiveTexture(GL_TEXTURE0);
-    glGetIntegerv(GL_TEXTURE_BINDING_2D, &tex);
-    GLint sampler; glGetIntegerv(GL_SAMPLER_BINDING, &sampler);
-    if (sampler) glBindSampler(0, 0);
+    kept k; put_aside(&k);
     if (!c->copier) make_copier(c);
     GLuint t, f;
     glGenTextures(1, &t), glBindTexture(GL_TEXTURE_2D, t);
@@ -393,13 +467,8 @@ static int64_t show_surface(Surface *s, Image *i) {
         free(all);
 #endif
     } else { ok = false; k_say("gpu: cannot draw into a buffer of %dx%d: %#x", i->w, i->h, glGetError()); }
-    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, (GLuint)draw), glBindFramebuffer(GL_READ_FRAMEBUFFER, (GLuint)read);
     glDeleteFramebuffers(1, &f), glDeleteTextures(1, &t);
-    glBindTexture(GL_TEXTURE_2D, (GLuint)tex), glUseProgram((GLuint)program), glBindVertexArray((GLuint)vao);
-    if (sampler) glBindSampler(0, (GLuint)sampler);
-    glActiveTexture(GL_TEXTURE0 + (GLenum)c->unit);
-    glViewport(view[0], view[1], view[2], view[3]), glColorMask(mask[0], mask[1], mask[2], mask[3]);
-    for (int k = 0; k < 6; k++) if (on[k]) glEnable(caps[k]);
+    put_back(&k);
     GLenum wrong; static _Atomic int told;
     while ((wrong = glGetError())) if (atomic_fetch_add(&told, 1) < 200) k_say("gpu: error %#x since the last picture of %dx%d", wrong, i->w, i->h);
     uint64_t from = k_now();
@@ -449,7 +518,7 @@ static int64_t other(uint64_t n, const uint64_t *a) {
             if (![EAGLContext setCurrentContext:c ? c->gl : nil]) return -L_EINVAL;
             bool first = c != C();
             set_current(c, s), k_self()->pinned = c != nil;
-            pthread_set_qos_class_self_np(c ? QOS_CLASS_USER_INTERACTIVE : QOS_CLASS_USER_INITIATED, 0);      /* who draws goes before a hundred services */
+            k_grade(c != nil);      /* who draws goes before a hundred services */
             if (c && s) {
                 GLuint f = surface_fbo();
                 if (first) {                                /* whatever stood for its old surface */
@@ -464,7 +533,7 @@ static int64_t other(uint64_t n, const uint64_t *a) {
             return 0;
         }
         case GPU_SHOW: return show_surface(thing(a[0], Surface.class), image_of((int)a[1], (int)a[2], (int)a[3], (int)a[4], a[5]));
-        case GPU_IMAGE: { Image *i = image_of((int)a[0], (int)a[1], (int)a[2], (int)a[3], a[4]); return i ? keep(i) : -L_EINVAL; }
+        case GPU_IMAGE: { Image *i = image_of((int)a[0], (int)a[1], (int)a[2], (int)a[3], a[4]); if (i && a[5] >= 24 && a[5] <= 27) i->video = (int)a[5]; return i ? keep(i) : -L_EINVAL; }
         case GPU_FENCE: if (C()) glFlush(); return -1;
         }
         return -L_ENOSYS;
@@ -496,7 +565,7 @@ int64_t k_gpu(k_thread *t, uint64_t nr) {
     const uint64_t x[8] = { (uint64_t)t, nr };
     return (int64_t)((caller)k_gpu_call)(gpu, x, NULL, NULL, 0, stack + SIZE);
 }
-void k_gpu_thread_gone(void) { if (current_c || current_s) { @autoreleasepool { glFlush(), [EAGLContext setCurrentContext:nil], set_current(nil, nil); } pthread_set_qos_class_self_np(QOS_CLASS_USER_INITIATED, 0); } }
+void k_gpu_thread_gone(void) { if (current_c || current_s) { @autoreleasepool { glFlush(), [EAGLContext setCurrentContext:nil], set_current(nil, nil); } k_grade(0); } }
 /* A program has ended: what it did not give back. */
 void k_gpu_gone(int pid) {
     pthread_mutex_lock(&things_m);
