@@ -48,7 +48,7 @@ def main(system, haps, *only):
         installed["install_list"] = [e for e in installed["install_list"] if os.path.basename(e["app_dir"]) not in (folder, *stock)]
         installed["install_list"].append({"app_dir": f"/system/app/{folder}", "removable": False})
         os.makedirs(f"{folders}/{folder}", exist_ok=True)
-        shutil.copyfile(hap, f"{folders}/{folder}/{name}.hap")
+        shutil.copyfile(hap, f"{folders}/{folder}/{'Harbor-' if beside else ''}{name}.hap")
         with zipfile.ZipFile(hap) as z:
             bundle = json.loads(z.read("module.json"))["app"]["bundleName"]
         for e in rights["install_list"]:                            # rights of a stock app go to ours of the same name only if its signer is listed
