@@ -4,4 +4,5 @@
 browser app.harbor.browser com.ohos.browser
 calendar com.ohos.calendar
 calculator com.example.distributedcalc
+notes app.harbor.notes com.ohos.note
 camera app.harbor.camera com.ohos.camera/Camera.hap      # what other apps open to take a photo, cameraPicker.hap, stays

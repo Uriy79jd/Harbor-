@@ -1,8 +1,11 @@
 import UIAbility from '@ohos.app.ability.UIAbility';
 import window from '@ohos.window';
-import { KeyboardAvoidMode } from '@ohos.arkui.UIContext';
+import type { KeyboardAvoidMode } from '@ohos.arkui.UIContext';
 import { Room } from '../common/Room';
 import { store } from '../model/Store';
+
+/** KeyboardAvoidMode.RESIZE; the name itself is not there at run time. */
+const RESIZE: number = 1;
 
 export default class NotesAbility extends UIAbility {
   onWindowStageCreate(stage: window.WindowStage): void {
@@ -13,7 +16,7 @@ export default class NotesAbility extends UIAbility {
         console.error(`Harbor notes: no page: ${JSON.stringify(e)}`);
         return;
       }
-      stage.getMainWindowSync().getUIContext().setKeyboardAvoidMode(KeyboardAvoidMode.RESIZE);
+      stage.getMainWindowSync().getUIContext().setKeyboardAvoidMode(RESIZE as KeyboardAvoidMode);
     });
   }
 
