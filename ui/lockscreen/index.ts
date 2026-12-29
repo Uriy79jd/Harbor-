@@ -5,41 +5,54 @@ import { clear, dressNamed, glass, nothing } from '../sceneboard/Glass';
 const TINT = '#2EFFFFFF';     // left without a color, the glass turns dark over bright parts of the wallpaper, and each widget looks another way
 const DATE = 46;              // the date stands this deep under the clock, but the row starts right at the digits
 
-/* When the lock screen is made with a row of widgets, the page is sometimes never laid out: everything is there and has no size, until the screen goes
- * off and on. Then the page leaves the picture for a moment and comes back, which has it laid out. */
+/* Made while the screen is on, the lock screen's page is sometimes never laid out: everything is there and has no size, until the screen goes off and
+ * on. Its outermost Stack is then marked as waiting for a layout that the engine has dropped, and whatever asks from inside ends at that mark. Only a
+ * change of that Stack's own size goes past it, to what lies around it. */
 declare const ViewStackProcessor: Object;
-let away: Object | undefined;
-function layOut(page: Object, id: number, tries: number = 0): void {
+const current = (): number => ViewStackProcessor['GetElmtIdToAccountFor']() as number;
+const seen: WeakSet<Object> = new WeakSet();
+let root: { page: Object, id: number } | undefined, narrow = false;
+function layOut(page: Object, tries: number = 0): void {
   setTimeout(() => {
     try {
-      const home = page['getUIContext']()?.getFrameNodeById('MainPageView_Screen_Lock_Home') as Object | null;
-      const size = home?.['getMeasuredSize']() as Object | undefined;
-      if (size && size['width'] === 0) {
-        console.warn('harbor: the lock screen is without a size, once more');
-        away = page;
-        page['UpdateElement'](id);
-        away = undefined;
-        setTimeout(() => page['UpdateElement'](id), 32);
+      const size = page['getUIContext']()?.getFrameNodeById('MainPageView_Screen_Lock_Home')?.getMeasuredSize() as Object | undefined;
+      if (size && size['width'] === 0 && root) {
+        const { page: outer, id } = root;
+        console.warn('harbor: the lock screen has no size yet, asked for again');
+        narrow = true;
+        try {
+          outer['UpdateElement'](id);
+        } finally {
+          narrow = false;
+        }
+        setTimeout(() => outer['UpdateElement'](id), 50);
       }
-      if (tries < 12 && !(size && (size['width'] as number) > 0)) {
-        layOut(page, id, tries + 1);
+      if (tries < 30 && !(size && (size['width'] as number) > 0)) {
+        layOut(page, tries + 1);
       }
     } catch (e) {
-      away = undefined;
       console.error(`harbor: the lock screen's size: ${(e as Error)?.message}`);
     }
-  }, tries < 4 ? 250 : 1000);
+  }, tries ? 1000 : 400);
 }
 
 export function start(): void {
-  const seen: WeakSet<Object> = new WeakSet();
+  dressNamed('SCBScreenLock', {
+    'Stack.id': (old, args, page) => {
+      old(...args);
+      if (args[0] as Object === 'ScreenLockRootComponent') {
+        root = { page: page, id: current() };
+      }
+    },
+    'Stack.width': (old, args, page) => old(...(narrow && root?.page === page && root.id === current() ? ['99.9%'] : args)),
+  });
   dressNamed('MainPageView', {
     'Stack.visibility': (old, args, page) => {
+      old(...args);
       if (!seen.has(page)) {
         seen.add(page);
-        layOut(page, ViewStackProcessor['GetElmtIdToAccountFor']() as number);
+        layOut(page);
       }
-      old(...(away === page ? [Visibility.None] : args));
     },
   });
   // the row is laid out below the clock, but it has no name of its own, and then nothing of the whole page is laid out

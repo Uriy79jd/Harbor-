@@ -30,7 +30,6 @@ jobs:
           bash gpu/build.sh stock
           bash addons/build.sh stock
           python3 apps/build.py haps && python3 apps/install.py stock haps
-          bash ui/lockscreen/install.sh stock
           python3 ui/build.py stock
           HARBOR_PLATFORM=2 ../py/bin/python convert/pack.py stock packs
           du -sh packs
