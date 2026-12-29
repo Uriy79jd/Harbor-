@@ -630,7 +630,18 @@ static int64_t mount(uint64_t src, uint64_t at, uint64_t type, uint64_t flags) {
     lock(&ns->l);
     ns->m = realloc(ns->m, sizeof *ns->m * (size_t)(ns->n + 1));
     char abs[NAME * 2]; snprintf(abs, sizeof abs, "%s%s", ns->root, strcmp(t->seen, "/") ? t->seen : "");
+    int before = ns->n;
     ns->m[ns->n++] = (k_mount){ strdup(*abs ? abs : "/"), strdup(to), strdup(kind), flags & 1 };
+    if ((flags & (4096 | 16384)) == (4096 | 16384)) {       /* with all that is mounted below it, as an app's /storage/media with its local */
+        char from[NAME * 2]; size_t n = (size_t)snprintf(from, sizeof from, "%s%s", ns->root, strcmp(s->seen, "/") ? s->seen : "");
+        for (int i = 0; i < before; i++) {
+            const char *rest = ns->m[i].at + n;
+            if (strncmp(ns->m[i].at, from, n) || *rest != '/' || !rest[1] || below(ns->m[i].at, *abs ? abs : "/", strlen(*abs ? abs : "/"))) continue;
+            char at2[NAME * 3]; snprintf(at2, sizeof at2, "%s%s", abs, rest);
+            ns->m = realloc(ns->m, sizeof *ns->m * (size_t)(ns->n + 1));
+            ns->m[ns->n++] = (k_mount){ strdup(at2), strdup(ns->m[i].to), strdup(ns->m[i].kind), ns->m[i].ro };
+        }
+    }
     unlock(&ns->l);
 out:
     free(t), free(s);

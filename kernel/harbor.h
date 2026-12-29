@@ -26,6 +26,8 @@ int harbor_running(void);                   /* how many programs run */
 void harbor_list(char *text, size_t room);  /* a line for each: number, parent, threads, memory in MB, name */
 void harbor_memory(uint64_t of[4]);         /* bytes of address space: all, code, closed reservations, writable */
 void harbor_busy(char *text, size_t room);  /* one line: which threads used the processor since the last call */
+void harbor_sample(void);                    /* looks at what every busy thread does right now; harbor_sampled tells what was found, in shares of one core */
+void harbor_sampled(char *text, size_t room);
 void harbor_uses(char *text, size_t room);  /* what the address space goes to */
 void harbor_missing(char *text, size_t room);        /* what programs asked for that the kernel does not know */
 
