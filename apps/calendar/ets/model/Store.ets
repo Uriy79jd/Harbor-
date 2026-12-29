@@ -171,7 +171,7 @@ class Store {
   async save(i: Item, before: Item): Promise<void> {
     let start = i.start, end = i.end;
     const old = before.whole;
-    if (old && old.recurrenceRule) {
+    if (old && old.recurrenceRule && i.repeat >= 0) {
       start = old.startTime + (i.start - before.start);
       end = start + (i.end - i.start);
     }

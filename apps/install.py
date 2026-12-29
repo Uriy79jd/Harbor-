@@ -27,10 +27,15 @@ def main(system, haps, *only):
         installed = json.load(f)
     with open(f"{etc}/install_list_capability.json") as f:
         rights = json.load(f)
+    with open(f"{etc}/install_list_permissions.json") as f:
+        granted = json.load(f)
     for name, folder, stock in apps():
         if only and name not in only:
             continue
         hap = f"{haps}/{name}.hap"
+        for package in [s for s in stock if s.endswith(".hap")]:    # only a part of a stock app
+            os.remove(f"{folders}/{package}")
+            stock.remove(package)
         for old in (folder, *stock):
             for package in glob.glob(f"{folders}/{old}/*.h[as]p"):
                 os.remove(package)
@@ -45,8 +50,13 @@ def main(system, haps, *only):
         for e in rights["install_list"]:                            # rights of a stock app go to ours of the same name only if its signer is listed
             if e["bundleName"] == bundle and signer(hap) not in e["app_signature"]:
                 e["app_signature"].append(signer(hap))
+        with open(f"{HERE}/{name}/app.json") as f:                  # what the app may do without asking, as the stock app before it
+            free = json.load(f).get("granted", [])
+        if free:
+            granted[:] = [e for e in granted if e["bundleName"] != bundle]
+            granted.append({"bundleName": bundle, "app_signature": [signer(hap)], "permissions": [{"name": p, "userCancellable": True} for p in free]})
         print(f"{bundle} in /system/app/{folder}")
-    for path, what in ((f"{etc}/install_list.json", installed), (f"{etc}/install_list_capability.json", rights)):
+    for path, what in ((f"{etc}/install_list.json", installed), (f"{etc}/install_list_capability.json", rights), (f"{etc}/install_list_permissions.json", granted)):
         os.remove(path)                                             # not through a link to another copy of the system
         with open(path, "w") as f:
             json.dump(what, f, indent=4)
