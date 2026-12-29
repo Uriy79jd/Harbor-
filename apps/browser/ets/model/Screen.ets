@@ -3,7 +3,7 @@
 import { window } from '@kit.ArkUI';
 import { say } from './Store';
 
-const BUTTONS = 48;                 // what Harbor's three buttons take; the system tells apps only 28, the height of its line for gestures
+const BUTTONS = 70;                 // the dock of the three buttons and the iPhone's own bar under it (system/buttons.py); the system tells apps only 28
 
 @ObservedV2
 export class Screen {

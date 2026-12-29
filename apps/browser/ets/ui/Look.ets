@@ -17,7 +17,7 @@ export interface GlassOptions {
 
 /** A veil in the glass, so that words on it can be read whatever page lies behind. The words are light on dark. */
 export function veil(dark: boolean, strong: boolean = false): string {
-  return dark ? (strong ? '#A61A1C24' : '#73181A22') : (strong ? '#A6F6F7FA' : '#73FAFBFD');
+  return dark ? (strong ? '#DE1A1C24' : '#73181A22') : (strong ? '#DEF6F7FA' : '#73FAFBFD');
 }
 
 const KINDS: GlassKind[] = [GlassKind.THIN, GlassKind.REGULAR, GlassKind.THICK];
