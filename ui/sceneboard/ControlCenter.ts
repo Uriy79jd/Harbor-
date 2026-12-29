@@ -1,11 +1,11 @@
 /* The control center: every button, slider and card is a piece of glass. */
 import { clear, dress, glass, glazed, nothing } from './Glass';
-import { ToggleComponent } from '@normalized:N&&&@ohos/controlcentercommon/src/main/ets/toggle/view/NewToggleBaseComponent&1.0.0';
-import { SliderButtonComponent } from '@normalized:N&&&@ohos/controlcentercommon/src/main/ets/sliderButton/SliderButtonComponent&1.0.0';
-import MediaCardLayout from '@normalized:N&&&@ohos/controlcentercomponent/src/main/ets/com/ohos/pages/newStyle/ControlCenterMediaCardLayout&1.0.0';
-import MediaCard from '@normalized:N&&&@ohos/mediacontrolcomponent/src/main/ets/default/pages/MediaCardComponent&1.0.0';
-import Header from '@normalized:N&&&@ohos/controlcentercomponent/src/main/ets/com/ohos/pages/newStyle/ControlCenterHeaderLayout&1.0.0';
-import { QuickToggleController } from '@normalized:N&&&@ohos/controlcentercomponent/src/main/ets/com/ohos/controller/QuickToggleController&1.0.0';
+import lazy { ToggleComponent } from '@normalized:N&&&@ohos/controlcentercommon/src/main/ets/toggle/view/NewToggleBaseComponent&1.0.0';
+import lazy { SliderButtonComponent } from '@normalized:N&&&@ohos/controlcentercommon/src/main/ets/sliderButton/SliderButtonComponent&1.0.0';
+import lazy MediaCardLayout from '@normalized:N&&&@ohos/controlcentercomponent/src/main/ets/com/ohos/pages/newStyle/ControlCenterMediaCardLayout&1.0.0';
+import lazy MediaCard from '@normalized:N&&&@ohos/mediacontrolcomponent/src/main/ets/default/pages/MediaCardComponent&1.0.0';
+import lazy Header from '@normalized:N&&&@ohos/controlcentercomponent/src/main/ets/com/ohos/pages/newStyle/ControlCenterHeaderLayout&1.0.0';
+import lazy { QuickToggleController } from '@normalized:N&&&@ohos/controlcentercomponent/src/main/ets/com/ohos/controller/QuickToggleController&1.0.0';
 
 const ON = '#E60A59F7';
 
