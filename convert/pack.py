@@ -15,6 +15,7 @@ SYSTEM has system/, vendor/ and links.txt (system/get_system.sh). OUT gets:
 import glob
 import hashlib
 import os
+import re
 import shutil
 import struct
 import subprocess
@@ -187,7 +188,15 @@ def main():
     settings = os.path.join(tmp.name, "harbor.para")
     with open(os.path.join(here, "../system/harbor.para")) as f, open(settings, "w") as to:
         to.write(f.read() + f"\n# made by convert/pack.py from the system apps\nconst.product.incremental.version = {apps.hexdigest()[:16]}\n")
+    # All sound starts at OpenHarmony's full volume, so that the iPhone's own buttons decide how loud it is.
+    volumes, volume = "system/etc/audio/audio_volume_config.xml", os.path.join(tmp.name, "volume.xml")
+    with open(f"{source}/{volumes}") as f, open(volume, "w") as to:
+        text, times = re.subn(r'(maxidx="(\d+)" defaultidx=)"\d+"', r'\1"\2"', f.read())
+        to.write(text)
+    if not times:
+        raise SystemExit(f"{volumes} is not as expected")
     ours = [("system/etc/app/install_list_capability.json", signers, "644"),
+            (volumes, volume, "644"),
             ("system/etc/param/ohos_const/harbor.para", settings, "500"),                        # Harbor's own settings of the stock system
             *((f, f"../system/files/{f}", "644") for f in ("system/etc/communication/netmanager_ext/ethernet_interfaces.json", "system/etc/camera/CameraProfiles.json", "vendor/etc/window/resources/display_manager_config.xml"))]
     for name, mine, mode in ours:

@@ -8,6 +8,7 @@
 void film_ready(void (*say)(NSString *));           /* film.m */
 void radio_ready(void (*say)(NSString *));          /* radio.m */
 void sound_ready(void (*say)(NSString *));          /* sound.m */
+void movie_ready(void (*say)(NSString *));          /* movie.m */
 #include <mach/mach.h>
 #include <os/lock.h>
 #include <os/proc.h>
@@ -24,12 +25,13 @@ void sound_ready(void (*say)(NSString *));          /* sound.m */
 #endif
 
 /* ---- the log: a ring in a mapped file, so that it is still there when the app has crashed ---- */
-enum { RING = 6 << 20, NOTES = 256 << 10 };
+enum { RING = 6 << 20, NOTES = 256 << 10, KEPT = 48 << 10 };
 typedef struct {
-    char mark[8];                           /* "harbor1" */
+    char mark[8];                           /* "harbor2" */
     _Atomic uint64_t written;
     _Atomic int state;                      /* 0 not started, 1 running, 2 in the background, 3 ended as it should */
     char notes[NOTES];                      /* how things stood last, written every second */
+    _Atomic uint32_t kept_n; char kept[KEPT];       /* what Harbor itself and the graphics said, from the start on: the ring has long lost it */
     char text[RING];
 } record;
 static record *now;
@@ -44,8 +46,14 @@ static void add(const char *s, size_t n) {
     now->written += n;
     os_unfair_lock_unlock(&log_lock);
 }
-static void output(void *user, int fd, const char *s, size_t n) { add(s, n); }
-static void say(NSString *s) { const char *t = [s stringByAppendingString:@"\n"].UTF8String; add(t, strlen(t)); }
+static void keep(const char *s, size_t n) {
+    os_unfair_lock_lock(&log_lock);
+    uint32_t at = now->kept_n;
+    if (at + n <= KEPT) memcpy(now->kept + at, s, n), now->kept_n = at + (uint32_t)n;
+    os_unfair_lock_unlock(&log_lock);
+}
+static void output(void *user, int fd, const char *s, size_t n) { add(s, n); if (n < 400 && (memmem(s, n, " kernel: gpu: ", 14) || memmem(s, n, " kernel: camera: ", 17))) keep(s, n); }
+static void say(NSString *s) { const char *t = [[NSString stringWithFormat:@"[%.1f] %@\n", CFAbsoluteTimeGetCurrent() - began, s] UTF8String]; add(t, strlen(t)), keep(t, strlen(t)); }
 
 static NSString *folder(void) { return NSSearchPathForDirectoriesInDomains(NSApplicationSupportDirectory, NSUserDomainMask, YES)[0]; }
 static NSString *in_folder(NSString *n) { return [folder() stringByAppendingPathComponent:n]; }
@@ -55,8 +63,8 @@ static record *map(NSString *path, bool make) {
     if (fd < 0 || (make && ftruncate(fd, sizeof(record))) || fstat(fd, &s) || s.st_size != sizeof(record)) { if (fd >= 0) close(fd); return NULL; }
     record *r = mmap(NULL, sizeof *r, make ? PROT_READ | PROT_WRITE : PROT_READ, make ? MAP_SHARED : MAP_PRIVATE, fd, 0);
     close(fd);
-    if (r == MAP_FAILED || (!make && memcmp(r->mark, "harbor1", 8))) return NULL;
-    if (make) memcpy(r->mark, "harbor1", 8);
+    if (r == MAP_FAILED || (!make && memcmp(r->mark, "harbor2", 8))) return NULL;
+    if (make) memcpy(r->mark, "harbor2", 8);
     return r;
 }
 
@@ -79,8 +87,8 @@ static char busy[24][400]; static int busy_at;
 static void note(void) {
     static os_unfair_lock one = OS_UNFAIR_LOCK_INIT; os_unfair_lock_lock(&one);
     uint64_t from = clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
-    static char list[NOTES / 2], missing[NOTES / 8], uses[4096];
-    harbor_list(list, sizeof list), harbor_missing(missing, sizeof missing), harbor_uses(uses, sizeof uses);
+    static char list[NOTES / 2], missing[NOTES / 8], uses[4096], sampled[16384];
+    harbor_list(list, sizeof list), harbor_missing(missing, sizeof missing), harbor_uses(uses, sizeof uses), harbor_sampled(sampled, sizeof sampled);
     uint64_t m[4]; harbor_memory(m);
     task_vm_info_data_t v; mach_msg_type_number_t n = TASK_VM_INFO_COUNT;
     if (task_info(mach_task_self(), TASK_VM_INFO, (task_info_t)&v, &n)) memset(&v, 0, sizeof v);
@@ -89,9 +97,9 @@ static void note(void) {
     for (int i = 0; i < 24; i++) { const char *b = busy[(busy_at + i) % 24]; if (*b) w += (size_t)snprintf(who + w, sizeof who - w, "%s\n", b); }
     double took = (double)(clock_gettime_nsec_np(CLOCK_UPTIME_RAW) - from) / 1e6;
     double drawn[3]; harbor_drawing(drawn);
-    snprintf(next, sizeof next, "after %.0f s: %d programs; %llu pictures shown, the last one %.1f s ago; the graphics chip took %.1f ms for each lately, %.0f ms at most, with %.1f ms between them while something moved; memory used %llu MB, still allowed %zu MB; address space %llu MB for programs (code %llu, closed %llu, writable %llu), %llu MB in all, largest possible address %#llx; asking for this took %.0f ms\n\nWho used the processor\n%s\n%s\nPrograms\n%s\nAsked for but not there\n%s",
+    snprintf(next, sizeof next, "after %.0f s: %d programs; %llu pictures shown, the last one %.1f s ago; the graphics chip took %.1f ms for each lately, %.0f ms at most, with %.1f ms between them while something moved; memory used %llu MB, still allowed %zu MB; address space %llu MB for programs (code %llu, closed %llu, writable %llu), %llu MB in all, largest possible address %#llx; asking for this took %.0f ms\n\nWho used the processor\n%s\nWhat it did while something moved, in shares of one core\n%s\n%s\nPrograms\n%s\nAsked for but not there\n%s",
              CFAbsoluteTimeGetCurrent() - began, harbor_running(), (unsigned long long)pictures, CFAbsoluteTimeGetCurrent() - last_picture, drawn[0], drawn[1], drawn[2], (unsigned long long)v.phys_footprint >> 20, os_proc_available_memory() >> 20, (unsigned long long)m[0] >> 20, (unsigned long long)m[1] >> 20,
-             (unsigned long long)m[2] >> 20, (unsigned long long)m[3] >> 20, (unsigned long long)v.virtual_size >> 20, (unsigned long long)v.max_address, took, who, uses, list, missing);
+             (unsigned long long)m[2] >> 20, (unsigned long long)m[3] >> 20, (unsigned long long)v.virtual_size >> 20, (unsigned long long)v.max_address, took, who, sampled, uses, list, missing);
     memcpy(now->notes, next, sizeof next);
     os_unfair_lock_unlock(&one);
 }
@@ -112,6 +120,8 @@ static NSString *report(const record *r, bool all) {
         if ([l containsString:@" ended, status"] || [l containsString:@" ended by "] || [l containsString:@" kernel: gpu: "] || [l containsString:@"address space"] || [l containsString:@" kernel: no "] || [l containsString:@"]: no place for "] || [l containsString:@" is taken"] || [l containsString:@"kernel: signal"] || [l containsString:@"called from"] || [l containsString:@"harbor:"] || [l containsString:@"not there:"] || [l containsString:@" log F "] || [l containsString:@"exit with signal"])
             [out addObject:l.length > 300 ? [l substringToIndex:300] : l];
     if (out.count > 300) [out removeObjectsInRange:NSMakeRange(100, out.count - 300)];
+    NSString *kept = [[NSString alloc] initWithBytes:r->kept length:MIN(r->kept_n, (uint32_t)KEPT) encoding:NSISOLatin1StringEncoding];
+    [s appendFormat:@"\nWhat Harbor said\n%@\n", kept];
     [s appendFormat:@"\nWhat stands out\n%@\n", [out componentsJoinedByString:@"\n"]];
     NSArray *end = lines.count > 250 ? [lines subarrayWithRange:NSMakeRange(lines.count - 250, 250)] : lines;
     [s appendString:@"\nThe end of the log\n"];
@@ -276,7 +286,7 @@ static void share_from(UIViewController *c, UIView *at, NSString *text) {
 /* ---- the one view controller ---- */
 @interface Main : UIViewController
 @end
-@implementation Main { Screen *screen; Splash *splash; UITextView *log; UIView *crash; UIButton *gear; CADisplayLink *link; NSTimer *timer; uint64_t logged; }
+@implementation Main { Screen *screen; Splash *splash; UITextView *log; UIView *crash; UIButton *gear; CADisplayLink *link; NSTimer *timer; dispatch_source_t sampler; uint64_t logged; }
 - (BOOL)prefersStatusBarHidden { return YES; }
 - (BOOL)prefersHomeIndicatorAutoHidden { return NO; }
 - (UIRectEdge)preferredScreenEdgesDeferringSystemGestures { return UIRectEdgeAll; }
@@ -362,6 +372,10 @@ static void share_from(UIViewController *c, UIView *at, NSString *text) {
 - (void)start {
     link = [CADisplayLink displayLinkWithTarget:self selector:@selector(frame)];
     [link addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
+    sampler = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, dispatch_get_global_queue(QOS_CLASS_USER_INTERACTIVE, 0));
+    dispatch_source_set_timer(sampler, DISPATCH_TIME_NOW, 7 * NSEC_PER_MSEC, NSEC_PER_MSEC);
+    dispatch_source_set_event_handler(sampler, ^{ if (CFAbsoluteTimeGetCurrent() - last_picture < 0.1) harbor_sample(); });
+    dispatch_resume(sampler);
     timer = [NSTimer scheduledTimerWithTimeInterval:1 target:self selector:@selector(second) userInfo:nil repeats:YES];
     now->state = 1, began = CFAbsoluteTimeGetCurrent();
     harbor_screen((int)screen_w, (int)screen_h, 60);
@@ -377,7 +391,7 @@ static void share_from(UIViewController *c, UIView *at, NSString *text) {
         char why[700] = "";
         say([@"harbor: " stringByAppendingString:device()]);
         if (!harbor_init(system.fileSystemRepresentation, root.fileSystemRepresentation, output, NULL, why, sizeof why)) { [self cannot:@"start" why:why]; return; }
-        film_ready(say), radio_ready(say), sound_ready(say);
+        film_ready(say), radio_ready(say), sound_ready(say), movie_ready(say);
         const char *echo[] = { "/system/bin/toybox", "uname", "-a", NULL };
         int p = harbor_start(echo[0], echo, why, sizeof why);
         say([NSString stringWithFormat:@"harbor: the first program ended with %d %s", p < 0 ? p : harbor_wait(p, 20000), why]);
@@ -390,6 +404,7 @@ static void share_from(UIViewController *c, UIView *at, NSString *text) {
     [t start];
 }
 - (void)frame {
+    harbor_beat((uint64_t)(MAX(CACurrentMediaTime() - link.timestamp, 0) * 1e9));
     [screen look];
     if (!splash || !splash.over || !screen.alive) return;
     UIView *over = splash; splash = nil;

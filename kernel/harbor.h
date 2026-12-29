@@ -26,6 +26,8 @@ int harbor_running(void);                   /* how many programs run */
 void harbor_list(char *text, size_t room);  /* a line for each: number, parent, threads, memory in MB, name */
 void harbor_memory(uint64_t of[4]);         /* bytes of address space: all, code, closed reservations, writable */
 void harbor_busy(char *text, size_t room);  /* one line: which threads used the processor since the last call */
+void harbor_sample(void);                    /* looks at what every busy thread does right now; harbor_sampled tells what was found, in shares of one core */
+void harbor_sampled(char *text, size_t room);
 void harbor_uses(char *text, size_t room);  /* what the address space goes to */
 void harbor_missing(char *text, size_t room);        /* what programs asked for that the kernel does not know */
 
@@ -35,6 +37,7 @@ void harbor_screen(int width, int height, int refresh);     /* in pixels, before
 typedef struct { uint64_t number; int width, height, stride; bool swapped; const void *pixels; void *surface, *held; } harbor_frame;      /* 4 bytes each: blue, green, red, unused; swapped: red first; surface: its IOSurface */
 bool harbor_frame_get(harbor_frame *f, uint64_t last);
 void harbor_frame_put(harbor_frame *f);
+void harbor_beat(uint64_t ago);              /* the screen has begun a new picture so many ns ago */
 int harbor_brightness(void);
 void harbor_drawing(double of[3]);           /* of the last pictures: milliseconds the GPU took on average, the longest, and from one to the next while they came quickly */                /* 0 to 255, as the system wants it */
 void harbor_touch(int finger, int phase, int x, int y);     /* 0 down, 1 moved, 2 up */
@@ -54,6 +57,15 @@ void harbor_sound_give(const int16_t *from, int frames, int channels);
 /* Vibration: for so many milliseconds (0: stop), its strength and sharpness from 0 to 100. Set before booting. */
 typedef void (*harbor_vibrate)(int ms, int strength, int sharpness);
 void harbor_vibrator(harbor_vibrate f);
+/* Videos (H.264): the app makes them with the iPhone's own encoder. Set before booting; without this no video can be recorded. */
+typedef struct { int32_t width, height, fps, bitrate, key_every, profile; bool steady; } harbor_movie;    /* bitrate 0: what fits. key_every: so many pictures; 0: each stands for itself. profile: 0 baseline, 1 main, 2 high */
+typedef struct {
+    const uint8_t *plane[3]; int32_t stride[3];     /* brightness, blue, red. None at all: give what a player must know first (SPS and PPS) */
+    int32_t bitrate; int64_t at; bool key;          /* at: millionths of a second. key: this one must stand for itself, and in the answer: it does */
+    uint8_t *to; uint32_t room, bytes;              /* the answer, each part after 0 0 0 1 */
+} harbor_movie_picture;
+typedef struct { void *(*begin)(const harbor_movie *); bool (*picture)(void *movie, harbor_movie_picture *); void (*end)(void *movie); } harbor_movie_maker;
+void harbor_movies(const harbor_movie_maker *m);
 /* Bluetooth, as far as iOS lets an app use it: low-energy devices, each with an address that we give it. Before booting, say how to use it; without
  * this there is none. What is asked is answered with the functions below, from any thread, also at once. */
 typedef struct { uint8_t kind, properties, uuid[16]; } harbor_gatt;      /* what a device offers, in order: 1 service, 2 characteristic, 3 descriptor; the identifier begins with its last byte */

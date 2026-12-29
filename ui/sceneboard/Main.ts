@@ -9,7 +9,7 @@ import { parts } from './Parts';
 function step(name: string, work: () => void): void {
   try {
     work();
-    console.info(`harbor: ${name} is dressed`);
+    console.warn(`harbor: ${name} is dressed`);
   } catch (e) {
     console.error(`harbor: ${name}: ${(e as Error)?.message} ${(e as Error)?.stack}`);
   }
