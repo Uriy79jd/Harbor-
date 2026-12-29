@@ -9,6 +9,7 @@ library() {     # SOURCE FILE
 }
 library coldstart.c "$to/appspawn/common/libharbor_coldstart.z.so"
 library safemode.c "$to/platformsdk/libdsmm_innersdk.z.so"
+library encoder.c "$to/libavcenc_ohos.z.so"
 library chip.c "$vendor/libbt_vendor.z.so"
 
 # The H.264 encoder: OpenH264 (BSD licence), one fixed version of it, with a few lines around it. The C++ library's own parts are not used but for
