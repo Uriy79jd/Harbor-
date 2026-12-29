@@ -11,6 +11,7 @@ import glob
 import hashlib
 import json
 import os
+import re
 import struct
 import subprocess
 import sys
@@ -37,8 +38,25 @@ def home_files(folder):
         f.write("".join(f"import {{ start as {p} }} from '@normalized:N&&&sceneboard/src/main/ets/harbor/{p}/index&';\n" for p in parts))
         f.write("export const parts: Record<string, () => void> = {" + ", ".join(parts) + "};\n")
     files = {"sceneboard/Parts": f"{folder}/Parts.ts"}
+    check(glob.glob(f"{HERE}/*/*.ts"))
     files.update((os.path.relpath(p, HERE)[:-3], p) for p in sorted(glob.glob(f"{HERE}/*/*.ts")) if not p.startswith(f"{HERE}/buttons/"))
     return [f"{path};&sceneboard/src/main/ets/harbor/{name}&;esm;sceneboard|sceneboard|1.0.0|src/main/ets/harbor/{name}.ts;sceneboard;false;ts" for name, path in files.items()]
+
+
+def check(files):
+    """Our files take names from each other; one that is not there, or is only a type, would keep the whole home screen from starting."""
+    for path in files:
+        with open(path) as f:
+            text = f.read()
+        for names, other in re.findall(r"^import (?:lazy )?\{([^}]*)\} from '\./(\w+)'", text, re.M):
+            other = os.path.join(os.path.dirname(path), other + ".ts")
+            if not os.path.isfile(other):
+                continue            # Parts.ts is made here
+            with open(other) as f:
+                there = set(re.findall(r"^export (?:function|const|let|class|enum) (\w+)", f.read(), re.M))
+            missing = {n.strip() for n in names.split(",")} - there
+            if missing:
+                raise SystemExit(f"{path}: {os.path.basename(other)} has no {', '.join(missing)} (a type needs 'import type')")
 
 
 def button_files(folder):
