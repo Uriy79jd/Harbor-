@@ -1,5 +1,5 @@
 """OpenHarmony's bar with the three buttons lies at the very bottom of the screen, where an iPhone shows its own home bar. This makes the bar
-48 high instead of 30; the buttons stand in its middle and so clear of the iPhone's.
+70 high instead of 30: a dock of 48 with the buttons (ui/buttons), and under it the room of the iPhone's.
 buttons.py APP CHANGED: APP is Floatingnavigation.hap."""
 import re
 import struct
@@ -10,7 +10,7 @@ import zlib
 CODE = "ets/modules.abc"
 # width, height, percentage ... of the bar, one after the other: load a number, keep it as the module's variable
 BAR = re.compile(rb"\x62\xa0\x0a\x00\x00\x7c.\x62(\x1e\x00\x00\x00)\x7c.\x62\xc8\x00\x00\x00\x7c.\x62\x10\x00\x00\x00\x7c.", re.S)
-HEIGHT = 48
+HEIGHT = 70
 
 
 def raise_bar(code):

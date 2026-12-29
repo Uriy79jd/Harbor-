@@ -17,7 +17,7 @@ jobs:
         id: packs
         with:
           path: packs
-          key: ios-${{ hashFiles('convert/**', 'system/**', 'gpu/**', 'addons/**', 'apps/**') }}
+          key: ios-${{ hashFiles('convert/**', 'system/**', 'gpu/**', 'addons/**', 'apps/**', 'ui/**') }}
       - uses: actions/cache@v4               # system/sign.py needs OpenHarmony's SDK
         if: steps.packs.outputs.cache-hit != 'true'
         with: { path: ~/.cache/harbor-sdk, key: ohos-sdk-7.0 }
@@ -30,6 +30,7 @@ jobs:
           bash gpu/build.sh stock
           bash addons/build.sh stock
           python3 apps/build.py haps && python3 apps/install.py stock haps
+          python3 ui/build.py stock
           HARBOR_PLATFORM=2 ../py/bin/python convert/pack.py stock packs
           du -sh packs
       - run: tar -cf - packs | gzip -1 > packs.tgz
