@@ -1,5 +1,5 @@
 /* The control center: every button, slider and card is a piece of glass. */
-import { clear, dress, glass, nothing } from './Glass';
+import { clear, dress, glass, glazed, nothing } from './Glass';
 import { ToggleComponent } from '@normalized:N&&&@ohos/controlcentercommon/src/main/ets/toggle/view/NewToggleBaseComponent&1.0.0';
 import { SliderButtonComponent } from '@normalized:N&&&@ohos/controlcentercommon/src/main/ets/sliderButton/SliderButtonComponent&1.0.0';
 import MediaCardLayout from '@normalized:N&&&@ohos/controlcentercomponent/src/main/ets/com/ohos/pages/newStyle/ControlCenterMediaCardLayout&1.0.0';
@@ -27,17 +27,17 @@ export function controlCenter(): void {
     'Row.backgroundColor': clear,
     'Row.backgroundBrightnessInternal': nothing,
     'RelativeContainer.backgroundColor': clear,
-    'RelativeContainer.backgroundBrightnessInternal': (_old, _args, _page, part) => (part['systemMaterial'] as Function)(glass()),
+    'RelativeContainer.backgroundBrightnessInternal': glazed,
   });
   dress('SliderButtonComponent', SliderButtonComponent, {
-    'RelativeContainer.shadow': (_old, _args, _page, part) => (part['systemMaterial'] as Function)(glass()),
+    'RelativeContainer.shadow': glazed,
     'Row.backgroundColor': clear,
     'Row.backgroundBrightnessInternal': nothing,
     'Row.backgroundEffect': nothing,
     'Row.pointLight': nothing,
   });
   dress('MediaCardLayout', MediaCardLayout, {
-    'Column.pointLight': (_old, _args, _page, part) => (part['systemMaterial'] as Function)(glass()),
+    'Column.pointLight': glazed,
   });
   dress('MediaCard', MediaCard, {
     'Flex.backgroundColor': clear,
@@ -47,6 +47,6 @@ export function controlCenter(): void {
   });
   dress('Header', Header, {
     'Row.backgroundColor': clear,
-    'Row.backgroundBrightnessInternal': (_old, _args, _page, part) => (part['systemMaterial'] as Function)(glass()),
+    'Row.backgroundBrightnessInternal': glazed,
   });
 }

@@ -79,17 +79,19 @@ int harbor_boot(char *why, size_t room) {
 /* Done by OpenHarmony's own tools beside its start. The time zone: it asks early, and its own is Shanghai; what is set while it starts may be replaced by what it kept, so for the first minute it is looked at again and again. Its three buttons for back, home and
  * recent apps (0; its gestures are 1), since swiping up belongs to iOS: chosen once, as soon as there is a place to keep it. What is chosen later in Settings stays. The same
  * way its glass material is set to its clearest kind, with lit edges (0; 1 and 2 are milkier). */
-int harbor_settle(const char *zone, char *why, size_t room) {
+/* Language, region and 12 or 24 hours are the iPhone's too, until something was chosen in Settings; the stock ones are Chinese. */
+int harbor_settle(const char *zone, const char *locale, bool hours24, char *why, size_t room) {
     static const char script[] =
-        "(for n in 1 1 1 1 2 2 4 8 10 15 15; do sleep $n; z=$(param get persist.time.timezone); [ \"${z%% *}\" = \"$0\" ] || param set persist.time.timezone \"$0\"; done; "
-        "echo \"harbor: the time zone was to be $0 and is $(param get persist.time.timezone); $(date)\") & "
+        "(for n in 1 1 1 1 2 2 4 8 10 15 15; do sleep $n; z=$(param get persist.time.timezone); [ \"${z%% *}\" = \"$0\" ] || param set persist.time.timezone \"$0\"; "
+        "l=$(param get persist.global.locale); [ \"${l%-*}\" = \"$l\" ] && param set persist.global.language \"$1\" && param set persist.global.is24Hour $2 && param set persist.global.locale \"$1\"; done; "
+        "echo \"harbor: the time zone was to be $0 and is $(param get persist.time.timezone); $(date); the region is $(param get persist.global.locale)\") & "
         "db=/data/app/el1/0/database/com.ohos.settingsdata/entry/rdb/settingsdata.db; t=USER_SETTINGSDATA_100; "
         "for one in buttons:floatingNavigation glass:immersive_transparency_level; do (k=${one#*:}; done=/data/harbor-${one%%:*}; n=0; "
         "while [ ! -f $done ] && [ $n -lt 1200 ]; do n=$((n+1)); [ -f $db ] && "
         "sqlite3 $db \".timeout 2000\" \"update $t set VALUE = '0' where KEYWORD = '$k'\" "
         "\"insert into $t(KEYWORD, VALUE) select '$k', '0' where not exists (select 1 from $t where KEYWORD = '$k')\" 2>/dev/null && : > $done; "
         "sleep 0.1; done) & done; wait";
-    const char *argv[] = { "/system/bin/sh", "-c", script, zone, NULL };
+    const char *argv[] = { "/system/bin/sh", "-c", script, zone, locale, hours24 ? "true" : "false", NULL };
     return harbor_start(argv[0], argv, why, room);
 }
 
