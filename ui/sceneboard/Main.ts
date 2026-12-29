@@ -2,7 +2,8 @@
 import MainAbility from '@normalized:N&&&sceneboard/src/main/ets/MainAbility/MainAbility&';
 import { ResUtils } from '@normalized:N&&&@ohos/windowscene/src/main/ets/utils/ResourceUtils&1.0.0';
 import { controlCenter } from './ControlCenter';
-import { home, room } from './Home';
+import { buttons, home, room } from './Home';
+import { motion } from './Motion';
 import { parts } from './Parts';
 
 function step(name: string, work: () => void): void {
@@ -23,6 +24,8 @@ places['init'] = function (this: Object, ...args: Object[]): Object {
   if (!done) {
     done = true;
     step('the home screen', home);
+    step('the three buttons', buttons);
+    step('how apps open and close', motion);
     step('the control center', controlCenter);
     Object.keys(parts).forEach((name) => step(name, parts[name]));
   }

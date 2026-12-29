@@ -4,6 +4,9 @@ import lazy { AppIconCommonView } from '@normalized:N&&&@ohos/launchercommon/src
 import lazy { GetLayoutInfoFromConfig } from '@normalized:N&&&@ohos/launchercommon/src/main/ets/layoutconfig/GetLayoutInfoFromConfig&1.0.0';
 import lazy { FormCommonUtil } from '@normalized:N&&&@ohos/launchercommon/src/main/ets/utils/FormCommonUtil&1.0.0';
 import PhonePresetConstants from '@normalized:N&&&@ohos/phonebase/src/main/ets/common/constants/PhonePresetConstants&1.0.0';
+import settings from '@ohos:settings';
+import lazy { NaviBarSettingsDataMgr } from '@normalized:N&&&@ohos/phonebase/src/main/ets/SceneBoard/naviBar/settings/preference/NaviBarSettingsDataMgr&1.0.0';
+import lazy { GlobalContext } from '@normalized:N&&&@ohos/frameworkwrapper/src/main/ets/TsIndex&1.0.0';
 import { dressNamed, glazed, nothing } from './Glass';
 
 const CORNER = 0.27;                        // of an icon's width: a rounded square, as the system's own mask for icons has it
@@ -42,4 +45,22 @@ export function home(): void {
     'Column.backgroundColor': (old, args, page, part) =>
       args[0] === page['layoutOsr']?.['folderBgOsr']?.['backgroundColor'] ? glazed(old, args, page, part) : old(...args),
   });
+}
+
+/* The three buttons, chosen once and by OpenHarmony's own means: what harbor_settle writes into the settings from outside is sometimes not seen, when it
+ * comes just as the settings are first opened. What is chosen later in Settings stays. */
+export function buttons(): void {
+  const type = NaviBarSettingsDataMgr.prototype as Object, old = type['initData'] as Function;
+  type['initData'] = function (this: Object, ...args: Object[]): Object {
+    try {
+      const at = GlobalContext.getContext(), where = settings.domainName.USER_PROPERTY;
+      if (settings.getValueSync(at, 'harbor_buttons', '', where) !== '1') {
+        settings.setValueSync(at, 'floatingNavigation', '0', where);
+        settings.setValueSync(at, 'harbor_buttons', '1', where);
+      }
+    } catch (e) {
+      console.error(`harbor: the three buttons: ${(e as Error)?.message}`);
+    }
+    return old.apply(this, args);
+  };
 }
