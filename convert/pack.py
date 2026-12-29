@@ -197,12 +197,11 @@ def main():
         shutil.copyfile(os.path.join(here, mine), f"{out}/files/{name}")
         index[:] = [line for line in index if not line.startswith(f"F /{name} ")]
         index.append(f"F /{name} {os.path.getsize(f'{out}/files/{name}')} {mode}")
-    for library in ("libusb_camera_device_manager.z.so", "libusb_camera_pipeline_core.z.so"):
-        cameras = f"/vendor/lib64/{library}"
-        if any(name == cameras for name, _ in programs):
-            fixed = os.path.join(tmp.name, library)
-            subprocess.run([sys.executable, os.path.join(here, "../system/cameras.py"), source + cameras, fixed], check=True)
-            programs[:] = [(name, fixed if name == cameras else full) for name, full in programs]
+    for library in ("/vendor/lib64/libusb_camera_device_manager.z.so", "/vendor/lib64/libusb_camera_pipeline_core.z.so", "/system/lib64/platformsdk/libark_jsruntime.so"):
+        if any(name == library for name, _ in programs):
+            fixed = os.path.join(tmp.name, os.path.basename(library))
+            subprocess.run([sys.executable, os.path.join(here, "../system/libraries.py"), source + library, fixed], check=True)
+            programs[:] = [(name, fixed if name == library else full) for name, full in programs]
     pack, at, n, data_at = None, 0, 0, 0
 
     def finish():

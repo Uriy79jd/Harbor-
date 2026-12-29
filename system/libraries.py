@@ -1,7 +1,13 @@
-"""The image's service for USB cameras tells apps that every camera is at the back and that its sensor stands upright. Those of a phone do not: apps
+"""Small changes in place to libraries of the stock system.
+
+Cameras: the image's service for USB cameras tells apps that every camera is at the back and that its sensor stands upright. Those of a phone do not: apps
 expect the sensor turned by 90 degrees, as in any phone, and one of the two cameras at the front. This sets both properties in the library.
 Its other library turns a photo as the phone was held only if both sides are multiples of 16, as 1080 is not; it is told to leave out the few lines too many.
-cameras.py LIBRARY OUT"""
+
+The script engine: when an app's main thread is busy for some seconds, OpenHarmony writes down where it stands. For each frame it may then ask the
+second engine, that of ArkTS's static kind, which is found but has not begun in most programs, and the app ends by signal 11. It goes the way that
+is meant for a system without that engine.
+libraries.py LIBRARY OUT"""
 import os
 import struct
 import sys
@@ -26,6 +32,9 @@ CHANGES = {"libusb_camera_device_manager.z.so": {
 }, "libusb_camera_pipeline_core.z.so": {
     # RotJpegImg: "perfect" and "trim" of jpeg_transform_info, 1 and 0, become 0 and not 0.
     0x27f34: ((0xfd408d00,), (0x2f07e600,)),                # movi d0, #0xffffffff00000000
+}, "libark_jsruntime.so": {
+    # ark_parse_js_frame_info_local: cbz x8 becomes b, to the same place.
+    0x4bddc0: ((0xb4000168,), (0x1400000b,)),
 }}
 
 
