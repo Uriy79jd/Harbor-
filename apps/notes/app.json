@@ -1,0 +1,11 @@
+{
+  "app": { "bundleName": "app.harbor.notes", "vendor": "harbor", "versionCode": 2000000, "versionName": "2.0.0", "icon": "$media:icon", "label": "$string:notes_name" },
+  "module": {
+    "name": "entry", "type": "entry", "mainElement": "MainAbility", "pages": "$profile:main_pages",
+    "abilities": [{
+      "name": "MainAbility", "srcEntry": "./ets/ability/NotesAbility.ets", "label": "$string:notes_name", "icon": "$media:icon",
+      "startWindowIcon": "$media:icon", "startWindowBackground": "$color:ground", "exported": true,
+      "skills": [{ "entities": ["entity.system.home"], "actions": ["action.system.home"] }]
+    }]
+  }
+}

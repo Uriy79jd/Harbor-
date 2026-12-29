@@ -1,0 +1,20 @@
+{ "color": [
+  { "name": "start_background", "value": "#0B0D14" },
+  { "name": "text", "value": "#FFF4F6FB" },
+  { "name": "quiet", "value": "#A0F4F6FB" },
+  { "name": "faint", "value": "#50F4F6FB" },
+  { "name": "line", "value": "#1FF4F6FB" },
+  { "name": "accent", "value": "#FF3D9BFF" },
+  { "name": "now", "value": "#FFFF5A50" },
+  { "name": "chosen", "value": "#2EFFFFFF" },
+  { "name": "card", "value": "#1AFFFFFF" },
+  { "name": "block", "value": "#E6232838" },
+  { "name": "field", "value": "#24FFFFFF" },
+  { "name": "edge", "value": "#26FFFFFF" },
+  { "name": "sheet", "value": "#FF141824" },
+  { "name": "veil0", "value": "#000E1020" },
+  { "name": "veil1", "value": "#E60E1020" },
+  { "name": "back1", "value": "#FF101A33" },
+  { "name": "back2", "value": "#FF14122A" },
+  { "name": "back3", "value": "#FF0B0D14" }
+] }
