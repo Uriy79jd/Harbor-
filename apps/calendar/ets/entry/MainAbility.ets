@@ -5,16 +5,16 @@ import { Room } from '../common/Room';
 export default class MainAbility extends UIAbility {
   private stage: window.WindowStage | undefined = undefined;
 
-  onCreate(want: Want, _: AbilityConstant.LaunchParam): void {
+  onCreate(want: Want, launch: AbilityConstant.LaunchParam): void {
     this.reminded(want);
   }
 
-  onNewWant(want: Want, _: AbilityConstant.LaunchParam): void {
+  onNewWant(want: Want, launch: AbilityConstant.LaunchParam): void {
     this.reminded(want);
   }
 
-  private reminded(want: Want): void {          // calendar://com.ohos.calendar?event_id=2&start=1798516800000&end=...
-    const start = /[?&]start=(\d+)/.exec(want.uri ?? '');
+  private reminded(want?: Want): void {         // calendar://com.ohos.calendar?event_id=2&start=1798516800000&end=...
+    const start = /[?&]start=(\d+)/.exec(want?.uri ?? '');
     if (start) {
       AppStorage.setOrCreate('openAt', 0);
       AppStorage.setOrCreate('openAt', Number(start[1]));
