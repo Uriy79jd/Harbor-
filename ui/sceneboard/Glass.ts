@@ -69,14 +69,17 @@ export function dress(name: string, kind: Object, own: Rules): void {
 
 /* The same for a page whose file keeps it to itself: found by its name when it draws. */
 declare const ViewPU: Object;
-const named: Map<string, Rules> = new Map();
+const named: Map<string, Rules> = new Map(), ready: Set<Rules> = new Set();
 export function dressNamed(name: string, own: Rules): void {
-  Object.keys(own).forEach(watch);
   if (!named.size) {
     const type = (ViewPU as Function).prototype as Object;
     const old = type['observeComponentCreation2'] as Function;
     type['observeComponentCreation2'] = function (this: Object, draw: Function, part: Object): Object {
       const mine = named.get((this.constructor as Function).name);
+      if (mine && !ready.has(mine)) {
+        ready.add(mine);
+        Object.keys(mine).forEach(watch);
+      }
       return old.call(this, mine ? under(mine, this, draw) : draw, part);
     };
   }

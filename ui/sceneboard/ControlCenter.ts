@@ -15,7 +15,7 @@ const ON = '#E60A59F7';
 // what is there until a person arranges it anew
 const LONG = ['mediaCard', 'combined_slider', 'wifi_ui_extension', 'bluetooth_ui_extension', 'dark_mode', 'focus_mode', 'hotspot_tagged', 'mobile_data_tagged'];
 const MORE = ['dark_mode', 'CastToggle', 'location', 'air_plane'];      // what else may be a long button
-const ROUND = ['flashlight', 'ring_mode', 'auto_rotate', 'toggle_scanner', 'share', 'air_plane', 'mobile_data', 'hotspot', 'toggle_screenshot', 'toggle_screen_recorder',
+const ROUND = ['flashlight', 'ring_mode', 'auto_rotate', 'toggle_scanner', 'share', 'air_plane', 'toggle_screenshot', 'toggle_screen_recorder',
   'CastToggle', 'location', 'eye_comfort', 'nfc'];
 const WHITE = '#FFFFFFFF';
 const white: Rule = (old) => old(WHITE);
