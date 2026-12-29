@@ -234,11 +234,11 @@ struct Index {
   @Builder top() {
     Row({ space: GAP }) {
       if (engine.recording) {
-        GlassPanel({ w: undefined, h: BAR, corner: BAR / 2, inset: 0, side: Alignment.Center }) {
+        GlassPanel({ w: 108, h: BAR, corner: BAR / 2, inset: 0, side: Alignment.Center }) {
           Row({ space: 8 }) {
             Circle().width(10).height(10).fill('#FF453A')
             Text(this.time()).fontSize(17).fontWeight(FontWeight.Medium).fontColor(Color.White)
-          }.padding({ left: 18, right: 18 })
+          }
         }
       } else {
         if (engine.flashes) {
