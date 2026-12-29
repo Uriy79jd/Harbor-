@@ -32,7 +32,7 @@ struct Index {
   private leave: FullScreenExitHandler | undefined = undefined;
 
   aboutToAppear(): void {
-    this.getUIContext().setKeyboardAvoidMode(KeyboardAvoidMode.NONE);
+    this.getUIContext().setKeyboardAvoidMode(4 as KeyboardAvoidMode);
   }
 
   @Computed

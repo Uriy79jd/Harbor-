@@ -8,7 +8,6 @@
   },
   "module": {
     "name": "browser",
-    "srcEntry": "./ets/ability/MainAbility.ets",
     "mainElement": "MainAbility",
     "pages": "$profile:pages",
     "requestPermissions": [
