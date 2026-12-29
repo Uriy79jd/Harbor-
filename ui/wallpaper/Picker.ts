@@ -1,11 +1,10 @@
 /* The wallpaper picker: a pane of glass at the bottom with all wallpapers to swipe through, and Still or Live. What one taps is there at once, behind it. */
-import { ComponentContent, NodeController, typeNode } from '@ohos:arkui.node';
+import { NodeController, typeNode } from '@ohos:arkui.node';
 import { glass } from '@normalized:N&&&sceneboard/src/main/ets/harbor/sceneboard/Glass&';
 import { choose, chosen, FOLDER, NAMES } from './index';
 
 const ROOM = 104;             // the three buttons and the iPhone's bar below the pane
 const WHITE = '#FFFFFFFF', DARK = '#FF14182A';
-let open: Object | undefined;
 
 function make(ui: Object, kind: string, start?: Object, options?: Object): Object {
   const node: Object = typeNode.createNode(ui, kind);
@@ -13,16 +12,26 @@ function make(ui: Object, kind: string, start?: Object, options?: Object): Objec
   return node;
 }
 
-class Pane extends NodeController {
+/* Lies on the home screen all the time (index.ts puts it there) and is empty until it is opened. */
+export class Picker extends NodeController {
+  private shown = false;
   private more?: () => void;
-  constructor(more?: () => void) {
-    super();
+  open(more?: () => void): void {
+    this.shown = true;
     this.more = more;
+    this.rebuild();
   }
-  makeNode(ui: Object): Object {
+  close(): void {
+    this.shown = false;
+    this.rebuild();
+  }
+  makeNode(ui: Object): Object | null {
+    if (!this.shown) {
+      return null;
+    }
     let live = chosen().name ? chosen().live : true;
     const cards: Map<string, Object> = new Map(), sides: Object[] = [];
-    const close = (): void => closePicker(ui);
+    const close = (): void => this.close();
     const mark = (): void => {
       cards.forEach((card, name) => card['attribute']['border']({ width: name === chosen().name ? 3 : 0, color: WHITE, radius: 18 }));
       sides.forEach((side, i) => {
@@ -100,27 +109,4 @@ class Pane extends NodeController {
     mark();
     return all;
   }
-}
-
-function build(this: Object, pane: Object, parent: Object | null = null): void {
-  const page = (parent ?? this) as Object;
-  page['observeComponentCreation2'](() => {
-    NodeContainer.create(pane['node']);
-    NodeContainer.width('100%');
-    NodeContainer.height('100%');
-  }, NodeContainer);
-}
-
-export function closePicker(ui: Object): void {
-  if (open) {
-    ui['getOverlayManager']()['removeComponentContent'](open);
-    open = undefined;
-  }
-}
-export function showPicker(ui: Object, more?: () => void): void {
-  if (!ui || open) {
-    return;
-  }
-  open = new ComponentContent(ui, wrapBuilder(build), { node: new Pane(more) });
-  ui['getOverlayManager']()['addComponentContent'](open);
 }

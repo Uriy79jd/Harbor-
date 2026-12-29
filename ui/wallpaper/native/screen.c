@@ -77,7 +77,7 @@ static void *paint(void *w) {
     if (!beat) beat = OH_NativeVSync_Create("HarborWall", 10);
     pthread_mutex_lock(&m);
     snprintf(state, sizeof state, "%s", wrong ? wrong : "draws");
-    double last = now(); int moves = 2;
+    double last = now(); int moves = 2, missed = 0;
     while (!stop && ready) {
         if (!runs || (!shown.layers && !fresh) || (!moves && !stirred && !fresh && drawn > 1)) { pthread_cond_wait(&c, &m), last = now() - 0.016; continue; }
         if (fresh) take(), last = now() - 0.016;
@@ -94,7 +94,15 @@ static void *paint(void *w) {
             double t1 = now(); bool taken = eglSwapBuffers(d, s);
             pthread_mutex_lock(&m);
             busy += t1 - t;
-            if (!taken) { snprintf(state, sizeof state, "a picture was not taken, EGL error %x", eglGetError()); SAY("%{public}s", state); break; }
+            if (!taken) {       /* the system still holds all earlier pictures, as it does when it is very busy or shows none of them: later, then */
+                int error = eglGetError();
+                if (!missed++) SAY("a picture was not taken, EGL error %{public}x", error);
+                if (missed > 200) { snprintf(state, sizeof state, "no picture is taken any more, EGL error %x", error); SAY("%{public}s", state); break; }
+                struct timespec later; clock_gettime(CLOCK_REALTIME, &later); later.tv_nsec += 100000000; if (later.tv_nsec >= 1000000000) later.tv_nsec -= 1000000000, later.tv_sec++;
+                while (!stop && !pthread_cond_timedwait(&c, &m, &later)) { }
+                continue;
+            }
+            missed = 0;
             if (++drawn == 1) SAY("the first picture, %{public}d x %{public}d, OpenGL says %{public}x", wide, high, glGetError());
         }
         tick = false; pthread_mutex_unlock(&m);
