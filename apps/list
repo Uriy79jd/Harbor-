@@ -3,7 +3,7 @@
 # stock folders after that are left out altogether; of FOLDER/PACKAGE.hap only that package is. apps/install.py does this; build.py builds the apps.
 browser app.harbor.browser com.ohos.browser
 calendar com.ohos.calendar
-calculator com.example.distributedcalc
+calculator app.harbor.calculator com.example.distributedcalc      # its own name: signed by another than the stock one, it could not update that
 notes app.harbor.notes com.ohos.note
 weather com.ohos.weather
 camera app.harbor.camera com.ohos.camera/Camera.hap      # what other apps open to take a photo, cameraPicker.hap, stays
