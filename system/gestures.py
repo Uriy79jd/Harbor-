@@ -1,6 +1,8 @@
 """With its three buttons on, OpenHarmony's home screen (SceneBoard) leaves the swipes for back and home on too. This turns them off while the buttons
 are on, and on again when a person chooses gestures in Settings. Four small functions of its program code are changed in place: what they wrote to
 the log makes room.
+Also a start of SceneBoard that takes long: when it learns only after the lock screen is drawn that there is no password, the lock screen opens itself for a
+swipe. The stock one stayed as it was, and a swipe then led to a page for the password that shows nothing.
 gestures.py SCENEBOARD.hap CHANGED"""
 import bisect
 import struct
@@ -72,7 +74,30 @@ class Code:
                 yield cls, name, here, code
 
 
+def no_password(d):
+    """BouncerVm.noPwdRecovery, which runs when there is no password: after what it did before, it tells the lock screen to unlock, as after a known face."""
+    code, spots = Code(d), {}
+    for cls, name, here, at in code.methods():
+        if "/screenlock/viewmodel/BouncerVm&" in cls and name in ("#~@0>#noPwdRecovery", "#~@0>#onFaceVerifySuccess", "#~@0>#exitBouncerPage"):
+            for _ in range(4):
+                _, at = code.number(at)
+            spots[name[6:]] = at, bisect.bisect_right([r[0] for r in code.regions], here)
+    if len(spots) != 3 or len({region for _, region in spots.values()}) != 1:
+        raise SystemExit(f"the lock screen is not as expected: {spots}")
+    here, face, leave = (spots[name][0] for name in ("noPwdRecovery", "onFaceVerifySuccess", "exitBouncerPage"))
+    old, unlock = bytes(d[here:here + 108]), bytearray(d[leave + 102:leave + 138])
+    if old[27] != 0x60 or old[64] != 0x51 or old[65] != 43 or old[98] != 0x60 or old[107] != 0x65 or unlock[0] != 0x60 or d[face + 57] != 0x42:
+        raise SystemExit("the lock screen's functions are not as expected")
+    unlock[1] = old[28]                                     # "this" is held elsewhere in this function
+    unlock[24:28] = d[face + 57:face + 61]                  # UNLOCK_SILENCE in place of BACK_TO_MAIN_PAGE
+    for at, slot in ((2, 0), (8, 2), (24, 15), (32, 17)):   # numbers of the engine's notes, which are those of what goes away
+        unlock[at + 1] = slot
+    new = old[27:65] + bytes([11]) + old[98:107] + unlock + b"\x65"
+    d[here:here + 108] = new + b"\x65" * (108 - len(new))
+
+
 def change(d):
+    no_password(d)
     code = Code(d)
     spots = {}
     for cls, name, here, at in code.methods():

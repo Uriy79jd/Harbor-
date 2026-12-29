@@ -557,6 +557,7 @@ int64_t k_execve(const char *path, char *const *argv, char *const *envp) {
         k_file *c = p->cloexec[i] ? p->fd[i] : NULL;
         if (c) p->fd[i] = NULL, p->cloexec[i] = 0;
         unlock(&p->files_l);
+        if (c && p->locks) k_locks_drop(p, c);
         if (c) k_put(c);
     }
     k_share_leave(p);
@@ -624,6 +625,7 @@ static void process_gone(k_process *p) {
         unlock(&p->files_l);
         if (f) k_put(f);
     }
+    if (p->locks) k_locks_drop(p, NULL);
     k_names_put(p->names), p->names = NULL;
     k_memory *m = p->mem;
     lock(&k_tasks); p->mem = NULL; unlock(&k_tasks);
