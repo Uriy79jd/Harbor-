@@ -57,6 +57,24 @@ def know_components():
         modules["compilerOptions"]["ets"] = full["compilerOptions"]["ets"]
         with open(f"{loader}/tsconfig.esm.json", "w") as f:
             json.dump(modules, f, indent=2)
+    # It also reads only @Component structs from other files. This has it read @ComponentV2 ones too, with its own function for them.
+    path, start = f"{loader}/lib/process_import.js", "const m={hasRecycle:!1};if(_typescript.default.isStructDeclaration(e)"
+    code = open(path).read()
+    if "/*V2*/" not in code:
+        if code.count(start) != 1:
+            raise SystemExit(f"{path} is not the one of the 7.0 SDK")
+        more = "/*V2*/if(_typescript.default.isStructDeclaration(e)&&isComponentV2(e)){const v=e.name.getText();parseComponentInImportNode(e,_.has(v)?_.get(v):n.has(v)?n.get(v):v,void 0,{hasRecycle:!1},void 0)}"
+        with open(path, "w") as f:
+            f.write(code.replace(start, more + start))
+    # And it knows how a module @ohos.x is asked for, but not one of the few @arkts.x, such as Decimal.
+    path, start = f"{loader}/lib/validate_ui_syntax.js", "function processSystemApi(e,a=!1,c=null,l=!1){"
+    code = open(path).read()
+    if "/*arkts*/" not in code:
+        if code.count(start) != 1:
+            raise SystemExit(f"{path} is not the one of the 7.0 SDK")
+        more = """/*arkts*/a&&(e=e.replace(/import\\s+(\\w+)\\s+from\\s+['"]@arkts\\.([^'"]+)['"]/g,"import $1 from '@ohos.arkts.$2'"));"""
+        with open(path, "w") as f:
+            f.write(code.replace(start, start + more))
 
 
 def sign(hap, out, bundle, apl="normal", feature="hos_normal_app", acls=(), restricted=()):
@@ -106,7 +124,7 @@ def name_modules(folder):
             name, _, own = (w.strip() for w in word.partition(" as "))
             where = re.sub(r"\.d\.e?ts$", "", has[name]["source"])
             bound = has[name]["bindings"]
-            lines.append(f"import {own or name} from '{where}';" if bound == "default" else f"import {{ {bound} as {own or name} }} from '{where}';")
+            lines.append(f"import {own or name} from '{where}';" if bound == "default" else f"import {{ {bound if bound == (own or name) else f'{bound} as {own or name}'} }} from '{where}';")
         return " ".join(lines) + "\n" * m[0].count("\n")
     for at, _, files in os.walk(folder):
         for file in files:

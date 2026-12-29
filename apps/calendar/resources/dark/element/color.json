@@ -11,7 +11,9 @@
   { "name": "block", "value": "#E6232838" },
   { "name": "field", "value": "#24FFFFFF" },
   { "name": "edge", "value": "#26FFFFFF" },
-  { "name": "sheet", "value": "#F2141824" },
+  { "name": "sheet", "value": "#FF141824" },
+  { "name": "veil0", "value": "#000E1020" },
+  { "name": "veil1", "value": "#E60E1020" },
   { "name": "back1", "value": "#FF101A33" },
   { "name": "back2", "value": "#FF14122A" },
   { "name": "back3", "value": "#FF0B0D14" }

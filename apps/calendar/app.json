@@ -20,7 +20,7 @@
         "description": "$string:app_name",
         "label": "$string:app_name",
         "icon": "$media:icon",
-        "startWindowIcon": "$media:foreground",
+        "startWindowIcon": "$media:start_icon",
         "startWindowBackground": "$color:start_background",
         "exported": true,
         "orientation": "portrait",
