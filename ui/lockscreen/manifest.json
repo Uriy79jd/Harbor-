@@ -1,0 +1,8 @@
+{
+  "type": "image",
+  "image": { "src": "oniro_wallpaper.jpeg" },
+  "clockVisible": true,
+  "quickToolsVisible": true,
+  "formVisible": true,
+  "wallpaperTouchable": false
+}

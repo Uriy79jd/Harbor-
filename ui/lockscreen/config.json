@@ -1,0 +1,14 @@
+{
+  "clock": null,
+  "form": {
+    "positionY": -1,
+    "list": [
+      { "positionX": 0, "positionY": 0, "dimensionX": 1,
+        "formInfo": { "cardId": 0, "cardName": "BatteryRing", "bundleName": "app.harbor.lockwidgets", "abilityName": "LockFormAbility", "moduleName": "lockwidgets", "cardDimension": 6, "tempId": 1, "typeId": 0 } },
+      { "positionX": 1, "positionY": 0, "dimensionX": 1,
+        "formInfo": { "cardId": 0, "cardName": "LockWeatherRound", "bundleName": "com.ohos.weather", "abilityName": "WeatherFormAbility", "moduleName": "entry", "cardDimension": 6, "tempId": 2, "typeId": 0 } },
+      { "positionX": 2, "positionY": 0, "dimensionX": 2,
+        "formInfo": { "cardId": 0, "cardName": "LockWeatherWide", "bundleName": "com.ohos.weather", "abilityName": "WeatherFormAbility", "moduleName": "entry", "cardDimension": 1, "tempId": 3, "typeId": 0 } }
+    ]
+  }
+}

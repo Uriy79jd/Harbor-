@@ -1,0 +1,5 @@
+{ "string": [
+  { "name": "app_name", "value": "Lock screen widgets" },
+  { "name": "battery", "value": "Battery" },
+  { "name": "battery_about", "value": "How full the battery is" }
+] }
