@@ -27,7 +27,7 @@ jobs:
         if: steps.packs.outputs.cache-hit != 'true'
         run: |
           python3 -m venv ../py && ../py/bin/pip -q install numpy
-          sudo apt-get -qq update && sudo apt-get -qq install -y gcc-aarch64-linux-gnu libegl-dev >/dev/null
+          sudo apt-get -qq update && sudo apt-get -qq install -y g++-aarch64-linux-gnu libegl-dev >/dev/null
           bash system/get_system.sh stock
           [ ${{ matrix.kind }} = phone ] && bash gpu/build.sh stock
           bash addons/build.sh stock
