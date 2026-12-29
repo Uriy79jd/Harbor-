@@ -50,7 +50,8 @@ void k_grade(int want) {
 }
 static int grade_of(const k_thread *t) {
     const k_process *p = t->proc;
-    if (t->tid == p->pid) return p->uid >= 20000000 || !strcmp(p->comm, "render_service") || !strcmp(p->comm, "multimodalinput");
+    if (!strcmp(p->comm, "render_service") || !strcmp(p->comm, "multimodalinput") || strstr(t->name, "VSync")) return 1;
+    if (t->tid == p->pid) return p->uid >= 20000000;
     return !strcmp(p->comm, "hilogd") || !strcmp(p->comm, "hiview") ? -1 : 0;
 }
 static void turn(k_host *h, k_thread *t) {
