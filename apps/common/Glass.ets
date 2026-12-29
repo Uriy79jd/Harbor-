@@ -147,7 +147,7 @@ export struct GlassSurface {
     .systemMaterial(glass(this.kind, this.tint, this.touch))
     .backgroundEffect(standIn(this.kind))
     .backgroundColor(!SYSTEM_GLASS && this.tint ? this.tint : Color.Transparent)
-    .border(SYSTEM_GLASS ? undefined : { width: 0.8, radius: this.corner, color: '#4DFFFFFF' })
+    .border({ width: SYSTEM_GLASS ? 0 : 0.8, radius: this.corner, color: '#4DFFFFFF' })     // undefined here would make the corners square again
     .shadow(SYSTEM_GLASS ? undefined : SHADE)
     .scale({ x: this.sx, y: this.sy })
     .translate({ x: this.mx, y: this.my })
@@ -178,7 +178,7 @@ export struct GlassPanel {
   }
 }
 
-/** Round if w and h are alike, else a pill. Put words in label, a symbol in symbol ($r('sys.symbol.plus')), or anything in content.
+/** Round if w and h are alike, else a pill; w: 'auto' is as wide as what is in it. Put words in label, a symbol in symbol ($r('sys.symbol.plus')), or anything in content.
  * onPress comes when the finger lifts, or as it touches down if quick is set, for keys that are typed on. */
 @Component
 export struct GlassButton {

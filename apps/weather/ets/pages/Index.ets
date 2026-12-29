@@ -96,6 +96,13 @@ struct Index {
   private clock: number = -1;
   private turner: SwiperController = new SwiperController();
 
+  /** What is seen for the moment before the sky is drawn: about its colors, so that nothing flashes. */
+  private before(): [ResourceColor, number][] {
+    const f: Forecast | undefined = this.forecasts[this.at], hour: number = new Date().getHours();
+    const day: boolean = f ? f.day : hour > 6 && hour < 18, wet: boolean = f !== undefined && f.code >= 45;
+    return day ? (wet ? [['#4C6078', 0], ['#8193A8', 1]] : [['#1E74D6', 0], ['#6DB0F8', 1]]) : (wet ? [['#10141F', 0], ['#1C2536', 1]] : [['#0A1130', 0], ['#24356E', 1]]);
+  }
+
   aboutToAppear(): void {
     this.fahrenheit = store.fahrenheit();
     this.places = store.places();
@@ -294,7 +301,7 @@ struct Index {
           .transition(TransitionEffect.OPACITY.combine(TransitionEffect.translate({ y: 40 })))
       }
     }
-    .width('100%').height('100%').linearGradient({ angle: 180, colors: [['#1E74D6', 0], ['#4B9DF5', 0.5], ['#3C78EC', 1]] })
+    .width('100%').height('100%').linearGradient({ angle: 180, colors: this.before() })
     .onSizeChange((_: SizeOptions, now: SizeOptions) => {
       this.wide = Number(now.width);
       this.tall = Number(now.height);
