@@ -4,11 +4,13 @@ import Want from '@ohos.app.ability.Want'
 import window from '@ohos.window'
 import { Room } from '../common/Room'
 import { hold } from '../model/Sys'
+import { watchStock } from '../model/Stock'
 import { pageOf } from '../model/Map'
 
 export default class MainAbility extends UIAbility {
   onCreate(want: Want, param: AbilityConstant.LaunchParam): void {
     hold(this.context)
+    watchStock(this.context.getApplicationContext())
     this.wanted(want)
   }
 

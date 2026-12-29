@@ -29,13 +29,14 @@ export struct Backdrop {
 export struct Veil {
   title: string = ''
   @Prop tall: number = 0
+  low: number = 22               // how far the name stands above its end
   @Prop shown: boolean = false
 
   build() {
     Row() {
       Text(this.title).fontSize(17).fontWeight(FontWeight.Medium).fontColor($r('app.color.ink')).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
     }
-    .width('100%').height(this.tall).alignItems(VerticalAlign.Bottom).justifyContent(FlexAlign.Center).padding({ left: 72, right: 72, bottom: 22 })
+    .width('100%').height(this.tall).alignItems(VerticalAlign.Bottom).justifyContent(FlexAlign.Center).padding({ left: 72, right: 72, bottom: this.low })
     .linearGradient({ angle: 180, colors: [[$r('app.color.back_top'), 0], [$r('app.color.back_top'), 0.78], [$r('app.color.back_top0'), 1]] })
     .opacity(this.shown ? 1 : 0).animation({ duration: 180 })
     .hitTestBehavior(HitTestMode.None)
@@ -93,7 +94,7 @@ export struct Rule {
 @Component
 export struct Mark {
   icon: Resource = $r('sys.symbol.gearshape_fill')
-  tint: string = '#7B8494'
+  @Prop tint: string = '#7B8494'
 
   build() {
     Stack() {
@@ -107,7 +108,7 @@ export struct Mark {
 @Component
 export struct Row_ {
   icon?: Resource
-  tint: string = ''
+  @Prop tint: string = ''
   picture: string = ''
   @Prop title: string = ''
   @Prop note: string = ''
@@ -259,7 +260,7 @@ export struct Page {
         }
         .width('100%').height('100%').align(Alignment.Top).scrollBar(BarState.Off).edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true })
         .onDidScroll(() => { this.under = this.scroller.currentOffset().yOffset > 30 })
-        Veil({ title: this.title, tall: this.top + 76, shown: this.under })
+        Veil({ title: this.title, tall: this.top + 76, low: 35, shown: this.under })
         Column() { Foot() }.width('100%').height('100%').justifyContent(FlexAlign.End).hitTestBehavior(HitTestMode.None)
         Round({ name: 'Back', tap: () => { this.stack.pop() } }).margin({ left: 16, top: this.top + 8 })
       }.width('100%').height('100%')
