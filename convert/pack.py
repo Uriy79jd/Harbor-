@@ -12,7 +12,7 @@ SYSTEM has system/, vendor/ and links.txt (system/get_system.sh). OUT gets:
                   compressed there, then the system unpacks it before use) and how to recognise it. Its program is named package!/name.
     files/        everything that is not a program, untouched
 """
-import glob
+import glob, json
 import hashlib
 import os
 import re
@@ -195,12 +195,22 @@ def main():
         to.write(text)
     if not times:
         raise SystemExit(f"{volumes} is not as expected")
+    # iOS lets no app make programs while it runs, so the web engine must read scripts without that. It takes such a switch from one file only.
+    sandbox, sandboxed = "system/etc/sandbox/appdata-sandbox.json", os.path.join(tmp.name, "sandbox.json")
+    with open(f"{source}/{sandbox}") as f, open(sandboxed, "w") as to:
+        rules = json.load(f)
+        rules["common"][0]["app-resources"][0]["symbol-links"].append({"target-name": "/system/etc/harbor/web-engine", "check-action-status": "false",
+            "link-name": "/data/storage/el1/bundle/arkwebcore/libs/ohos-command-line"})
+        json.dump(rules, to, indent=2)
     ours = [("system/etc/app/install_list_capability.json", signers, "644"),
             (volumes, volume, "644"),
+            (sandbox, sandboxed, "644"),
             ("system/etc/param/ohos_const/harbor.para", settings, "500"),                        # Harbor's own settings of the stock system
-            *((f, f"../system/files/{f}", "644") for f in ("system/etc/communication/netmanager_ext/ethernet_interfaces.json", "system/etc/camera/CameraProfiles.json", "vendor/etc/window/resources/display_manager_config.xml"))]
+            *((f, f"../system/files/{f}", "644") for f in ("system/etc/harbor/web-engine", "system/etc/communication/netmanager_ext/ethernet_interfaces.json", "system/etc/camera/CameraProfiles.json", "vendor/etc/window/resources/display_manager_config.xml"))]
     for name, mine, mode in ours:
-        os.makedirs(os.path.dirname(f"{out}/files/{name}"), exist_ok=True)
+        if not os.path.isdir(os.path.dirname(f"{out}/files/{name}")):
+            os.makedirs(os.path.dirname(f"{out}/files/{name}"))
+            index.append(f"D /{os.path.dirname(name)}")
         if os.path.lexists(f"{out}/files/{name}"):
             os.remove(f"{out}/files/{name}")
         shutil.copyfile(os.path.join(here, mine), f"{out}/files/{name}")

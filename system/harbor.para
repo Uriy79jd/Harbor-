@@ -24,3 +24,6 @@ const.product.real_device_radius = 81
 # Each script engine reserves addresses for its memory by this size (MB); the stock 1536 for some twenty of them is more than an iPhone app's
 # addresses have to spare, and then nothing is left for the web engine.
 persist.ark.heap.poolsize = 768
+
+# The web engine reads the switches in system/files/system/etc/harbor/web-engine only on a device of this kind.
+const.boot.oemmode = rd
