@@ -30,7 +30,7 @@ export struct Bar {
 
   @Computed
   get label(): string {
-    return this.tab.start || this.tab.address === '' ? 'Search or enter a website' : (searchIn(this.tab.address) || siteOf(this.tab.address));
+    return this.tab.start || this.tab.address === '' ? 'Search or address' : (searchIn(this.tab.address) || siteOf(this.tab.address));
   }
 
   @Computed
@@ -134,7 +134,7 @@ export struct Bar {
     }
     .width('100%')
     .justifyContent(FlexAlign.End)
-    .margin({ bottom: screen.bottom + (this.small ? 3 : 8) })
+    .margin({ bottom: screen.bottom + (this.small ? 3 : 4) })
     .hitTestBehavior(HitTestMode.Transparent)
   }
 }

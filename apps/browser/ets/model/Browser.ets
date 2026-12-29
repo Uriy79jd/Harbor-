@@ -186,6 +186,7 @@ export class Browser {
     tab.failure = '';
     tab.start = false;
     tab.address = address;
+    tab.secure = !address.startsWith('http://');
     tab.title = '';
     tab.typed = address.startsWith('https://') && typed !== '' && !typed.includes('://');
     tab.wanted = address;

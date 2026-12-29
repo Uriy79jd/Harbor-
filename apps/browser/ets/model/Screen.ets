@@ -3,7 +3,7 @@
 import { window } from '@kit.ArkUI';
 import { say } from './Store';
 
-const BUTTONS = 48;                 // what the three buttons take, should the system not tell
+const BUTTONS = 48;                 // what Harbor's three buttons take; the system tells apps only 28, the height of its line for gestures
 
 @ObservedV2
 export class Screen {
@@ -63,7 +63,7 @@ export class Screen {
         return;
     }
     this.top = Math.max(this.bar, this.island);
-    this.bottom = Math.max(this.system, this.line, this.dock) || BUTTONS;
+    this.bottom = Math.max(this.system, this.line, this.dock, BUTTONS);
     say(`room: above ${this.top}, below ${this.bottom} (system ${this.system}, line ${this.line}, dock ${this.dock}), keyboard ${this.keyboard}`);
   }
 
