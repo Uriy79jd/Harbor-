@@ -3,7 +3,7 @@ name: iPhone app
 on:
   push:
     branches: [claude/fresh-harbor]
-    paths: ['app/**', 'kernel/**', 'convert/**', 'system/**', 'gpu/**', 'addons/**', 'apps/**', '.github/workflows/ipa.yml']
+    paths: ['app/**', 'kernel/**', 'convert/**', 'system/**', 'gpu/**', 'addons/**', 'apps/**', 'ui/**', '.github/workflows/ipa.yml']
   workflow_dispatch:
 concurrency: { group: ipa, cancel-in-progress: false }
 permissions: { contents: write, actions: read }

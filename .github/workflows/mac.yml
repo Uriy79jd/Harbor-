@@ -4,7 +4,7 @@ name: Boot on Apple hardware
 on:
   push:
     branches: [claude/fresh-harbor]
-    paths: ['kernel/**', 'convert/**', 'system/**', 'addons/**', 'gpu/**', 'apps/**', 'test/**', 'Makefile', '.github/workflows/mac.yml']
+    paths: ['kernel/**', 'convert/**', 'system/**', 'addons/**', 'gpu/**', 'apps/**', 'ui/**', 'test/**', 'Makefile', '.github/workflows/mac.yml']
   workflow_dispatch:
 concurrency: { group: mac, cancel-in-progress: false }
 permissions: { contents: write }
