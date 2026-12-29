@@ -19,6 +19,10 @@
     {
       "name": "form_pill",
       "value": "Weather today"
+    },
+    {
+      "name": "form_clock",
+      "value": "Clock and weather"
     }
   ]
 }
