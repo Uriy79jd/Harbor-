@@ -23,7 +23,7 @@ try {
     },
     'Button.backgroundColor': clear,
   });
-  console.info('harbor: the three buttons are dressed');
+  console.warn('harbor: the three buttons are dressed');
 } catch (e) {
   console.error(`harbor: the three buttons: ${(e as Error)?.message} ${(e as Error)?.stack}`);
 }
