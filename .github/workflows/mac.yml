@@ -59,6 +59,10 @@ jobs:
           SIMCTL_CHILD_HARBOR_VERBOSE=1 SIMCTL_CHILD_HARBOR_PICTURE="$PWD/logs/screen.ppm" exec xcrun simctl spawn $id "$PWD/out/run" "\${a[@]}"
           X
           fi
+      - name: Apple's encoder for videos
+        run: |
+          clang -std=gnu11 -fobjc-arc -O2 -Wall test/movie.m app/movie.m -framework Foundation -framework VideoToolbox -framework CoreMedia -framework CoreVideo -o out/movie
+          out/movie 2>&1 | tee logs/movie.txt; exit ${PIPESTATUS[0]}
       - uses: actions/download-artifact@v4
         with: { name: '${{ matrix.kind }}-packs' }
       - run: tar -xzf packs.tgz && rm packs.tgz && for p in packs/*.dylib; do codesign -f -s - "$p"; done
