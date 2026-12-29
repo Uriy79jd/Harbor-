@@ -46,7 +46,7 @@ static void *film_it(void *arg) {
     return NULL;
 }
 static void camera_switch(int which, int w, int h, int fps) {
-    printf("==== camera %d: %dx%d, %d a second\n", which, w, h, fps);
+    dprintf(2, "==== camera %d: %dx%d, %d a second\n", which, w, h, fps);
     film[which].h = h, film[which].fps = fps, film[which].w = w;
     if (!film[which].runs) { pthread_t t; film[which].runs = true; pthread_create(&t, NULL, film_it, (void *)(size_t)which); pthread_detach(t); }
 }
@@ -67,11 +67,11 @@ static void *sound_it(void *arg) {
 }
 static void sound_switch(int record, int rate, int c) {
     static bool runs;
-    printf("==== sound: %s %d Hz, %d channels\n", record ? "record" : "play", rate, c);
+    dprintf(2, "==== sound: %s %d Hz, %d channels\n", record ? "record" : "play", rate, c);
     voices[record] = c, rates[record] = rate;
     if (!runs) { pthread_t t; runs = true; pthread_create(&t, NULL, sound_it, NULL); pthread_detach(t); }
 }
-static void vibrate(int ms, int strength, int sharpness) { printf("==== vibrate %d ms, strength %d, sharpness %d\n", ms, strength, sharpness); }
+static void vibrate(int ms, int strength, int sharpness) { dprintf(2, "==== vibrate %d ms, strength %d, sharpness %d\n", ms, strength, sharpness); }
 
 /* A Bluetooth device that measures a heart; it answers at once. */
 static const uint8_t heart[6] = { 0x11, 0x22, 0x33, 0x44, 0x55, 0xC6 };
